@@ -1437,6 +1437,28 @@
             return `rgba(${rgb},${alpha})`;
         }
 
+        // Color de fondo personalizado del icono: se guarda en dataset de la
+        // tarjeta/contenedor y se serializa como colorFondo/bgOpacity para
+        // que sobreviva a recargar (antes solo vivía en el estilo inline).
+        function _aplicarFondoIcono(card, colorFondo, bgOpacity) {
+            if (!card || !colorFondo) return;
+            card.dataset.bgColor = colorFondo;
+            card.dataset.bgOpacity = (bgOpacity ?? 100);
+            const ic = card.querySelector('.icon-container');
+            if (ic) {
+                ic.dataset.bgColor = colorFondo;
+                ic.dataset.bgOpacity = (bgOpacity ?? 100);
+                ic.style.background = _bgCss(colorFondo, bgOpacity ?? 100);
+            }
+        }
+        function _fondoIconoDeCard(card) {
+            const ic = card ? card.querySelector('.icon-container') : null;
+            return {
+                colorFondo: (card && card.dataset.bgColor) || (ic && ic.dataset.bgColor) || '',
+                bgOpacity: (card && card.dataset.bgOpacity) || (ic && ic.dataset.bgOpacity) || ''
+            };
+        }
+
         function _svgDataToDataUrl(svgData, color) {
             if (!svgData || !svgData.vb || !svgData.svg) return '';
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${svgData.vb}" fill="none" style="color:${color || '#ffffff'};fill:currentColor;">${svgData.svg}</svg>`;
@@ -1566,7 +1588,7 @@
                     const cat = window.finanzasData.categorias.find(c => c.id === window._editandoCategoria);
                     if (cat) {
                         cat.icon = iconoTemporal;
-                        cat.color = colorTemporal;
+                        cat.color = bgColorTemporal;
                         cat.iconColor = colorTemporal;
                         cat.bgOpacity = bgOpacityTemporal;
                         cat.svgData = _svgDataTemporal || null;
@@ -2223,7 +2245,7 @@
             });
         });
 
-        function addRow(containerId, label, value, colorClass, icon, checked = true, iconoPersonalizado = null, colorIcono = null, imagenSrc = null, tipoReforma = 'reforma') {
+        function addRow(containerId, label, value, colorClass, icon, checked = true, iconoPersonalizado = null, colorIcono = null, imagenSrc = null, tipoReforma = 'reforma', colorFondo = '', bgOpacity = '') {
             const container = document.getElementById(containerId);
             if (typeof _undoPushInmediato === 'function') _undoPushInmediato();
             const div = document.createElement('div');
@@ -2323,6 +2345,7 @@
                 iconContainer.dataset.tipo = 'imagen';
             }
             div.querySelectorAll('.icon-container').forEach(ic => aplicarLongPressIcono(ic));
+            _aplicarFondoIcono(div, colorFondo, bgOpacity === '' ? 100 : bgOpacity);
             
             calculate();
             guardarDatos();
@@ -4030,7 +4053,7 @@
             addIngreso('Nueva Nómina', 0);
         }
 
-        function addIngresoSimple(nombre = 'Nuevo Ingreso', cantidad = 0, frecuencia = 'mensual', icono = 'euro', colorIcono = '#10b981', iconoImagen = '') {
+        function addIngresoSimple(nombre = 'Nuevo Ingreso', cantidad = 0, frecuencia = 'mensual', icono = 'euro', colorIcono = '#10b981', iconoImagen = '', colorFondo = '', bgOpacity = '') {
             const container = document.getElementById('listaIngresos');
             if (typeof _undoPushInmediato === 'function' && !_cargando) _undoPushInmediato();
             const div = document.createElement('div');
@@ -4078,6 +4101,7 @@
                 </div>
             `;
             container.appendChild(div);
+            _aplicarFondoIcono(div, colorFondo, bgOpacity === '' ? 100 : bgOpacity);
             guardarDatos();
             calculateIngresos();
             _syncEmptyStates && _syncEmptyStates();
@@ -4124,7 +4148,7 @@
             guardarDatos();
         }
 
-        function addIngreso(label = 'Nuevo Ingreso', brutoMes = 0, logoSrc = '', pdfBase64 = '', netoMesOverride = 0, _iconoImagen = '', _icono = '', _colorIcono = '') {
+        function addIngreso(label = 'Nuevo Ingreso', brutoMes = 0, logoSrc = '', pdfBase64 = '', netoMesOverride = 0, _iconoImagen = '', _icono = '', _colorIcono = '', _colorFondo = '', _bgOpacity = '') {
             const container = document.getElementById('listaIngresos');
             if (typeof _undoPushInmediato === 'function' && !_cargando) _undoPushInmediato();
             const div = document.createElement('div');
@@ -4209,6 +4233,7 @@
                 }
             }
             container.appendChild(div);
+            _aplicarFondoIcono(div, _colorFondo, _bgOpacity === '' ? 100 : _bgOpacity);
             guardarDatos();
             calculateIngresos();
             _syncEmptyStates && _syncEmptyStates();
@@ -4897,7 +4922,7 @@
             calculateBalance();
             calculate(); // Actualizar esfuerzo cuando cambian ingresos
         }
-        function addGasto(label = 'Nuevo Gasto', cantidad = 0, frecuencia = 'mensual', icono = 'euro', colorIcono = '#ef4444', iconoImagen = '') {
+        function addGasto(label = 'Nuevo Gasto', cantidad = 0, frecuencia = 'mensual', icono = 'euro', colorIcono = '#ef4444', iconoImagen = '', colorFondo = '', bgOpacity = '') {
             const container = document.getElementById('listaGastos');
             if (typeof _undoPushInmediato === 'function' && !_cargando) _undoPushInmediato();
             const div = document.createElement('div');
@@ -4942,6 +4967,7 @@
                 </div>
             `;
             container.appendChild(div);
+            _aplicarFondoIcono(div, colorFondo, bgOpacity === '' ? 100 : bgOpacity);
             calculateGastos();
             guardarDatos();
             _syncEmptyStates && _syncEmptyStates();
@@ -5668,6 +5694,7 @@
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'account_balance',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
+                    ..._fondoIconoDeCard(card),
                     imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
                 };
             }),
@@ -5679,6 +5706,7 @@
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'show_chart',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
+                    ..._fondoIconoDeCard(card),
                     imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
                 };
             }),
@@ -5697,6 +5725,7 @@
                         frecuencia: card.dataset.frecuencia || 'mensual',
                         icono: iconElement?.textContent || 'euro',
                         colorIcono: iconElement ? (iconElement.style?.color || '#10b981') : '#10b981',
+                        ..._fondoIconoDeCard(card),
                         iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
                     };
                 } else {
@@ -5707,6 +5736,7 @@
                         neto: parseMoneyInput(card.querySelector('.ingreso-neto-mes')?.value || '0'),
                         icono: iconElement?.textContent || 'euro',
                         colorIcono: iconElement ? (iconElement.style?.color || '#10b981') : '#10b981',
+                        ..._fondoIconoDeCard(card),
                         iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
                         pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf'))
                     };
@@ -5720,6 +5750,7 @@
                     frecuencia: card.dataset.frecuencia || 'mensual',
                     icono: iconElement?.textContent || 'euro',
                     colorIcono: iconElement ? (iconElement.style?.color || '#ef4444') : '#ef4444',
+                    ..._fondoIconoDeCard(card),
                     iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
                 };
             }),
@@ -5829,14 +5860,14 @@
                             const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                             const esSimple = card.querySelector('.ingreso-simple-neto') !== null;
                             if (esSimple) {
-                                return _addPos({ tipo: 'ingreso-simple', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.ingreso-simple-neto')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
+                                return _addPos({ tipo: 'ingreso-simple', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.ingreso-simple-neto')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
                             } else {
-                                return _addPos({ tipo: 'ingreso-nomina', nombre: card.querySelector('input[type="text"]')?.value || '', bruto: parseMoneyInput(card.querySelector('.ingreso-bruto-mes')?.value || '0'), neto: parseMoneyInput(card.querySelector('.ingreso-neto-mes')?.value || '0'), icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(), pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf')) });
+                                return _addPos({ tipo: 'ingreso-nomina', nombre: card.querySelector('input[type="text"]')?.value || '', bruto: parseMoneyInput(card.querySelector('.ingreso-bruto-mes')?.value || '0'), neto: parseMoneyInput(card.querySelector('.ingreso-neto-mes')?.value || '0'), icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(), pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf')) });
                             }
                         }
                         if (listaId === 'listaGastos') {
                             const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
-                            return _addPos({ tipo: 'gasto', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.gasto-cantidad')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#ef4444', iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
+                            return _addPos({ tipo: 'gasto', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.gasto-cantidad')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#ef4444', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
                         }
                         const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                         return _addPos({
@@ -5846,6 +5877,7 @@
                             activo: isCardActive(card),
                             icono: iconElement?.textContent || 'account_balance',
                             colorIcono: iconElement?.style?.color || '#10b981',
+                            ..._fondoIconoDeCard(card),
                             imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
                             iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
                         });
@@ -6455,11 +6487,11 @@
                 setTimeout(() => { _syncEmptyStates && _syncEmptyStates(); }, 100);
                 datos.cuentas?.forEach(cuenta => {
                     addRow('listaCuentas', cuenta.nombre, parseMoneyInput(String(cuenta.valor)), 'text-emerald-400', 'account_balance', 
-                           _parseActivoPersistido(cuenta.activo), cuenta.icono, cuenta.colorIcono, cuenta.imagen);
+                           _parseActivoPersistido(cuenta.activo), cuenta.icono, cuenta.colorIcono, cuenta.imagen, 'reforma', cuenta.colorFondo || '', cuenta.bgOpacity ?? '');
                 });
                 datos.inversiones?.forEach(inv => {
                     addRow('listaInversiones', inv.nombre, parseMoneyInput(String(inv.valor)), 'text-blue-400', 'show_chart', 
-                           _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen);
+                           _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen, 'reforma', inv.colorFondo || '', inv.bgOpacity ?? '');
                 });
                 const tituloApp = document.getElementById('tituloApp');
                 const subtituloApp = document.getElementById('subtituloApp');
@@ -6513,7 +6545,9 @@
                             ing.frecuencia || 'mensual',
                             ing.icono || 'euro',
                             ing.colorIcono || '#10b981',
-                            ing.iconoImagen || ''
+                            ing.iconoImagen || '',
+                            ing.colorFondo || '',
+                            ing.bgOpacity ?? ''
                         );
                         simpleIndex++;
                     } else {
@@ -6524,7 +6558,9 @@
                             parseMoneyInput(String(ing.neto || 0)),
                             ing.iconoImagen || '',
                             ing.icono || '',
-                            ing.colorIcono || ''
+                            ing.colorIcono || '',
+                            ing.colorFondo || '',
+                            ing.bgOpacity ?? ''
                         );
                         const currentNominaIndex = nominaIndex;
                         nominaIndex++;
@@ -6554,7 +6590,9 @@
                         gasto.frecuencia || 'mensual',
                         gasto.icono || 'euro',
                         gasto.colorIcono || '#ef4444',
-                        gasto.iconoImagen || ''
+                        gasto.iconoImagen || '',
+                        gasto.colorFondo || '',
+                        gasto.bgOpacity ?? ''
                     );
                 });
                 if (datos.hipoteca) {
@@ -6681,6 +6719,7 @@
                                         div.dataset.colorIcono = colorIcono;
                                         div.dataset.iconoImagen = '';
                                     }
+                                    _aplicarFondoIcono(div, item.colorFondo || '', item.bgOpacity ?? 100);
                                     cardNode = div;
                                 } else if (item.tipo === 'ingreso-nomina') {
                                     addIngreso(
@@ -6690,7 +6729,9 @@
                                         parseMoneyInput(String(item.neto || 0)),
                                         item.iconoImagen || '',
                                         item.icono || '',
-                                        item.colorIcono || ''
+                                        item.colorIcono || '',
+                                        item.colorFondo || '',
+                                        item.bgOpacity ?? ''
                                     );
                                     const lista = document.getElementById('listaIngresos');
                                     if (lista && lista.lastElementChild) {
@@ -6739,16 +6780,17 @@
                                         div.dataset.colorIcono = colorIcono;
                                         div.dataset.iconoImagen = '';
                                     }
+                                    _aplicarFondoIcono(div, item.colorFondo || '', item.bgOpacity ?? 100);
                                     cardNode = div;
                                 } else if (item.tipo === 'cuenta') {
-                                    addRow('listaCuentas', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-emerald-400', item.icono || 'account_balance', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null);
+                                    addRow('listaCuentas', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-emerald-400', item.icono || 'account_balance', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null, 'reforma', item.colorFondo || '', item.bgOpacity ?? '');
                                     const lista = document.getElementById('listaCuentas');
                                     if (lista && lista.lastElementChild) {
                                         cardNode = lista.lastElementChild;
                                         lista.removeChild(cardNode);
                                     }
                                 } else if (item.tipo === 'inversion') {
-                                    addRow('listaInversiones', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-blue-400', item.icono || 'show_chart', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null);
+                                    addRow('listaInversiones', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-blue-400', item.icono || 'show_chart', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null, 'reforma', item.colorFondo || '', item.bgOpacity ?? '');
                                     const lista = document.getElementById('listaInversiones');
                                     if (lista && lista.lastElementChild) {
                                         cardNode = lista.lastElementChild;

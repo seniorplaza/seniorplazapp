@@ -1926,7 +1926,9 @@
         if (cat) {
             const preview = document.getElementById('iconoPreview');
             if (preview) { _setCatIcon(preview.parentNode || preview, cat, 30, preview); }
-            colorTemporal = cat.color;
+            colorTemporal = cat.iconColor || '#ffffff';
+            bgColorTemporal = cat.color || '#1e293b';
+            bgOpacityTemporal = 100;
             iconoTemporal = cat.icon;
             _svgDataTemporal = cat.svgData || null;
         }
