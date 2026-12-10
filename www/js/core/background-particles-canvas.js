@@ -1,6 +1,31 @@
-﻿
+﻿(function () {
+        // ============================================================
+        // INTERRUPTOR DE PARTÍCULAS (decisión de David, 2026-12-10)
+        // Desactivadas: el código se queda en el proyecto pero no se
+        // ve ninguna partícula ni corre animación alguna.
+        // Para reactivarlas algún día en versión ligera (solo en
+        // Inicio, solo con la pestaña visible y sin blur en las
+        // tarjetas), basta cambiar false por true en la línea
+        // siguiente y subir la versión ?v= del <script> en
+        // index.html. No hace falta tocar nada más.
+        // ============================================================
+        const PARTICULAS_ACTIVAS = false;
+
         const canvas = document.getElementById('bg-canvas');
         if (!canvas) return;
+
+        if (!PARTICULAS_ACTIVAS) {
+            // Sin canvas visible ni animación; el degradado de fondo
+            // que pintaba el canvas pasa al body para que el aspecto
+            // de la app no cambie.
+            canvas.style.display = 'none';
+            if (document.body) {
+                document.body.style.background =
+                    'linear-gradient(to bottom, #0a0f1e, #0f172a, #1e293b, #334155)';
+                document.body.style.backgroundAttachment = 'fixed';
+            }
+            return;
+        }
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -25,6 +50,20 @@
         let particles = [];
         let rafId = 0;
         let lastFrameTs = 0;
+
+        // Fase 2A: las partículas solo se animan en Inicio (mis-activos) y
+        // con la pestaña visible. En el resto de secciones el canvas queda
+        // quieto (fondo degradado), sin repintar a 18-30 fps bajo las tarjetas.
+        const SECCION_INICIO = 'mis-activos';
+        let seccionActual = SECCION_INICIO;
+        const seccionActivaInicial = document.querySelector('.tab-content.active');
+        if (seccionActivaInicial && seccionActivaInicial.id) {
+            seccionActual = seccionActivaInicial.id;
+        }
+
+        function debeAnimar() {
+            return !document.hidden && seccionActual === SECCION_INICIO;
+        }
 
         function resize() {
             canvas.width = window.innerWidth;
@@ -66,7 +105,7 @@
         }
 
         function animate(ts) {
-            if (document.hidden) {
+            if (!debeAnimar()) {
                 rafId = 0;
                 return;
             }
@@ -86,7 +125,7 @@
         }
 
         function startAnimation() {
-            if (!rafId) {
+            if (!rafId && debeAnimar()) {
                 rafId = requestAnimationFrame(animate);
             }
         }
@@ -96,6 +135,9 @@
                 cancelAnimationFrame(rafId);
                 rafId = 0;
             }
+            // Sin esto quedaría congelado el último fotograma de partículas
+            // visible en las demás secciones; queda solo el degradado.
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
 
         window.addEventListener('resize', function () {
@@ -103,15 +145,37 @@
             initParticles();
         }, { passive: true });
 
-        document.addEventListener('visibilitychange', function () {
-            if (document.hidden) {
-                stopAnimation();
+        // showTab() avisa al cambiar de sección; el observador cubre
+        // cualquier otro cambio de sección que no pase por showTab().
+        function actualizarParticulas(idSeccion) {
+            if (idSeccion) {
+                seccionActual = idSeccion;
             } else {
-                startAnimation();
+                const activa = document.querySelector('.tab-content.active');
+                if (activa && activa.id) seccionActual = activa.id;
             }
+            if (debeAnimar()) {
+                startAnimation();
+            } else {
+                stopAnimation();
+            }
+        }
+        window._actualizarParticulasFondo = actualizarParticulas;
+
+        if (typeof MutationObserver === 'function') {
+            const observadorSecciones = new MutationObserver(function () {
+                actualizarParticulas();
+            });
+            document.querySelectorAll('.tab-content').forEach(function (el) {
+                observadorSecciones.observe(el, { attributes: true, attributeFilter: ['class'] });
+            });
+        }
+
+        document.addEventListener('visibilitychange', function () {
+            actualizarParticulas();
         });
 
         resize();
         initParticles();
-        startAnimation();
-    
+        actualizarParticulas();
+})();
