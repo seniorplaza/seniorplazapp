@@ -2609,7 +2609,7 @@
             }
         };
         const _resetGrupoVivienda = () => {
-            const btn = document.querySelector('[onclick*="toggleViviendaDropdown"]');
+            const btn = document.getElementById('viviendaTabBtn');
             if (!btn) return;
             btn.classList.remove('active');
             const ic = btn.querySelector('.material-symbols-rounded'), tx = btn.querySelector('.tab-text');
@@ -2690,7 +2690,7 @@
             }
         })();
         const viviendaTabs = ['hipoteca','reformas','vivienda','analisis'];
-        const btnVivienda = document.querySelector('[onclick*="toggleViviendaDropdown"]');
+        const btnVivienda = document.getElementById('viviendaTabBtn');
         if (btnVivienda) {
             const viviendaIconMap = {
                 'hipoteca':  { icon: 'real_estate_agent', label: 'Hipoteca' },

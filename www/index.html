@@ -16,7 +16,7 @@
         // archivos ya son locales; si el WebView no lo soporta o falla,
         // se ignora en silencio y la app funciona igual.
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-            navigator.serviceWorker.register('sw.js?v=20261210-icono-casita', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261210-casita-directa', { updateViaCache: 'none' })
                 .catch(function () { /* sin caché, sin problema */ });
         }
     </script>
@@ -322,13 +322,11 @@
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
                         <div style="position:relative;">
-                            <button onclick="toggleViviendaDropdown(this)"
+                            <button id="viviendaTabBtn" onclick="showTab('reformas', this)"
                                 class="tab-button flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap"
                                 title="Vivienda">
                                 <span class="material-symbols-rounded opacity-70" style="font-size: 16px;">home</span>
                                 <span class="tab-text">Vivienda</span>
-                                <span class="material-symbols-rounded opacity-70"
-                                    style="font-size: 14px;">expand_more</span>
                             </button>
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
@@ -4852,9 +4850,9 @@
                 <span class="material-symbols-rounded" style="font-size: 24px;">category</span>
             </button>
             <!-- Vivienda -->
-            <button onclick="toggleMobileViviendaMenu(event)"
+            <button onclick="showTab('reformas',null)"
                 class="mobile-tab-btn flex-1 flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all"
-                id="mobileViviendaBtn" data-tab="vivienda-group" style="background: none; border: none; height: 100%;">
+                id="mobileViviendaBtn" data-tab="reformas" style="background: none; border: none; height: 100%;">
                 <span id="mobileViviendaBtnIcon" class="material-symbols-rounded" style="font-size: 24px;">home</span>
             </button>
             <!-- Fitness -->
@@ -5102,7 +5100,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-icono-casita"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-casita-directa"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
