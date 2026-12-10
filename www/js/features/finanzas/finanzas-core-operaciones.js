@@ -2694,7 +2694,7 @@
         if (btnVivienda) {
             const viviendaIconMap = {
                 'hipoteca':  { icon: 'real_estate_agent', label: 'Hipoteca' },
-                'reformas':  { icon: 'chair',        label: 'Reformas & Mobiliario' },
+                'reformas':  { icon: 'home',         label: 'Reformas & Mobiliario' },
                 'vivienda':  { icon: '360',          label: 'Visor 360' },
                 'analisis':  { icon: 'trending_up',  label: 'Análisis Final' }
             };
@@ -2712,7 +2712,7 @@
         (function() {
             var mvb = document.getElementById('mobileViviendaBtn');
             if (!mvb) return;
-            var viviendaIconMap = {'hipoteca':'real_estate_agent','reformas':'chair','vivienda':'360','analisis':'trending_up'};
+            var viviendaIconMap = {'hipoteca':'real_estate_agent','reformas':'home','vivienda':'360','analisis':'trending_up'};
             var iconEl = document.getElementById('mobileViviendaBtnIcon') || mvb.querySelector('.material-symbols-rounded');
             if (viviendaTabs.includes(id)) {
                 document.querySelectorAll('.mobile-tab-btn').forEach(function(b){b.classList.remove('active');});
