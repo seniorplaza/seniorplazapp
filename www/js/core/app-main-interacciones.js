@@ -4432,10 +4432,20 @@
         function _pdfBtnStyle(hover) {
             return 'background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);border:1px solid #334155;color:#94a3b8;';
         }
-        function _renderPdfRow(lista, nombre, data) {
+        function _renderPdfRow(lista, nombre, data, opciones) {
+            // Deduplicación solo al añadir (subida): la carga pinta el snapshot
+            // tal cual, sin limpiar duplicados ya guardados (eso es una
+            // migración aparte, con exportación previa).
+            if (opciones && opciones.dedupe) {
+                const yaExiste = Array.from(lista.querySelectorAll('.pdf-item')).some(r =>
+                    (opciones.hash && r.dataset.pdfHash === opciones.hash) ||
+                    (data && r.dataset.pdfData === data));
+                if (yaExiste) return false;
+            }
             const row = document.createElement('div');
             row.className = 'flex items-center gap-2 pdf-item';
             row.dataset.pdfData = data;
+            if (opciones && opciones.hash) row.dataset.pdfHash = opciones.hash;
             const btnCls = _pdfBtn();
             const btnSty = _pdfBtnStyle();
             row.innerHTML =
@@ -4454,6 +4464,7 @@
                     '<span class="hidden sm:inline">Eliminar</span>' +
                 '</button>';
             lista.appendChild(row);
+            return true;
         }
         function _esFuentePdfRemota(pdfSource) {
             return /^https?:\/\//i.test(String(pdfSource || ''));
@@ -4465,11 +4476,49 @@
         function _crearRegistroPdfDesdeFila(row, defaultName) {
             const nombre = row.querySelector('span.truncate')?.textContent || defaultName || 'documento.pdf';
             const source = row.dataset.pdfData || '';
-            return {
+            const registro = {
                 nombre: nombre,
                 data: source,
                 url: _esFuentePdfRemota(source) ? source : ''
             };
+            // Campo aditivo opcional: identidad fuerte del PDF para no
+            // volver a añadir el mismo archivo. Los registros antiguos no
+            // lo tienen y siguen funcionando igual.
+            if (row.dataset.pdfHash) registro.hash = row.dataset.pdfHash;
+            return registro;
+        }
+        // Identidad de un registro PDF: hash si existe; si no, la fuente
+        // exacta (data URL completa o URL remota). Nunca sale del dispositivo.
+        function _identidadRegistroPdf(registro) {
+            if (!registro || typeof registro !== 'object') return '';
+            if (registro.hash) return 'hash:' + registro.hash;
+            const fuente = _obtenerFuentePdfDesdeRegistro(registro);
+            return fuente ? 'fuente:' + fuente : '';
+        }
+        function _deduplicarRegistrosPdf(registros) {
+            if (!Array.isArray(registros)) return registros;
+            const vistos = new Set();
+            const unicos = [];
+            registros.forEach(function(registro) {
+                const identidad = _identidadRegistroPdf(registro);
+                if (identidad) {
+                    if (vistos.has(identidad)) return;
+                    vistos.add(identidad);
+                }
+                unicos.push(registro);
+            });
+            return unicos;
+        }
+        window._deduplicarRegistrosPdf = _deduplicarRegistrosPdf;
+        async function _sha256HexArchivo(file) {
+            try {
+                if (!window.crypto || !window.crypto.subtle) return '';
+                const buffer = await file.arrayBuffer();
+                const digest = await window.crypto.subtle.digest('SHA-256', buffer);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch (error) {
+                return '';
+            }
         }
         function _esArchivoPdfValido(file) {
                 if (!file) return false;
@@ -4562,8 +4611,10 @@
             if (!files.length) { input.value = ''; return; }
             const lista = input.closest('.desglose-nomina').querySelector('.pdf-lista');
             for (const file of files) {
+                const hash = await _sha256HexArchivo(file);
+                if (hash && Array.from(lista.querySelectorAll('.pdf-item')).some(r => r.dataset.pdfHash === hash)) continue;
                 const pdfSource = await _obtenerFuentePdfSubida(file);
-                _renderPdfRow(lista, file.name, pdfSource);
+                _renderPdfRow(lista, file.name, pdfSource, { dedupe: true, hash: hash });
             }
             guardarDatos();
             input.value = '';
@@ -4920,8 +4971,10 @@
             const lista = document.querySelector('.pdf-lista-bancos');
             if (!lista) { input.value = ''; return; }
             for (const file of files) {
+                const hash = await _sha256HexArchivo(file);
+                if (hash && Array.from(lista.querySelectorAll('.pdf-item')).some(r => r.dataset.pdfHash === hash)) continue;
                 const pdfSource = await _obtenerFuentePdfSubida(file);
-                _renderPdfRow(lista, file.name, pdfSource);
+                _renderPdfRow(lista, file.name, pdfSource, { dedupe: true, hash: hash });
             }
             guardarDatos();
             input.value = '';
@@ -6462,6 +6515,13 @@
         });
 
         async function cargarDatos() {
+            // Token de generación: si cargarDatos se repite (sincronización,
+            // deshacer, importar) antes de que corran los setTimeout que
+            // pintan los PDF de nómina, los temporizadores de la carga
+            // anterior deben abortar. Sin esto repintaban la lista completa
+            // sobre la tarjeta nueva y cada guardado persistía el doble:
+            // así se acumularon miles de copias del mismo PDF.
+            const _genCarga = (window._genCargaDatos = (window._genCargaDatos || 0) + 1);
             _cargando = true; // Bloquear guardarDatos durante la carga
             ['listaIngresos','listaGastos','listaSimulaciones','listaCuentas','listaInversiones','listaPosiciones','listaDeudas','listaReformas','listaMobiliario'].forEach(id => {
                 const el = document.getElementById(id);
@@ -6592,13 +6652,17 @@
                         const currentNominaIndex = nominaIndex;
                         nominaIndex++;
                         setTimeout(() => {
+                            if (_genCarga !== window._genCargaDatos) return; // carga superada
                             const allNominaCards = document.querySelectorAll('#listaIngresos .card-input-group[data-tipo="nomina"]');
                             const targetCard = allNominaCards[currentNominaIndex];
                             if (targetCard) {
                                 const pdfs = ing.pdfNominas || (ing.pdfNomina ? [{nombre:'nomina.pdf', data:ing.pdfNomina}] : []);
                                 if (pdfs.length) {
                                     const lista = targetCard.querySelector('.pdf-lista');
-                                    if (lista) pdfs.forEach(p => _renderPdfRow(lista, p.nombre, _obtenerFuentePdfDesdeRegistro(p)));
+                                    if (lista) {
+                                        lista.innerHTML = '';
+                                        pdfs.forEach(p => _renderPdfRow(lista, p.nombre, _obtenerFuentePdfDesdeRegistro(p), { hash: p.hash || '' }));
+                                    }
                                 }
                                 const iconContainer = targetCard.querySelector('.icon-container');
                                 if (iconContainer) attachIconLongPress(iconContainer, function(el) { abrirSelectorIconos(el); });
@@ -6758,7 +6822,7 @@
                                         const pdfsArch = item.pdfNominas || (item.pdfNomina ? [{nombre:'nomina.pdf', data:item.pdfNomina}] : []);
                                         if (pdfsArch.length) {
                                             const listaArch = cardNode.querySelector('.pdf-lista');
-                                            if (listaArch) pdfsArch.forEach(p => _renderPdfRow(listaArch, p.nombre, _obtenerFuentePdfDesdeRegistro(p)));
+                                            if (listaArch) pdfsArch.forEach(p => _renderPdfRow(listaArch, p.nombre, _obtenerFuentePdfDesdeRegistro(p), { hash: p.hash || '' }));
                                         }
                                     }
                                 } else if (item.tipo === 'gasto') {
@@ -7067,7 +7131,7 @@
                 }
                 if (datos.docsBancos && datos.docsBancos.length) {
                     const listaBancos = document.querySelector('.pdf-lista-bancos');
-                    if (listaBancos) datos.docsBancos.forEach(p => _renderPdfRow(listaBancos, p.nombre, _obtenerFuentePdfDesdeRegistro(p)));
+                    if (listaBancos) datos.docsBancos.forEach(p => _renderPdfRow(listaBancos, p.nombre, _obtenerFuentePdfDesdeRegistro(p), { hash: p.hash || '' }));
                 }
                 
                 calculate();
@@ -11682,6 +11746,30 @@
                     fusionado[k] = actuales[k];
                 }
             });
+            // Parar la hemorragia al fusionar: una tarjeta de ingreso que ya
+            // existe idéntica no se duplica, y dentro de cada tarjeta los
+            // PDF se deduplican por identidad (hash o fuente exacta). No se
+            // tocan otros arrays: dos gastos idénticos pueden ser legítimos.
+            if (Array.isArray(fusionado.ingresos)) {
+                const tarjetasVistas = new Set();
+                fusionado.ingresos = fusionado.ingresos.map(function(ing) {
+                    if (ing && Array.isArray(ing.pdfNominas)) {
+                        return Object.assign({}, ing, { pdfNominas: _deduplicarRegistrosPdf(ing.pdfNominas) });
+                    }
+                    return ing;
+                }).filter(function(ing) {
+                    let clave = '';
+                    try { clave = JSON.stringify(ing); } catch (e) { clave = ''; }
+                    if (clave) {
+                        if (tarjetasVistas.has(clave)) return false;
+                        tarjetasVistas.add(clave);
+                    }
+                    return true;
+                });
+            }
+            if (Array.isArray(fusionado.docsBancos)) {
+                fusionado.docsBancos = _deduplicarRegistrosPdf(fusionado.docsBancos);
+            }
             return fusionado;
         }
         window._fusionarDatosBackup = _fusionarDatosBackup;
