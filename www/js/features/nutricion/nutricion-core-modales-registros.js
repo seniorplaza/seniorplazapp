@@ -983,6 +983,7 @@ function _nutriEditRenderFotos(){
     grid.appendChild(add);
     if(window.Sortable){if(grid._sortable){grid._sortable.destroy();grid._sortable=null;}
         grid._sortable=new Sortable(grid,{handle:'.modal-foto-drag-handle',filter:'.modal-add-foto',animation:150,forceFallback:true,ghostClass:'foto-ghost',onEnd:()=>{_nutriEditFotos=Array.from(grid.querySelectorAll('.modal-foto-item img')).map(i=>i.src);_nutriEditActualizarPortada();}});}
+    else if(typeof window._conLibreria==='function'){window._conLibreria('sortable',function(){_nutriEditRenderFotos();});}
 }
 function _nutriEditDelFoto(idx){_nutriEditFotos.splice(idx,1);_nutriEditRenderFotos();_nutriEditActualizarPortada();}
 function _nutriEditSubirFotos(input){

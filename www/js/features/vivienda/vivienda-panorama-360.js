@@ -204,11 +204,29 @@
                 }
 
                 window.init360Visor = function() {
-                    if (!visor360Initialized) {
-                        init360();
-                        visor360Initialized = true;
-                        animate360();
-                    }
+                    if (visor360Initialized || window._visor360Cargando) return;
+                    /* Fase lazy: Three.js solo se descarga al entrar en
+                       Vivienda. Mientras llega se muestra el spinner que ya
+                       existia (loader360); si falla, se avisa y la seccion
+                       sigue funcionando sin el visor. */
+                    window._visor360Cargando = true;
+                    var loader = document.getElementById('loader360');
+                    if (loader) loader.style.display = 'flex';
+                    window._cargarLibreria('three').then(function() {
+                        window._visor360Cargando = false;
+                        if (loader) loader.style.display = 'none';
+                        if (!visor360Initialized) {
+                            init360();
+                            visor360Initialized = true;
+                            animate360();
+                        }
+                    }).catch(function() {
+                        window._visor360Cargando = false;
+                        if (loader) loader.style.display = 'none';
+                        if (typeof window._mostrarToast === 'function') {
+                            window._mostrarToast('wifi_off', '#f87171', 'No se pudo cargar el visor 360. Revisa la conexion y vuelve a entrar en Vivienda.');
+                        }
+                    });
                 };
 
                 function init360() {
