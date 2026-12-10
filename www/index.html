@@ -16,7 +16,7 @@
         // archivos ya son locales; si el WebView no lo soporta o falla,
         // se ignora en silencio y la app funciona igual.
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-            navigator.serviceWorker.register('sw.js?v=20261210-ocultar-secciones', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261210-icono-casita', { updateViaCache: 'none' })
                 .catch(function () { /* sin caché, sin problema */ });
         }
     </script>
@@ -30,7 +30,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <script src="js/core/app-bootstrap-globals.js?v=20261210-ocultar-secciones"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261210-icono-casita"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -4821,7 +4821,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261210-ocultar-secciones"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261210-icono-casita"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/core/background-particles-canvas.js?v=20261210-fase2a"></script>
@@ -5102,7 +5102,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-ocultar-secciones"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-icono-casita"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
