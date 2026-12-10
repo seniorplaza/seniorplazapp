@@ -116,6 +116,10 @@
         });
         window._tabNavHistory = [];
         function showTab(id, button, origen) {
+            // Fase 2A: guardar ya lo pendiente de teclear antes de cambiar
+            // de sección, y pausar/reanudar las partículas según la sección.
+            if (typeof window._flushGuardadoPendiente === 'function') window._flushGuardadoPendiente();
+            if (typeof window._actualizarParticulasFondo === 'function') window._actualizarParticulasFondo(id);
             if (!window._restoringTab) { try { sessionStorage.setItem('_lastTab', id); } catch(e) {} }
             if (!origen || origen !== 'popstate' && origen !== 'back') {
                 var _prev = window._tabNavHistory.length > 0 ? window._tabNavHistory[window._tabNavHistory.length - 1] : null;
@@ -6053,8 +6057,11 @@
         let _ultimosDatos = null;
         let _cargando = false; // Bloquea guardarDatos durante cargarDatos // Referencia para forzar guardado en beforeunload
         var _ultimoGuardadoForzadoTs = 0;
+        var _guardadoPendiente = false; // hay un guardarDatos() esperando su debounce
+        var GUARDADO_DEBOUNCE_MS = 900; // Fase 2A: antes 180 ms (serializaba al teclear)
         async function guardarDatosAhora() {
             clearTimeout(saveTimeout);
+            _guardadoPendiente = false;
             if (_cargando) return;
             document.querySelectorAll('#listaCuentas .cuenta-saldo-input').forEach(function(inp) {
                 inp.dataset.saldoPrev = parseMoneyInput(inp.value) || 0;
@@ -6167,12 +6174,45 @@
         }
         function _undoPushInmediato() {
             if (_undoRestaurando) return; // no capturar durante restauración
+            _cancelarClonUndoPendiente();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _snapAntesDeEditar = null;
             _undoCapturarEstadoActual();
         }
         var _snapAntesDeEditar = null;
+
+        // Fase 2A: el clon para deshacer se hace en tiempo idle del
+        // navegador (requestIdleCallback, con tope de 1 s) en vez de en
+        // mitad del tecleo; sin soporte, un setTimeout corto de reserva.
+        var _undoIdleId = null;
+        var _undoIdleEsTimeout = false;
+        function _cancelarClonUndoPendiente() {
+            if (_undoIdleId === null) return;
+            if (_undoIdleEsTimeout) {
+                clearTimeout(_undoIdleId);
+            } else if (typeof window.cancelIdleCallback === 'function') {
+                window.cancelIdleCallback(_undoIdleId);
+            }
+            _undoIdleId = null;
+        }
+        function _programarClonUndoIdle(snapshot) {
+            var clonar = function() {
+                _undoIdleId = null;
+                var capturadoDebounce = _undoClonarConTamano(snapshot);
+                _undoSnapshots.push(capturadoDebounce.clone);
+                _undoSnapshotBytes.push(capturadoDebounce.bytes);
+                _undoAplicarPresupuesto();
+                _undoActualizarBtnSnapshots();
+            };
+            if (typeof window.requestIdleCallback === 'function') {
+                _undoIdleEsTimeout = false;
+                _undoIdleId = window.requestIdleCallback(clonar, { timeout: 1000 });
+            } else {
+                _undoIdleEsTimeout = true;
+                _undoIdleId = setTimeout(clonar, 100);
+            }
+        }
 
         function _undoPushDebounced() {
             if (_undoRestaurando) return; // no capturar durante restauración (preserva redo)
@@ -6183,12 +6223,9 @@
             _undoPushTimeout = setTimeout(function() {
                 _undoPushTimeout = null;
                 if (_snapAntesDeEditar === null) return;
-                var capturadoDebounce = _undoClonarConTamano(_snapAntesDeEditar);
-                _undoSnapshots.push(capturadoDebounce.clone);
-                _undoSnapshotBytes.push(capturadoDebounce.bytes);
-                _undoAplicarPresupuesto();
+                var snapshotAClonar = _snapAntesDeEditar;
                 _snapAntesDeEditar = null;
-                _undoActualizarBtnSnapshots();
+                _programarClonUndoIdle(snapshotAClonar);
             }, 1500);
         }
 
@@ -6208,6 +6245,7 @@
                 _redoSnapshotBytes.push(_ultimoTamanoSnapshot || 0);
             }
             _undoAplicarPresupuesto();
+            _cancelarClonUndoPendiente();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _snapAntesDeEditar = null;
@@ -6235,6 +6273,7 @@
                 _undoSnapshotBytes.push(_ultimoTamanoSnapshot || 0);
             }
             _undoAplicarPresupuesto();
+            _cancelarClonUndoPendiente();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _snapAntesDeEditar = null;
@@ -6263,6 +6302,7 @@
             _redoSnapshotBytes = [];
             _snapshotActual = null;
             _snapAntesDeEditar = null;
+            _cancelarClonUndoPendiente();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _undoActualizarBtnSnapshots();
@@ -6274,7 +6314,9 @@
                 inp.dataset.saldoPrev = parseMoneyInput(inp.value) || 0;
             });
             clearTimeout(saveTimeout);
+            _guardadoPendiente = true;
             saveTimeout = setTimeout(() => {
+                _guardadoPendiente = false;
                 const doSave = async () => {
                 try {
                     const datos = _serializarDatos();
@@ -6297,8 +6339,18 @@
                 }
                 };
                 doSave();
-            }, 180);
+            }, GUARDADO_DEBOUNCE_MS);
         }
+        // Fase 2A: volcar ya el guardado pendiente (al cambiar de sección).
+        // Sin pendiente no hace nada: no serializa de más en cada showTab.
+        function _flushGuardadoPendiente() {
+            if (!_guardadoPendiente || _cargando) return false;
+            clearTimeout(saveTimeout);
+            _guardadoPendiente = false;
+            guardarDatosAhora().catch(function() {});
+            return true;
+        }
+        window._flushGuardadoPendiente = _flushGuardadoPendiente;
         function _forzarGuardadoSalida() {
             if (_cargando) return;
             var ahora = Date.now();
@@ -6313,6 +6365,7 @@
         window.addEventListener('pagehide', _forzarGuardadoSalida);
         window.addEventListener('beforeunload', function() {
             clearTimeout(saveTimeout);
+            _guardadoPendiente = false;
             if (!db) return;
             try {
                 const datos = _serializarDatos();
