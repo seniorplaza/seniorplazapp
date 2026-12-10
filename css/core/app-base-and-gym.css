@@ -591,10 +591,20 @@
             background: linear-gradient(to bottom, #0a0f1e, #0f172a, #1e293b, #334155);
         }
         
-        /* Efecto glassmorphism para tarjetas grandes */
+        /* Tarjetas de datos repetidas: sin backdrop-filter (Fase 2A,
+           menos efecto cristal pero sin difuminar el fondo en cada
+           repintado/scroll de las listas largas). El fondo slate pasa
+           de 50% a 72% de opacidad para compensar.
+           OJO: el blur SÍ se conserva donde cumple función visual
+           (decisión de David): navegación .glass-panel, cabecera
+           móvil, barras de filtros fijas/sticky, contenedor de
+           reformas/mobiliario, modales y overlays. Solo se retira
+           de estas tarjetas repetidas. */
+        .bg-slate-900\/50 {
+            background-color: rgba(15, 23, 42, 0.72) !important;
+        }
         .bg-slate-900\/50,
         [class*="bg-gradient-to"] {
-            backdrop-filter: blur(8px) saturate(120%) !important;
             position: relative;
             background-clip: padding-box !important;
             overflow: hidden;
