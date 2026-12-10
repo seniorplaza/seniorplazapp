@@ -116,11 +116,14 @@
         });
         window._tabNavHistory = [];
         function showTab(id, button, origen) {
+            // Seccion oculta (ver SECCIONES_OCULTAS en bootstrap): a Reformas.
+            var _redirigidaPorOculta = !!(window._seccionOculta && window._seccionOculta(id));
+            if (_redirigidaPorOculta) { id = 'reformas'; button = null; }
             // Fase 2A: guardar ya lo pendiente de teclear antes de cambiar
             // de sección, y pausar/reanudar las partículas según la sección.
             if (typeof window._flushGuardadoPendiente === 'function') window._flushGuardadoPendiente();
             if (typeof window._actualizarParticulasFondo === 'function') window._actualizarParticulasFondo(id);
-            if (!window._restoringTab) { try { sessionStorage.setItem('_lastTab', id); } catch(e) {} }
+            if (!window._restoringTab || _redirigidaPorOculta) { try { sessionStorage.setItem('_lastTab', id); } catch(e) {} }
             if (!origen || origen !== 'popstate' && origen !== 'back') {
                 var _prev = window._tabNavHistory.length > 0 ? window._tabNavHistory[window._tabNavHistory.length - 1] : null;
                 if (_prev !== id) window._tabNavHistory.push(id);
@@ -183,7 +186,8 @@
         });
         (function() {
             const activeTab = document.querySelector('.tab-content.active');
-            const initialId = activeTab ? activeTab.id : 'mis-activos';
+            const _hashInicial = (window.location.hash || '').replace(/^#/, '');
+            const initialId = (window._seccionOculta && window._seccionOculta(_hashInicial)) ? 'reformas' : (activeTab ? activeTab.id : 'mis-activos');
             try { history.replaceState({ tab: initialId }, '', '#' + initialId); } catch(e) {}
             if (window._tabNavHistory && window._tabNavHistory.length === 0) {
                 window._tabNavHistory.push(initialId);
