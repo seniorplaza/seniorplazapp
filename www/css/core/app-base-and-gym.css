@@ -145,6 +145,7 @@
         body { 
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; 
             background-color: #0a0f1e;
+            min-height: 100dvh;
             color: #cbd5e1;
             -webkit-user-select: none;
             -moz-user-select: none;
@@ -153,6 +154,22 @@
             -webkit-touch-callout: none;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior: none; /* Evita el rebote/bounce de Android al llegar al final */
+        }
+
+        /* Fondo degradado en capa fija a pantalla completa: con el
+           degradado en body + background-attachment:fixed, en el
+           WebView de Android el fondo se dimensionaba al contenido
+           y en secciones cortas (Habitos) se cortaba dejando negro
+           debajo. La capa fija cubre siempre todo el viewport. */
+        @media screen {
+            body::before {
+                content: "";
+                position: fixed;
+                inset: 0;
+                z-index: -1;
+                pointer-events: none;
+                background: linear-gradient(to bottom, #0a0f1e, #0f172a, #1e293b, #334155);
+            }
         }
 
         #modalCalAct {

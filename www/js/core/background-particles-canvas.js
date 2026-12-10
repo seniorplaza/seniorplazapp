@@ -16,14 +16,10 @@
 
         if (!PARTICULAS_ACTIVAS) {
             // Sin canvas visible ni animación; el degradado de fondo
-            // que pintaba el canvas pasa al body para que el aspecto
-            // de la app no cambie.
+            // lo pinta la capa fija body::before del CSS (antes iba
+            // en body con background-attachment:fixed y en el WebView
+            // se cortaba en secciones cortas dejando negro debajo).
             canvas.style.display = 'none';
-            if (document.body) {
-                document.body.style.background =
-                    'linear-gradient(to bottom, #0a0f1e, #0f172a, #1e293b, #334155)';
-                document.body.style.backgroundAttachment = 'fixed';
-            }
             return;
         }
 
