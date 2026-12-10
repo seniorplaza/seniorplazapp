@@ -2618,10 +2618,21 @@ function actToggleSubitem(itemId, tipo, subIdx, checked) {
     }
 }
 window._agendaUndoStack = [];
+// Presupuesto de memoria del historial de agenda: no retener más de ~30 MB
+// de copias serializadas (antes eran 30 copias sin límite de tamaño).
+// Se conservan los pasos más recientes y al menos el último.
+var _AGENDA_UNDO_MAX_BYTES = 30 * 1024 * 1024;
+var _AGENDA_UNDO_MAX_PASOS = 30;
 
 function _agendaPushUndo() {
     window._agendaUndoStack.push(JSON.stringify(window.agendaData));
-    if (window._agendaUndoStack.length > 30) window._agendaUndoStack.shift();
+    while (window._agendaUndoStack.length > _AGENDA_UNDO_MAX_PASOS) window._agendaUndoStack.shift();
+    var totalBytes = 0;
+    window._agendaUndoStack.forEach(function(entrada) { totalBytes += entrada ? entrada.length : 0; });
+    while (totalBytes > _AGENDA_UNDO_MAX_BYTES && window._agendaUndoStack.length > 1) {
+        var soltada = window._agendaUndoStack.shift();
+        totalBytes -= soltada ? soltada.length : 0;
+    }
     _agendaActualizarBtnUndo();
 }
 
