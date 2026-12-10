@@ -3418,24 +3418,32 @@
         const CLOUDINARY_CLOUD = 'dtzcrlyod';
         const CLOUDINARY_PRESET = 'seniorplaz_uploads';
 
-        // Privacidad: un PDF (nómina, documento bancario, simulación) nunca
-        // se sube a Cloudinary ni a ningún servicio público: con el preset
-        // sin firmar quedaría en una URL pública para cualquiera con el
-        // enlace. Los PDF quedan en el dispositivo como data: y, si hay
+        // Privacidad: un PDF (nómina, documento bancario, simulación) y
+        // una ruta de ejercicio (GPX/TCX/KML/GeoJSON, datos de ubicación)
+        // nunca se suben a Cloudinary ni a ningún servicio público: con el
+        // preset sin firmar quedarían en una URL pública para cualquiera
+        // con el enlace. Quedan en el dispositivo como data: y, si hay
         // sesión, la sincronización los externaliza solo al bucket privado
-        // de Supabase (app-assets, por usuario). Esta guardia protege las
-        // rutas de foto/ruta por si un PDF llegara a ellas; las fotos
-        // normales no cambian.
-        function _rechazarPdfEnCloudinary(file) {
+        // de Supabase (app-assets, por usuario, referencia sbasset://).
+        // Esta guardia protege la ruta de fotos por si un PDF o una ruta
+        // llegara a ella; las fotos normales no cambian.
+        function _rechazarSensibleEnCloudinary(file) {
             const nombre = String((file && file.name) || '').toLowerCase();
             const tipo = String((file && file.type) || '').toLowerCase();
             if (tipo === 'application/pdf' || /\.pdf$/i.test(nombre)) {
                 throw new Error('Los PDF no se suben a Cloudinary por privacidad.');
             }
+            if (/\.(gpx|tcx|kml|geojson)$/i.test(nombre)
+                || tipo === 'application/gpx+xml'
+                || tipo === 'application/vnd.google-earth.kml+xml') {
+                throw new Error('Las rutas no se suben a Cloudinary por privacidad.');
+            }
         }
+        // Nombre anterior, por si algo lo referencia.
+        function _rechazarPdfEnCloudinary(file) { _rechazarSensibleEnCloudinary(file); }
 
         async function subirACloudinary(file) {
-            _rechazarPdfEnCloudinary(file);
+            _rechazarSensibleEnCloudinary(file);
             const formData = new FormData();
             formData.append('file', file);
             formData.append('upload_preset', CLOUDINARY_PRESET);
@@ -3448,22 +3456,39 @@
             return data.secure_url;
         }
 
-        async function subirRutaACloudinary(file) {
-            _rechazarPdfEnCloudinary(file);
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('upload_preset', CLOUDINARY_PRESET);
-            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/raw/upload`, {
-                method: 'POST',
-                body: formData
-            });
-            if (!res.ok) throw new Error('Error subiendo ruta a Cloudinary');
-            const data = await res.json();
-            return data.secure_url;
-        }
+        // (Sin subirPdfACloudinary ni subirRutaACloudinary a propósito:
+        // ver _rechazarSensibleEnCloudinary. No reintroducir subida
+        // pública de PDF ni de rutas.)
 
-        // (Sin subirPdfACloudinary a propósito: ver _rechazarPdfEnCloudinary
-        // y _obtenerFuentePdfSubida. No reintroducir subida pública de PDF.)
+        // Ruta de ejercicio como data: local. La sincronización de
+        // Supabase externaliza cualquier data:...;base64, al bucket
+        // privado app-assets y deja sbasset:// en la nube; al descargar
+        // vuelve a data:. Sin sesión queda solo en el dispositivo.
+        function _mimeRutaLocal(nombre) {
+            const n = String(nombre || '').toLowerCase();
+            if (n.endsWith('.gpx')) return 'application/gpx+xml';
+            if (n.endsWith('.tcx')) return 'application/tcx+xml';
+            if (n.endsWith('.kml')) return 'application/kml+xml';
+            if (n.endsWith('.geojson')) return 'application/geo+json';
+            return 'application/json';
+        }
+        function _textoRutaADataUrl(texto, nombre) {
+            const bytes = new TextEncoder().encode(String(texto || ''));
+            let binario = '';
+            const CHUNK = 0x8000;
+            for (let i = 0; i < bytes.length; i += CHUNK) {
+                binario += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+            }
+            return 'data:' + _mimeRutaLocal(nombre) + ';base64,' + btoa(binario);
+        }
+        function _dataUrlRutaATexto(dataUrl) {
+            const m = String(dataUrl || '').match(/^data:[^;]+;base64,(.+)$/i);
+            if (!m) return null;
+            const binario = atob(m[1]);
+            const bytes = new Uint8Array(binario.length);
+            for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+            return new TextDecoder().decode(bytes);
+        }
         // ────────────────────────────────────────────────────────────
 
         function comprimirImagen(imagenSrc, maxWidth = 600, quality = 0.6) {
@@ -9049,10 +9074,52 @@
             if (card.dataset.rutaCoords) {
                 try { _gymRenderRutaEnSeccion(section, JSON.parse(card.dataset.rutaCoords), card, card.dataset.rutaNombre || ''); }
                 catch(e) { _gymRutaEmptyState(section, card); }
+            } else if (card.dataset.rutaUrl) {
+                _gymCargarRutaDesdeUrl(section, card);
             } else {
                 _gymRutaEmptyState(section, card);
             }
             card.appendChild(section);
+        }
+
+        // Recupera las coordenadas si faltan pero queda el archivo:
+        // data: local (formato nuevo; tras sincronizar, sbasset:// se
+        // restaura a data: antes de aplicar) o URL antigua de
+        // Cloudinary de rutas ya subidas (solo lectura, no se mueven).
+        function _gymCargarRutaDesdeUrl(section, card) {
+            var fuente = card.dataset.rutaUrl || '';
+            var nombre = (card.dataset.rutaNombre || '').toLowerCase();
+            function aplicar(texto) {
+                var coords = null;
+                try {
+                    if (nombre.endsWith('.gpx') || texto.indexOf('<gpx') >= 0) coords = _gymParsarGPX(texto);
+                    else if (nombre.endsWith('.tcx') || texto.indexOf('<TrainingCenterDatabase') >= 0) coords = _gymParsarTCX(texto);
+                    else if (nombre.endsWith('.kml') || texto.indexOf('<kml') >= 0) coords = _gymParsarKML(texto);
+                    else coords = _gymParsarGeoJSON(texto);
+                } catch(e) { coords = null; }
+                if (coords && coords.length >= 2) {
+                    coords = _gymSimplificarCoordenadas(coords, 500);
+                    card.dataset.rutaCoords = JSON.stringify(coords);
+                    _gymRenderRutaEnSeccion(section, coords, card, card.dataset.rutaNombre || '');
+                    if (typeof gymGuardarSesionHoy === 'function') gymGuardarSesionHoy();
+                    else if (typeof guardarDatos === 'function') guardarDatos();
+                } else {
+                    _gymRutaEmptyState(section, card);
+                }
+            }
+            if (fuente.indexOf('data:') === 0) {
+                var texto = null;
+                try { texto = _dataUrlRutaATexto(fuente); } catch(e) { texto = null; }
+                if (texto) aplicar(texto); else _gymRutaEmptyState(section, card);
+            } else if (/^https?:\/\//i.test(fuente)) {
+                fetch(fuente).then(function(r) { return r.ok ? r.text() : Promise.reject(new Error('ruta')); })
+                    .then(aplicar)
+                    .catch(function() { _gymRutaEmptyState(section, card); });
+            } else {
+                // sbasset:// sin restaurar u otro formato: no tocar el
+                // valor guardado, solo mostrar estado vacío.
+                _gymRutaEmptyState(section, card);
+            }
         }
 
         function _gymRutaEmptyState(section, card) {
@@ -9109,20 +9176,15 @@
                 coords = _gymSimplificarCoordenadas(coords, 500);
                 card.dataset.rutaCoords = JSON.stringify(coords);
                 card.dataset.rutaNombre = file.name;
-                card.dataset.rutaUrl = '';
+                // Privacidad: la ruta queda como data: local (la
+                // sincronización la externaliza solo al bucket privado
+                // de Supabase). Nada de Cloudinary público.
+                try { card.dataset.rutaUrl = _textoRutaADataUrl(text, file.name); }
+                catch(eRuta) { card.dataset.rutaUrl = ''; }
                 _gymRenderRutaEnSeccion(section, coords, card, file.name);
                 input.value = '';
                 if (typeof gymGuardarSesionHoy === 'function') gymGuardarSesionHoy();
                 else if (typeof guardarDatos === 'function') guardarDatos();
-                subirRutaACloudinary(file).then(function(url) {
-                    card.dataset.rutaUrl = url;
-                    if (typeof gymGuardarSesionHoy === 'function') gymGuardarSesionHoy();
-                    else if (typeof guardarDatos === 'function') guardarDatos();
-                }).catch(function() {
-                    // Cloudinary upload failed, data is still persisted locally via coords
-                }).finally(function() {
-                    input.value = '';
-                });
             };
             reader.readAsText(file);
         }
