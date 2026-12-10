@@ -2583,8 +2583,11 @@
     
     const originalShowTab2 = window.showTab;
 
-    window.showTab = function(id, button) {
-        originalShowTab2(id, button);
+    window.showTab = function(id, button, origen) {
+        // Seccion oculta: el wrapper tambien redirige, para que icono y
+        // etiqueta del grupo Vivienda sean los de Reformas.
+        if (window._seccionOculta && window._seccionOculta(id)) { id = 'reformas'; button = null; }
+        originalShowTab2(id, button, origen);
         if (id === 'reformas') {
             requestAnimationFrame(function() {
                 cambiarVistaReforma(window._vistaReformaActiva || 'reforma');

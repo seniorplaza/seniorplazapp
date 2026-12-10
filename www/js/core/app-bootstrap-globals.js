@@ -1,4 +1,45 @@
 ﻿
+    // Secciones no usadas, ocultas de forma reversible (2026-12-10):
+    // Hipoteca, Visor 360 (vivienda) y Analisis Final. No se borra DOM,
+    // scripts ni datos (calculate/serializacion dependen de ellos); solo
+    // se ocultan la seccion y sus accesos y se redirige su navegacion a
+    // Reformas. Para reactivar una seccion: poner su flag a false aqui.
+    window.SECCIONES_OCULTAS = { hipoteca: true, vivienda: true, analisis: true };
+    window._seccionOculta = function (id) {
+        return !!(window.SECCIONES_OCULTAS && window.SECCIONES_OCULTAS[id]);
+    };
+    window._tabVisible = function (id) {
+        return window._seccionOculta(id) ? 'reformas' : id;
+    };
+    (function _aplicarSeccionesOcultas() {
+        var selectores = [];
+        Object.keys(window.SECCIONES_OCULTAS).forEach(function (id) {
+            if (!window.SECCIONES_OCULTAS[id]) return;
+            selectores.push('#' + id);
+            selectores.push('button[onclick*="(\'' + id + '\'"]');
+        });
+        if (selectores.length) {
+            var style = document.createElement('style');
+            style.id = 'secciones-ocultas';
+            style.textContent = selectores.join(',\n') + ' { display: none !important; }\n'
+                + '@media print {\n' + selectores.join(',\n') + ' { display: none !important; }\n}';
+            (document.head || document.documentElement).appendChild(style);
+        }
+        // Sesion/hash anteriores apuntando a una seccion oculta -> Reformas.
+        try {
+            if (window._seccionOculta(sessionStorage.getItem('_lastTab'))) {
+                sessionStorage.setItem('_lastTab', 'reformas');
+            }
+        } catch (e) {}
+        try {
+            var hashId = (window.location.hash || '').replace(/^#/, '');
+            if (window._seccionOculta(hashId)) {
+                // El hash lo reescribe a #reformas el arranque de showTab.
+                try { sessionStorage.setItem('_lastTab', 'reformas'); } catch (e) {}
+            }
+        } catch (e) {}
+    })();
+
     function _localDateStr(d) { const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${dd}`; }
 
     (function _initVibrationBridge() {
