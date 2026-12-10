@@ -744,7 +744,11 @@
     }
 
     async function runInitialSync() {
-        if (!activeUser || initialSyncRunning) return;
+        // handleAuthState puede invocarse dos veces al arrancar
+        // (onAuthStateChange + getSession): la segunda no debe reaplicar
+        // la nube ni recargar la UI otra vez. La bajada manual sigue
+        // disponible con pullLatestRemote.
+        if (!activeUser || initialSyncRunning || initialSyncDone) return;
 
         initialSyncRunning = true;
         setStatus('syncing', 'Preparando sincronizacion...', 'Trayendo cambios de la nube.');
