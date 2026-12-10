@@ -3568,7 +3568,7 @@
                     };
                     const indicator = document.getElementById('storageIndicator');
                     if (indicator) {
-                        indicator.title = `Imágenes: ${imagenesPct}% (${formatSize(imagenesSize)})\nDatos: ${datosPct}% (${formatSize(datosSize)})\nIconos: ${iconosPct}% (${formatSize(iconosSize)})`;
+                        indicator.title = `Imágenes: ${imagenesPct}% (${formatSize(imagenesSize)})\nDatos: ${datosPct}% (${formatSize(datosSize)})\nIconos: ${iconosPct}% (${formatSize(iconosSize)})\nPulsa para copiar el diagnóstico de tamaños`;
                     }
                     { const _el = document.getElementById('tooltipImagenes'); if (_el) _el.textContent = formatSize(imagenesSize); }
                     { const _el = document.getElementById('tooltipDatos'); if (_el) _el.textContent = formatSize(datosSize); }
@@ -3589,6 +3589,216 @@
                 }
             }
         }
+        // Diagnóstico agregado de tamaños del snapshot (temporal).
+        // Solo se calcula al pulsar el indicador de almacenamiento: nunca
+        // automáticamente, para no añadir trabajo al uso normal. La salida
+        // contiene únicamente nombres de claves del esquema, conteos y MB;
+        // ningún valor guardado. Sirve para saber qué parte del snapshot
+        // ocupa decenas de MB (PDFs base64, archivados, rutas, etc.) sin
+        // exponer datos. No modifica el snapshot ni su formato.
+        function _diagTam(v, stats) {
+            if (v === null || v === undefined) return 4;
+            var t = typeof v;
+            if (t === 'string') {
+                if (stats) {
+                    if (v.indexOf('data:image/') === 0) { stats.imgMB += v.length; stats.imgN++; }
+                    else if (v.indexOf('data:application/pdf') === 0) { stats.pdfMB += v.length; stats.pdfN++; }
+                    else if (v.indexOf('data:') === 0) { stats.otrosDataMB += v.length; stats.otrosDataN++; }
+                    else if (v.length > 10000) { stats.largasMB += v.length; stats.largasN++; }
+                }
+                return v.length + 2;
+            }
+            if (t === 'number' || t === 'boolean') return String(v).length;
+            if (Array.isArray(v)) {
+                var s = 2;
+                for (var i = 0; i < v.length; i++) s += _diagTam(v[i], stats) + 1;
+                return s;
+            }
+            if (t === 'object') {
+                var o = 2;
+                for (var k in v) o += k.length + 3 + _diagTam(v[k], stats) + 1;
+                return o;
+            }
+            return 0;
+        }
+        function _diagMB(n) { return (n / 1048576).toFixed(2) + ' MB'; }
+        function _diagEsClaveSegura(k) {
+            // Solo nombres de campo del esquema: letras, sin fechas ni ids.
+            return /^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(k) && !/^\d{4}/.test(k);
+        }
+        function _diagnosticarSnapshot(snap) {
+            var lineas = [];
+            var total = _diagTam(snap, null);
+            lineas.push('TOTAL snapshot: ' + _diagMB(total));
+            var claves = Object.keys(snap).map(function (k) {
+                var st = { imgMB: 0, imgN: 0, pdfMB: 0, pdfN: 0, otrosDataMB: 0, otrosDataN: 0, largasMB: 0, largasN: 0 };
+                return { k: k, n: _diagTam(snap[k], st), st: st, v: snap[k] };
+            }).sort(function (a, b) { return b.n - a.n; });
+            var insegurasN = 0, insegurasTam = 0;
+            claves.forEach(function (c) {
+                if (!_diagEsClaveSegura(c.k)) { insegurasN++; insegurasTam += c.n; return; }
+                if (c.n < 10240) return; // solo claves de 10 KB o más
+                var extra = '';
+                if (Array.isArray(c.v)) extra = ' [' + c.v.length + ' elementos, media ' + _diagMB(c.v.length ? c.n / c.v.length : 0) + ']';
+                else if (c.v && typeof c.v === 'object') extra = ' [' + Object.keys(c.v).length + ' subclaves]';
+                lineas.push('- ' + c.k + ': ' + _diagMB(c.n) + extra);
+                var st = c.st;
+                if (st.pdfN) lineas.push('    PDFs base64: ' + st.pdfN + ' (' + _diagMB(st.pdfMB) + ')');
+                if (st.imgN) lineas.push('    imágenes base64: ' + st.imgN + ' (' + _diagMB(st.imgMB) + ')');
+                if (st.otrosDataN) lineas.push('    otros data:: ' + st.otrosDataN + ' (' + _diagMB(st.otrosDataMB) + ')');
+                if (st.largasN) lineas.push('    textos largos >10KB: ' + st.largasN + ' (' + _diagMB(st.largasMB) + ')');
+                if (c.n < 1048576) return; // detalle solo desde 1 MB
+                if (Array.isArray(c.v) && c.v.length && c.v[0] && typeof c.v[0] === 'object' && !Array.isArray(c.v[0])) {
+                    var campos = {};
+                    c.v.forEach(function (el) {
+                        if (!el || typeof el !== 'object') return;
+                        Object.keys(el).forEach(function (f) {
+                            if (!_diagEsClaveSegura(f)) return;
+                            campos[f] = (campos[f] || 0) + _diagTam(el[f], null);
+                        });
+                    });
+                    Object.keys(campos).sort(function (a, b) { return campos[b] - campos[a]; })
+                        .slice(0, 8).forEach(function (f) {
+                            if (campos[f] >= 10240) lineas.push('    · ' + f + ': ' + _diagMB(campos[f]));
+                        });
+                } else if (c.v && typeof c.v === 'object' && !Array.isArray(c.v)) {
+                    var subs = Object.keys(c.v);
+                    var seguras = subs.filter(_diagEsClaveSegura);
+                    if (seguras.length === subs.length && subs.length <= 50) {
+                        subs.map(function (s) { return { s: s, n: _diagTam(c.v[s], null), v: c.v[s] }; })
+                            .sort(function (a, b) { return b.n - a.n; }).slice(0, 8)
+                            .forEach(function (x) {
+                                if (x.n < 10240) return;
+                                var ex = Array.isArray(x.v) ? ' [' + x.v.length + ' elementos]' : '';
+                                lineas.push('    · ' + x.s + ': ' + _diagMB(x.n) + ex);
+                            });
+                    } else {
+                        // Claves tipo fecha/id: solo conteo, media y máximo.
+                        var tamanos = subs.map(function (s) { return _diagTam(c.v[s], null); });
+                        var max = Math.max.apply(null, tamanos.concat([0]));
+                        lineas.push('    · ' + subs.length + ' entradas, media ' + _diagMB(c.n / Math.max(subs.length, 1)) + ', mayor ' + _diagMB(max));
+                    }
+                }
+            });
+            if (insegurasN) lineas.push('- (otras claves agregadas): ' + _diagMB(insegurasTam) + ' [' + insegurasN + ' claves]');
+            return lineas.join('\n');
+        }
+        window._diagnosticarSnapshot = _diagnosticarSnapshot;
+        async function _obtenerSnapshotParaDiagnostico() {
+            // Reutiliza el snapshot ya en memoria para no recargar ni
+            // reserializar; solo si no existe se lee de IndexedDB (readonly)
+            // o de localStorage, igual que hace el indicador.
+            var data = (typeof _snapshotActual !== 'undefined' && _snapshotActual)
+                || (typeof _ultimosDatos !== 'undefined' && _ultimosDatos) || null;
+            if (!data) {
+                try { data = await cargarDesdeDB('seniorPlazAppData'); } catch (e) { data = null; }
+            }
+            if (!data) {
+                try {
+                    var dataLS = localStorage.getItem('seniorPlazAppData');
+                    data = dataLS ? JSON.parse(dataLS) : null;
+                } catch (e) { data = null; }
+            }
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch (e) { data = null; }
+            }
+            return (data && typeof data === 'object') ? data : null;
+        }
+        function _mostrarDiagnosticoModal(texto) {
+            // Reserva si el portapapeles no está disponible (p. ej. APK):
+            // cuadro seleccionable para copiar a mano.
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:100002;display:flex;align-items:center;justify-content:center;padding:16px;';
+            var caja = document.createElement('div');
+            caja.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.35);border-radius:16px;padding:18px;width:min(560px,100%);max-height:85vh;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 40px rgba(0,0,0,0.55);';
+            var titulo = document.createElement('div');
+            titulo.textContent = 'Diagnóstico de tamaños (solo conteos y MB)';
+            titulo.style.cssText = 'color:#f1f5f9;font-size:15px;font-weight:700;';
+            var area = document.createElement('textarea');
+            area.readOnly = true;
+            area.value = texto;
+            area.style.cssText = 'width:100%;min-height:220px;max-height:55vh;background:#020617;color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);border-radius:10px;padding:10px;font-family:monospace;font-size:12px;line-height:1.5;resize:vertical;';
+            var fila = document.createElement('div');
+            fila.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
+            var btnCopiar = document.createElement('button');
+            btnCopiar.textContent = 'Copiar';
+            btnCopiar.style.cssText = 'background:#2563eb;color:#fff;border:none;border-radius:10px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;';
+            var btnCerrar = document.createElement('button');
+            btnCerrar.textContent = 'Cerrar';
+            btnCerrar.style.cssText = 'background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);border-radius:10px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;';
+            function cerrar() { overlay.remove(); }
+            btnCerrar.addEventListener('click', cerrar);
+            overlay.addEventListener('click', function (ev) { if (ev.target === overlay) cerrar(); });
+            btnCopiar.addEventListener('click', async function () {
+                area.focus();
+                area.select();
+                var ok = false;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(texto);
+                        ok = true;
+                    }
+                } catch (e) { ok = false; }
+                if (!ok) {
+                    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                }
+                if (typeof _mostrarToast === 'function') {
+                    _mostrarToast(ok ? 'check_circle' : 'content_copy', ok ? '#10b981' : '#f59e0b',
+                        ok ? 'Diagnóstico copiado: pégalo en el chat' : 'Selecciona el texto y cópialo a mano');
+                }
+                if (ok) cerrar();
+            });
+            fila.appendChild(btnCopiar);
+            fila.appendChild(btnCerrar);
+            caja.appendChild(titulo);
+            caja.appendChild(area);
+            caja.appendChild(fila);
+            overlay.appendChild(caja);
+            document.body.appendChild(overlay);
+            area.focus();
+            area.select();
+        }
+        var _diagnosticoEnCurso = false;
+        async function _copiarDiagnosticoAlmacenamiento() {
+            if (_diagnosticoEnCurso) return;
+            _diagnosticoEnCurso = true;
+            var textoPromise = (async function () {
+                // Cede un frame para que se pinte el aviso antes del cálculo,
+                // que con un snapshot grande puede tardar un poco.
+                await new Promise(function (r) { setTimeout(r, 50); });
+                var snap = await _obtenerSnapshotParaDiagnostico();
+                if (!snap) throw new Error('sin snapshot');
+                return _diagnosticarSnapshot(snap);
+            })();
+            try {
+                if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+                    // Copia ligada al gesto de pulsar aunque el cálculo tarde.
+                    await navigator.clipboard.write([new ClipboardItem({
+                        'text/plain': textoPromise.then(function (t) {
+                            return new Blob([t], { type: 'text/plain' });
+                        })
+                    })]);
+                } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(await textoPromise);
+                } else {
+                    throw new Error('sin portapapeles');
+                }
+                if (typeof _mostrarToast === 'function') {
+                    _mostrarToast('check_circle', '#10b981', 'Diagnóstico copiado: pégalo en el chat');
+                }
+            } catch (e) {
+                try {
+                    _mostrarDiagnosticoModal(await textoPromise);
+                } catch (e2) {
+                    if (typeof _mostrarToast === 'function') {
+                        _mostrarToast('error', '#ef4444', 'No se pudo generar el diagnóstico');
+                    }
+                }
+            } finally {
+                _diagnosticoEnCurso = false;
+            }
+        }
+        window._copiarDiagnosticoAlmacenamiento = _copiarDiagnosticoAlmacenamiento;
         document.addEventListener('DOMContentLoaded', function() {
             const indicator = document.getElementById('storageIndicator');
             const tooltip = document.getElementById('storageTooltip');
@@ -3602,6 +3812,9 @@
                 indicator.addEventListener('mouseleave', function() {
                     tooltip.style.opacity = '0';
                     tooltip.style.pointerEvents = 'none';
+                });
+                indicator.addEventListener('click', function() {
+                    _copiarDiagnosticoAlmacenamiento();
                 });
             }
         });
