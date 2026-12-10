@@ -4803,7 +4803,7 @@
             </div>
         </div>
 
-        <script src="js/core/app-main-interacciones.js?v=20261210-nominas"></script>
+        <script src="js/core/app-main-interacciones.js?v=20261210-limpieza"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script src="js/core/background-particles-canvas.js"></script>
@@ -6798,6 +6798,20 @@
                         <div style="text-align:left;">
                             <div style="color:white;font-size:13px;font-weight:600;">Descargar copia</div>
                             <div style="color:#64748b;font-size:11px;margin-top:2px;">Exporta un .json a tu dispositivo
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- LIMPIEZA TEMPORAL DE NÓMINAS DUPLICADAS -->
+                    <button onclick="cerrarModalBackup(); limpiarNominasDuplicadas();"
+                        style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;border:1px solid rgba(220,38,38,0.35);background:rgba(220,38,38,0.08);cursor:pointer;transition:background 0.15s;"
+                        onmouseover="this.style.background='rgba(220,38,38,0.15)'"
+                        onmouseout="this.style.background='rgba(220,38,38,0.08)'">
+                        <span class="material-symbols-rounded"
+                            style="color:#f87171;font-size:24px;flex-shrink:0;">cleaning_services</span>
+                        <div style="text-align:left;">
+                            <div style="color:white;font-size:13px;font-weight:600;">Limpiar nóminas duplicadas</div>
+                            <div style="color:#64748b;font-size:11px;margin-top:2px;">Analiza primero y pide confirmación; no borra sin tu OK
                             </div>
                         </div>
                     </button>

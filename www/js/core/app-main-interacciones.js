@@ -3832,6 +3832,245 @@
         };
         window.guardarDatos = guardarDatos;
         
+        // ===== LIMPIEZA TEMPORAL DE NÓMINAS DUPLICADAS =====
+        // Botón en el modal de Copia de seguridad. Primero analiza sin
+        // modificar nada (identidad SHA-256 calculada en el dispositivo,
+        // en lotes cediendo al navegador) y muestra un informe agregado;
+        // solo tras confirmación explícita retira las filas duplicadas
+        // del DOM y guarda una sola vez por el flujo normal, verificando
+        // la lectura de IndexedDB. Si la verificación falla, reinserta
+        // las filas y vuelve a guardar: nunca queda estado parcial.
+        // La vuelta atrás de datos es la copia exportada (97,9 MB);
+        // el historial de deshacer se limpia para no clonar el snapshot
+        // gigante de antes de la limpieza.
+        function _limpiezaMB(bytes) {
+            return (bytes / (1024 * 1024)).toFixed(2).replace('.', ',') + ' MB';
+        }
+        async function _identidadFilaPdf(fila) {
+            var ds = (fila && fila.dataset) || {};
+            if (ds.pdfHash) return 'hash:' + ds.pdfHash;
+            var fuente = ds.pdfData || '';
+            if (!fuente) return '';
+            if (/^https?:\/\//i.test(fuente)) return 'url:' + fuente;
+            try {
+                if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+                    var digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(fuente));
+                    return 'sha256:' + Array.from(new Uint8Array(digest)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+                }
+            } catch (e) { /* reserva: fuente exacta */ }
+            return 'fuente:' + fuente;
+        }
+        // Analiza un grupo de filas PDF sin modificar nada. Devuelve
+        // conteos, bytes estimados, histograma de multiplicidades y las
+        // filas duplicadas (todas menos la primera aparición).
+        async function _analizarGrupoPdf(filas, onProgress) {
+            var vistos = new Map(); // identidad -> multiplicidad
+            var duplicadas = [];
+            var bytesAntes = 0;
+            var bytesDespues = 0;
+            var sinFuente = 0;
+            var bytesLote = 0;
+            for (var i = 0; i < filas.length; i++) {
+                var fila = filas[i];
+                var fuente = (fila.dataset && fila.dataset.pdfData) || '';
+                var nombre = '';
+                try { nombre = (fila.querySelector && fila.querySelector('span.truncate') || {}).textContent || ''; } catch (e) { nombre = ''; }
+                var bytes = fuente.length + nombre.length + 32;
+                bytesAntes += bytes;
+                var identidad = await _identidadFilaPdf(fila);
+                if (!identidad) {
+                    sinFuente++;
+                    bytesDespues += bytes; // sin fuente nunca se retira
+                } else if (vistos.has(identidad)) {
+                    vistos.set(identidad, vistos.get(identidad) + 1);
+                    duplicadas.push(fila);
+                } else {
+                    vistos.set(identidad, 1);
+                    bytesDespues += bytes;
+                }
+                bytesLote += bytes;
+                if (bytesLote > 4 * 1024 * 1024 || (i % 100) === 99) {
+                    bytesLote = 0;
+                    if (onProgress) onProgress(i + 1, filas.length);
+                    await new Promise(function(r) { setTimeout(r, 0); });
+                }
+            }
+            if (onProgress) onProgress(filas.length, filas.length);
+            var histograma = {};
+            vistos.forEach(function(mult) { histograma[mult] = (histograma[mult] || 0) + 1; });
+            return {
+                antes: filas.length,
+                unicos: vistos.size + sinFuente,
+                duplicados: duplicadas.length,
+                bytesAntes: bytesAntes,
+                bytesDespues: bytesDespues,
+                histograma: histograma,
+                filasDuplicadas: duplicadas
+            };
+        }
+        window._analizarGrupoPdf = _analizarGrupoPdf;
+        function _recogerGruposPdf() {
+            var nominas = [];
+            document.querySelectorAll('#listaIngresos .card-input-group').forEach(function(card) {
+                card.querySelectorAll('.pdf-item').forEach(function(fila) { nominas.push(fila); });
+            });
+            var bancos = Array.from(document.querySelectorAll('.pdf-lista-bancos .pdf-item'));
+            return [
+                { clave: 'nominas', titulo: 'Nóminas (Ingresos)', filas: nominas },
+                { clave: 'bancos', titulo: 'Documentos de bancos', filas: bancos }
+            ];
+        }
+        // Retira las filas duplicadas y guarda una sola vez. guardarYVerificar
+        // recibe el total de PDF esperado tras el guardado y debe devolver
+        // true solo si lo guardado coincide. Si no, se reinserta todo y se
+        // vuelve a guardar el estado anterior.
+        async function _aplicarLimpiezaPdf(grupos, guardarYVerificar) {
+            var retiradas = [];
+            var totalAntes = 0;
+            var totalDespues = 0;
+            grupos.forEach(function(g) {
+                totalAntes += g.analisis.antes;
+                totalDespues += g.analisis.unicos;
+                g.analisis.filasDuplicadas.forEach(function(fila) {
+                    retiradas.push({ fila: fila, padre: fila.parentNode || null, siguiente: fila.nextSibling || null });
+                });
+            });
+            for (var i = 0; i < retiradas.length; i++) {
+                if (!retiradas[i].padre || retiradas[i].fila.isConnected === false) {
+                    return { ok: false, motivo: 'La lista cambió durante el análisis; no se ha tocado nada. Vuelve a intentarlo.' };
+                }
+            }
+            retiradas.forEach(function(r) { r.fila.remove(); });
+            var verificado = false;
+            try { verificado = await guardarYVerificar(totalDespues); } catch (e) { verificado = false; }
+            if (verificado) return { ok: true, retiradas: retiradas.length };
+            // Restaurar el estado anterior completo y volver a guardar.
+            retiradas.slice().reverse().forEach(function(r) {
+                if (r.padre) {
+                    if (r.siguiente && r.siguiente.parentNode === r.padre) r.padre.insertBefore(r.fila, r.siguiente);
+                    else r.padre.appendChild(r.fila);
+                }
+            });
+            try { await guardarYVerificar(totalAntes); } catch (e) { /* la copia exportada sigue siendo la vuelta atrás */ }
+            return { ok: false, motivo: 'No se pudo verificar el guardado; se ha restaurado el estado anterior. Tu copia exportada sigue intacta.' };
+        }
+        window._aplicarLimpiezaPdf = _aplicarLimpiezaPdf;
+        function _contarPdfEnSnapshot(datos) {
+            if (!datos || typeof datos !== 'object') return -1;
+            var total = 0;
+            if (Array.isArray(datos.ingresos)) datos.ingresos.forEach(function(ing) {
+                if (ing && Array.isArray(ing.pdfNominas)) total += ing.pdfNominas.length;
+            });
+            if (Array.isArray(datos.docsBancos)) total += datos.docsBancos.length;
+            return total;
+        }
+        async function _guardarYVerificarLimpieza(totalEsperado) {
+            if (typeof _limpiarHistorialUndo === 'function') _limpiarHistorialUndo();
+            await guardarDatosAhora();
+            var guardado = await cargarDesdeDB('seniorPlazAppData');
+            return _contarPdfEnSnapshot(guardado) === totalEsperado;
+        }
+        function _modalLimpieza() {
+            var overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:100003;display:flex;align-items:center;justify-content:center;padding:16px;';
+            var caja = document.createElement('div');
+            caja.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.35);border-radius:16px;padding:18px;width:min(560px,100%);max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 40px rgba(0,0,0,0.55);color:#e2e8f0;font-size:14px;line-height:1.5;';
+            overlay.appendChild(caja);
+            document.body.appendChild(overlay);
+            return { overlay: overlay, caja: caja, cerrar: function() { overlay.remove(); } };
+        }
+        function _lineaModal(texto, negrita) {
+            var p = document.createElement('p');
+            p.textContent = texto;
+            p.style.cssText = 'margin:0;' + (negrita ? 'font-weight:700;color:#f1f5f9;' : '');
+            return p;
+        }
+        function _botonModal(texto, primario) {
+            var b = document.createElement('button');
+            b.textContent = texto;
+            b.style.cssText = primario
+                ? 'background:#dc2626;color:#fff;border:none;border-radius:10px;padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
+                : 'background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);border-radius:10px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;';
+            return b;
+        }
+        async function limpiarNominasDuplicadas() {
+            if (typeof _cargando !== 'undefined' && _cargando) {
+                if (typeof _mostrarToast === 'function') _mostrarToast('hourglass_top', '#f59e0b', 'Espera a que la app termine de cargar y vuelve a intentarlo');
+                return;
+            }
+            var modal = _modalLimpieza();
+            modal.caja.appendChild(_lineaModal('Limpiar nóminas duplicadas', true));
+            var progreso = _lineaModal('Analizando PDF sin modificar nada…');
+            modal.caja.appendChild(progreso);
+            var grupos = _recogerGruposPdf();
+            var totalFilas = grupos.reduce(function(s, g) { return s + g.filas.length; }, 0);
+            var hechas = 0;
+            for (var gi = 0; gi < grupos.length; gi++) {
+                var base = hechas;
+                grupos[gi].analisis = await _analizarGrupoPdf(grupos[gi].filas, function(n) {
+                    progreso.textContent = 'Analizando PDF sin modificar nada… ' + (base + n) + ' de ' + totalFilas;
+                });
+                hechas += grupos[gi].filas.length;
+            }
+            var nominas = grupos[0].analisis;
+            var totalDuplicados = grupos.reduce(function(s, g) { return s + g.analisis.duplicados; }, 0);
+            var bytesAntes = grupos.reduce(function(s, g) { return s + g.analisis.bytesAntes; }, 0);
+            var bytesDespues = grupos.reduce(function(s, g) { return s + g.analisis.bytesDespues; }, 0);
+            progreso.remove();
+            grupos.forEach(function(g) {
+                var a = g.analisis;
+                if (a.antes === 0) return;
+                modal.caja.appendChild(_lineaModal(g.titulo + ': ' + a.antes + ' PDF → ' + a.unicos + ' únicos (' + a.duplicados + ' duplicados a retirar, ' + _limpiezaMB(a.bytesAntes) + ' → ' + _limpiezaMB(a.bytesDespues) + ')', true));
+                var mults = Object.keys(a.histograma).map(Number).sort(function(x, y) { return y - x; });
+                if (mults.length && !(mults.length === 1 && mults[0] === 1)) {
+                    modal.caja.appendChild(_lineaModal('Multiplicidades: ' + mults.map(function(m) { return a.histograma[m] + ' PDF × ' + m + ' copias'; }).join(' · ')));
+                }
+            });
+            var bloqueado = nominas.antes > 0 && (nominas.unicos === 0 || nominas.unicos > 50);
+            var filaBotones = document.createElement('div');
+            filaBotones.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;';
+            var btnCerrar = _botonModal(totalDuplicados && !bloqueado ? 'Cancelar' : 'Cerrar', false);
+            btnCerrar.addEventListener('click', modal.cerrar);
+            filaBotones.appendChild(btnCerrar);
+            if (totalDuplicados === 0) {
+                modal.caja.appendChild(_lineaModal('Sin duplicados: no hay nada que limpiar y no se ha modificado nada.'));
+            } else if (bloqueado) {
+                modal.caja.appendChild(_lineaModal('⚠️ Salvaguarda: salen ' + nominas.unicos + ' nóminas únicas, fuera del rango plausible (subiste unas 10). No se permite limpiar; hay que revisar antes. No se ha modificado nada.'));
+            } else {
+                modal.caja.appendChild(_lineaModal('Se conservará la primera copia de cada PDF distinto y se retirarán ' + totalDuplicados + ' duplicados, liberando unos ' + _limpiezaMB(bytesAntes - bytesDespues) + '. Tu copia exportada fuera del navegador es la vuelta atrás.'));
+                modal.caja.appendChild(_lineaModal('⚠️ Después de limpiar, no sincronices desde la APK vieja del móvil hasta regenerarla: podría reintroducir las copias.'));
+                var btnLimpiar = _botonModal('Limpiar ' + totalDuplicados + ' duplicados', true);
+                btnLimpiar.addEventListener('click', async function() {
+                    btnLimpiar.disabled = true;
+                    btnCerrar.disabled = true;
+                    btnLimpiar.textContent = 'Limpiando y guardando…';
+                    var resultado = await _aplicarLimpiezaPdf(grupos, _guardarYVerificarLimpieza);
+                    modal.caja.innerHTML = '';
+                    modal.caja.appendChild(_lineaModal(resultado.ok ? 'Limpieza completada' : 'Limpieza no aplicada', true));
+                    if (resultado.ok) {
+                        var antes = grupos.reduce(function(s, g) { return s + g.analisis.antes; }, 0);
+                        var despues = grupos.reduce(function(s, g) { return s + g.analisis.unicos; }, 0);
+                        modal.caja.appendChild(_lineaModal('PDF: ' + antes + ' → ' + despues + ' · liberados unos ' + _limpiezaMB(bytesAntes - bytesDespues) + '. Guardado verificado en este dispositivo.'));
+                        modal.caja.appendChild(_lineaModal('Se ha pedido subir la versión limpia a Supabase. Comprueba el estado de sincronización; si no subió, pulsa el botón SUBIR. No sincronices desde la APK vieja hasta regenerarla.'));
+                        try { actualizarIndicadorAlmacenamiento(true); } catch (e) {}
+                        try { if (typeof window.cloudSyncForcePush === 'function') window.cloudSyncForcePush(); } catch (e) {}
+                    } else {
+                        modal.caja.appendChild(_lineaModal(resultado.motivo));
+                    }
+                    var fila2 = document.createElement('div');
+                    fila2.style.cssText = 'display:flex;justify-content:flex-end;';
+                    var btnOk = _botonModal('Cerrar', false);
+                    btnOk.addEventListener('click', modal.cerrar);
+                    fila2.appendChild(btnOk);
+                    modal.caja.appendChild(fila2);
+                });
+                filaBotones.appendChild(btnLimpiar);
+            }
+            modal.caja.appendChild(filaBotones);
+        }
+        window.limpiarNominasDuplicadas = limpiarNominasDuplicadas;
+        // ===== FIN LIMPIEZA TEMPORAL DE NÓMINAS DUPLICADAS =====
+
         function subirFotoReforma(input) {
             const files = input.files;
             if (!files || files.length === 0) return;
