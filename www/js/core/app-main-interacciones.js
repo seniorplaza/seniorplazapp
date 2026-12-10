@@ -11752,16 +11752,14 @@
                     }
 
                     let datosFinales = datos;
-                    if (!window._restaurandoCopiaInterna) {
-                        const accionImportacion = await _preguntarModoImportacionBackup(file.name);
-                        if (!accionImportacion) {
-                            input.value = '';
-                            restaurarIcono();
-                            return;
-                        }
-                        if (accionImportacion === 'fusionar') {
-                            datosFinales = _fusionarDatosBackup(datos, (typeof _serializarDatos === 'function' ? (_serializarDatos() || {}) : {}));
-                        }
+                    const accionImportacion = await _preguntarModoImportacionBackup(file.name);
+                    if (!accionImportacion) {
+                        input.value = '';
+                        restaurarIcono();
+                        return;
+                    }
+                    if (accionImportacion === 'fusionar') {
+                        datosFinales = _fusionarDatosBackup(datos, (typeof _serializarDatos === 'function' ? (_serializarDatos() || {}) : {}));
                     }
 
                     const guardarYCargar = async () => {
@@ -11769,20 +11767,6 @@
                             await guardarEnDB('seniorPlazAppData', datosFinales);
                         } catch(e) {
                         }
-                        if (!window._restaurandoCopiaInterna) {
-                            try {
-                                const ts = Date.now();
-                                const d = new Date(ts);
-                                const fecha = d.toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' });
-                                const hora  = d.toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' });
-                                const nombreArchivo = file.name.replace(/\.json$/i, '').replace(/copia de seguridad/i, '').replace(/[()]/g, '').trim();
-                                const etiqueta = (nombreArchivo || `Importado ${fecha}`) + ' · ' + hora;
-                                await guardarEnDB('backup_snap_' + ts, { ts, etiqueta, datos: datosFinales });
-                            } catch(e) {
-                            }
-                        }
-                        window._restaurandoCopiaInterna = false;
-
                         input.value = '';
                         if (typeof cargarDatos === 'function') {
                             await cargarDatos();
