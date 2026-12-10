@@ -3395,7 +3395,24 @@
         const CLOUDINARY_CLOUD = 'dtzcrlyod';
         const CLOUDINARY_PRESET = 'seniorplaz_uploads';
 
+        // Privacidad: un PDF (nómina, documento bancario, simulación) nunca
+        // se sube a Cloudinary ni a ningún servicio público: con el preset
+        // sin firmar quedaría en una URL pública para cualquiera con el
+        // enlace. Los PDF quedan en el dispositivo como data: y, si hay
+        // sesión, la sincronización los externaliza solo al bucket privado
+        // de Supabase (app-assets, por usuario). Esta guardia protege las
+        // rutas de foto/ruta por si un PDF llegara a ellas; las fotos
+        // normales no cambian.
+        function _rechazarPdfEnCloudinary(file) {
+            const nombre = String((file && file.name) || '').toLowerCase();
+            const tipo = String((file && file.type) || '').toLowerCase();
+            if (tipo === 'application/pdf' || /\.pdf$/i.test(nombre)) {
+                throw new Error('Los PDF no se suben a Cloudinary por privacidad.');
+            }
+        }
+
         async function subirACloudinary(file) {
+            _rechazarPdfEnCloudinary(file);
             const formData = new FormData();
             formData.append('file', file);
             formData.append('upload_preset', CLOUDINARY_PRESET);
@@ -3409,6 +3426,7 @@
         }
 
         async function subirRutaACloudinary(file) {
+            _rechazarPdfEnCloudinary(file);
             const formData = new FormData();
             formData.append('file', file);
             formData.append('upload_preset', CLOUDINARY_PRESET);
@@ -3421,21 +3439,8 @@
             return data.secure_url;
         }
 
-        async function subirPdfACloudinary(file) {
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('upload_preset', CLOUDINARY_PRESET);
-            formData.append('resource_type', 'raw');
-            formData.append('use_filename', 'true');
-            formData.append('unique_filename', 'true');
-            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/raw/upload`, {
-                method: 'POST',
-                body: formData
-            });
-            if (!res.ok) throw new Error('Error subiendo PDF a Cloudinary');
-            const data = await res.json();
-            return data.secure_url;
-        }
+        // (Sin subirPdfACloudinary a propósito: ver _rechazarPdfEnCloudinary
+        // y _obtenerFuentePdfSubida. No reintroducir subida pública de PDF.)
         // ────────────────────────────────────────────────────────────
 
         function comprimirImagen(imagenSrc, maxWidth = 600, quality = 0.6) {
@@ -4340,11 +4345,14 @@
             });
         }
         async function _obtenerFuentePdfSubida(file) {
-            try {
-                return await subirPdfACloudinary(file);
-            } catch (error) {
-                return _leerArchivoComoDataUrl(file);
-            }
+            // Privacidad: el PDF no se intenta subir a Cloudinary ni a
+            // ningún servicio público. Queda en el dispositivo como data:
+            // dentro del snapshot local (el mismo resultado visible que
+            // hasta ahora, cuando esa subida fallaba) y la sincronización
+            // de Supabase lo externaliza solo al bucket privado app-assets
+            // del usuario, dejando una referencia sbasset:// en la nube.
+            // Sin sesión de Supabase queda solo en local.
+            return _leerArchivoComoDataUrl(file);
         }
         function _descargarDataUrlComoArchivo(dataUrl, fileName) {
                 if (!dataUrl) return;
@@ -4509,7 +4517,7 @@
             if (!pdfSource) throw new Error('PDF no disponible.');
             if (!_esFuentePdfRemota(pdfSource)) return _dataUrlToUint8Array(pdfSource);
             const response = await fetch(pdfSource, { mode: 'cors', cache: 'no-store' });
-            if (!response.ok) throw new Error('No pude descargar el PDF desde Cloudinary.');
+            if (!response.ok) throw new Error('No pude descargar el PDF remoto.');
             const buffer = await response.arrayBuffer();
             return new Uint8Array(buffer);
         }
