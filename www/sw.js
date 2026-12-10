@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261210-icono-casita';
+const VERSION = '20261210-casita-directa';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -49,7 +49,7 @@ const SHELL = [
     'js/core/background-particles-canvas.js?v=20261210-fase2a',
     'js/core/welcome-screen-carruseles.js?v=20261210-cache1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20261210-icono-casita',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20261210-casita-directa',
     'css/core/modal-importes-inputs.css?v=20261210-cache1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
