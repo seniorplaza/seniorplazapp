@@ -1,15 +1,19 @@
 ﻿
     // Secciones no usadas, ocultas de forma reversible (2026-12-10):
-    // Hipoteca, Visor 360 (vivienda) y Analisis Final. No se borra DOM,
-    // scripts ni datos (calculate/serializacion dependen de ellos); solo
-    // se ocultan la seccion y sus accesos y se redirige su navegacion a
-    // Reformas. Para reactivar una seccion: poner su flag a false aqui.
-    window.SECCIONES_OCULTAS = { hipoteca: true, vivienda: true, analisis: true };
+    // Hipoteca, Visor 360 (vivienda), Analisis Final y el bloque Ayuda
+    // Familiar (Donacion CyL), subseccion de Mis Activos sin pestana
+    // propia. No se borra DOM, scripts ni datos (calculate/serializacion
+    // dependen de ellos); solo se ocultan la seccion/bloque y sus accesos
+    // y se redirige su navegacion a una seccion visible segura (Reformas;
+    // Ayuda Familiar a Mis Activos, su seccion madre). Para reactivar una
+    // seccion: poner su flag a false aqui.
+    window.SECCIONES_OCULTAS = { hipoteca: true, vivienda: true, analisis: true, 'ayuda-familiar': true };
+    window._destinoSeccionOculta = { 'ayuda-familiar': 'mis-activos' };
     window._seccionOculta = function (id) {
         return !!(window.SECCIONES_OCULTAS && window.SECCIONES_OCULTAS[id]);
     };
     window._tabVisible = function (id) {
-        return window._seccionOculta(id) ? 'reformas' : id;
+        return window._seccionOculta(id) ? (window._destinoSeccionOculta[id] || 'reformas') : id;
     };
     (function _aplicarSeccionesOcultas() {
         var selectores = [];
@@ -17,6 +21,8 @@
             if (!window.SECCIONES_OCULTAS[id]) return;
             selectores.push('#' + id);
             selectores.push('button[onclick*="(\'' + id + '\'"]');
+            // Nota "+ donaciones" del Resumen Total de Mis Activos.
+            if (id === 'ayuda-familiar') selectores.push('#ayuda-familiar-nota-resumen');
         });
         if (selectores.length) {
             var style = document.createElement('style');
@@ -25,17 +31,18 @@
                 + '@media print {\n' + selectores.join(',\n') + ' { display: none !important; }\n}';
             (document.head || document.documentElement).appendChild(style);
         }
-        // Sesion/hash anteriores apuntando a una seccion oculta -> Reformas.
+        // Sesion/hash anteriores apuntando a una seccion oculta -> destino seguro.
         try {
-            if (window._seccionOculta(sessionStorage.getItem('_lastTab'))) {
-                sessionStorage.setItem('_lastTab', 'reformas');
+            var _lastTab = sessionStorage.getItem('_lastTab');
+            if (window._seccionOculta(_lastTab)) {
+                sessionStorage.setItem('_lastTab', window._tabVisible(_lastTab));
             }
         } catch (e) {}
         try {
             var hashId = (window.location.hash || '').replace(/^#/, '');
             if (window._seccionOculta(hashId)) {
-                // El hash lo reescribe a #reformas el arranque de showTab.
-                try { sessionStorage.setItem('_lastTab', 'reformas'); } catch (e) {}
+                // El hash lo reescribe al destino seguro el arranque de showTab.
+                try { sessionStorage.setItem('_lastTab', window._tabVisible(hashId)); } catch (e) {}
             }
         } catch (e) {}
     })();
