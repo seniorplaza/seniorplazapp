@@ -2143,19 +2143,23 @@
     function nuevaCatOnFotoChange(input) {
         if (!input.files.length) return;
         const file = input.files[0];
-        // Mostrar preview local inmediatamente
-        const reader = new FileReader();
-        reader.onload = function(e) {
+        // Preview local comprimida como fallback (si Cloudinary falla, no se
+        // guarda la foto original sin comprimir dentro del snapshot)
+        const leerFoto = (typeof window._leerImagenComprimida === 'function')
+            ? window._leerImagenComprimida(file, 600, 0.6)
+            : Promise.resolve(null);
+        leerFoto.then(function(srcComprimida) {
+            if (!srcComprimida) return;
+            if (window._nuevaCatImagenUrl && !window._nuevaCatImagenUrl.startsWith('data:')) return; // ya llegó la URL de Cloudinary
             const preview = document.getElementById('nueva-cat-foto-preview');
             const icon = document.getElementById('nueva-cat-foto-icon');
             const label = document.getElementById('nueva-cat-foto-label');
-            preview.src = e.target.result;
+            preview.src = srcComprimida;
             preview.style.display = 'block';
             icon.style.display = 'none';
             label.style.display = 'none';
-            window._nuevaCatImagenUrl = e.target.result; // fallback local
-        };
-        reader.readAsDataURL(file);
+            window._nuevaCatImagenUrl = srcComprimida; // fallback local
+        });
         // Subir a Cloudinary si está disponible
         if (typeof subirACloudinary === 'function') {
             subirACloudinary(file).then(url => {
@@ -2192,18 +2196,21 @@
     function editarCatOnFotoChange(input) {
         if (!input.files.length) return;
         const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
+        const leerFotoEditar = (typeof window._leerImagenComprimida === 'function')
+            ? window._leerImagenComprimida(file, 600, 0.6)
+            : Promise.resolve(null);
+        leerFotoEditar.then(function(srcComprimida) {
+            if (!srcComprimida) return;
+            if (window._editarCatImagenUrl && !window._editarCatImagenUrl.startsWith('data:')) return; // ya llegó la URL de Cloudinary
             const preview = document.getElementById('editar-cat-foto-preview');
             const icon = document.getElementById('editar-cat-foto-icon');
             const label = document.getElementById('editar-cat-foto-label');
-            preview.src = e.target.result;
+            preview.src = srcComprimida;
             preview.style.display = 'block';
             icon.style.display = 'none';
             label.style.display = 'none';
-            window._editarCatImagenUrl = e.target.result;
-        };
-        reader.readAsDataURL(file);
+            window._editarCatImagenUrl = srcComprimida;
+        });
         if (typeof subirACloudinary === 'function') {
             subirACloudinary(file).then(url => {
                 window._editarCatImagenUrl = url;

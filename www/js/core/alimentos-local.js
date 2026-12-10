@@ -32,6 +32,8 @@
 
     window._alimentosIndex = null;
     var _cargaPromise = null;
+    var _generacionCarga = 0; // sube al liberar: una carga en curso no retiene el catálogo al terminar
+    var _enNutricion = false;
 
     function abrirDB() {
         return new Promise(function (resolve, reject) {
@@ -122,6 +124,7 @@
     function cargarCatalogo() {
         if (window._alimentosIndex) return Promise.resolve(window._alimentosIndex);
         if (_cargaPromise) return _cargaPromise;
+        var generacion = _generacionCarga;
         _cargaPromise = leerDeIndexedDB().then(function (guardados) {
             if (guardados) return guardados;
             return descargarCatalogo().then(function (datos) {
@@ -135,11 +138,17 @@
                 return datos;
             });
         }).then(function (datos) {
-            window._alimentosIndex = datos;
+            // Si se liberó mientras cargaba (salió de Nutrición), la búsqueda
+            // en curso recibe los datos pero no quedan retenidos en memoria.
+            if (generacion === _generacionCarga) {
+                window._alimentosIndex = datos;
+            }
             console.log('Índice de alimentos en memoria listo ✅', datos.length);
             return datos;
         }).catch(function (e) {
-            _cargaPromise = null; // permitir reintentar en la siguiente búsqueda
+            if (generacion === _generacionCarga) {
+                _cargaPromise = null; // permitir reintentar en la siguiente búsqueda
+            }
             throw e;
         });
         return _cargaPromise;
@@ -168,10 +177,20 @@
         });
     };
 
+    // Liberar el catálogo de memoria (~34 MB de heap). Queda guardado en
+    // IndexedDB, así que al volver a Nutrición o buscar se recarga desde ahí
+    // sin descargar nada.
+    function liberarCatalogo() {
+        _generacionCarga++;
+        window._alimentosIndex = null;
+        _cargaPromise = null;
+    }
+    window._liberarAlimentosLocal = liberarCatalogo;
+
     // Precargar en tiempo idle solo al entrar en Nutrición, para que el resto
     // de secciones no pague la descarga del catálogo.
     function precargarEnIdle() {
-        if (window._alimentosIndex || _cargaPromise) return;
+        if (!_enNutricion || window._alimentosIndex || _cargaPromise) return;
         if (typeof requestIdleCallback === 'function') {
             requestIdleCallback(function () { window._precargarAlimentosLocal(); }, { timeout: 3000 });
         } else {
@@ -183,13 +202,20 @@
         var _showTabAnterior = window.showTab;
         var _showTabConPrecarga = function (id) {
             var resultado = _showTabAnterior.apply(this, arguments);
-            if (id === 'fitness-nutricion') precargarEnIdle();
+            if (id === 'fitness-nutricion') {
+                _enNutricion = true;
+                precargarEnIdle();
+            } else {
+                _enNutricion = false;
+                liberarCatalogo();
+            }
             return resultado;
         };
         _showTabConPrecarga._alimentosPrecarga = true;
         window.showTab = _showTabConPrecarga;
     }
     if (window.location && window.location.hash === '#fitness-nutricion') {
+        _enNutricion = true;
         precargarEnIdle();
     }
 })();
