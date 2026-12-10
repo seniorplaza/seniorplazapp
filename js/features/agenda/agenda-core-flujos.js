@@ -643,6 +643,8 @@ function _actRenderSubitems() {
                 Array.from(list.children).forEach((el, i) => el.dataset.idx = i);
             }
         });
+    } else if (typeof window._conLibreria === 'function') {
+        window._conLibreria('sortable', function () { _actRenderSubitems(); });
     }
 }
 
@@ -1531,7 +1533,9 @@ function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
             if (med) { med.style.opacity = '1'; med.style.transform = 'scale(1)'; }
             if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 100, 50, 100, 50, 100, 50, 100, 50, 100, 50, 100, 50, 100, 50, 100]);
             const confettiEl = document.getElementById('_celebracionConfetti');
-            if (confettiEl && typeof lottie !== 'undefined') {
+            if (confettiEl && typeof window._conLibreria === 'function') {
+                window._conLibreria('lottie', function () {
+                if (!confettiEl.isConnected) return;
                 lottie.loadAnimation({
                     container: confettiEl,
                     renderer: 'svg',
@@ -1542,6 +1546,7 @@ function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
                         const hitoKey = _hitosOrden.find(h => dias >= h) || 1;
                         return _recolorConfetti(_CONFETTI_DATA, _CONFETTI_PALETAS[hitoKey]);
                     })()
+                });
                 });
             }
         }, 180);
@@ -1663,7 +1668,13 @@ function habitoToggleDia(id, fechaStr) {
         guardarAgendaData();
     }
     window._initDragSortList = function (containerEl, listKey) {
-        if (!containerEl || typeof Sortable === 'undefined') return;
+        if (!containerEl) return;
+        if (typeof Sortable === 'undefined') {
+            if (typeof window._conLibreria === 'function') {
+                window._conLibreria('sortable', function () { window._initDragSortList(containerEl, listKey); });
+            }
+            return;
+        }
         if (containerEl._sortableInstance) {
             try { containerEl._sortableInstance.destroy(); } catch (e) { }
         }
@@ -1866,7 +1877,13 @@ function renderTareasSection() {
         const vistaActiva = window._vistaTareasActiva || 'tarea';
         const listKey = vistaActiva === 'recurrente' ? 'tareasRecurrentes' : 'tareas';
         const cont = document.getElementById('tareasContenido');
-        if (!cont || typeof Sortable === 'undefined') return;
+        if (!cont) return;
+        if (typeof Sortable === 'undefined') {
+            if (typeof window._conLibreria === 'function') {
+                window._conLibreria('sortable', function () { renderTareasSection(); });
+            }
+            return;
+        }
         if (cont._sortableInstance) { try { cont._sortableInstance.destroy(); } catch (e) { } }
         const origOnEnd = function (evt) {
             evt.item.classList.remove('long-press-active', 'long-press-ready');
@@ -2030,7 +2047,13 @@ function renderDiario() {
     const totalItems = todosItems.length;
     container.innerHTML = todosItems.map(({ item, tipo }, idx) => _renderDiarioItem(item, tipo, targetDate, idx, totalItems)).join('');
     setTimeout(() => {
-        if (!container || typeof Sortable === 'undefined') return;
+        if (!container) return;
+        if (typeof Sortable === 'undefined') {
+            if (typeof window._conLibreria === 'function') {
+                window._conLibreria('sortable', function () { renderDiario(); });
+            }
+            return;
+        }
         if (container._sortableDiario) { try { container._sortableDiario.destroy(); } catch (e) { } }
         container._sortableDiario = new Sortable(container, {
             animation: 150,

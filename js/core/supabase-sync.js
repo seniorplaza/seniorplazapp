@@ -1087,9 +1087,22 @@
         });
     };
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initSupabaseSync);
+    /* Fase lazy: la sincronizacion inicial (descargar la libreria de
+       Supabase, recuperar la sesion, realtime y runInitialSync con su guard
+       anti-duplicacion) ya no compite con el arranque: se programa para
+       tiempo idle tras el primer pintado. Que se sincroniza y como no
+       cambia; solo cuando empieza. Los botones cloudSync* ya existen desde
+       el parseo y piden la libreria por su cuenta si se pulsan antes. */
+    function _arrancarSupabaseEnIdle() {
+        if (typeof window._enIdle === 'function') {
+            window._enIdle(initSupabaseSync, 3000);
+        } else {
+            setTimeout(initSupabaseSync, 300);
+        }
+    }
+    if (document.readyState === 'complete') {
+        _arrancarSupabaseEnIdle();
     } else {
-        initSupabaseSync();
+        window.addEventListener('load', _arrancarSupabaseEnIdle);
     }
 })();

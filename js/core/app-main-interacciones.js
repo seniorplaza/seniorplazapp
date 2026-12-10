@@ -147,6 +147,7 @@
                 mobileBtn.classList.add('active');
             }
             try { history.replaceState({ tab: id }, '', '#' + id); } catch(e) {}
+            if (typeof window._alEntrarSeccionLazy === 'function') window._alEntrarSeccionLazy(id);
             if (id === 'vivienda' && typeof window.init360Visor === 'function') {
                 setTimeout(function() {
                     window.init360Visor();
@@ -2966,6 +2967,8 @@
                         renderModalFotos(imgs, _modalCard.dataset.tipoReforma);
                     }
                 });
+            } else if (typeof window._conLibreria === 'function') {
+                window._conLibreria('sortable', function() { renderModalFotos(imagenes, tipo); });
             }
         }
 
@@ -3692,6 +3695,12 @@
         }
         
         function inicializarSortableFotos(grid) {
+            if (!window.Sortable) {
+                if (typeof window._conLibreria === 'function') {
+                    window._conLibreria('sortable', function() { inicializarSortableFotos(grid); });
+                }
+                return;
+            }
             if (grid.sortableInstance) {
                 grid.sortableInstance.destroy();
             }
@@ -10818,7 +10827,12 @@
             if (grid._sortable) { grid._sortable.destroy(); grid._sortable = null; }
 
             _syncGymGridCardMeta(grid);
-            if (!window.Sortable) return;
+            if (!window.Sortable) {
+                if (typeof window._conLibreria === 'function') {
+                    window._conLibreria('sortable', function() { _initGymSortable(grid); });
+                }
+                return;
+            }
 
             grid._sortable = new Sortable(grid, {
                 animation: 150,
@@ -11145,6 +11159,7 @@
         }
         async function generarPDFReformas() {
             try {
+                await window._cargarLibreria('jspdf');
                 const { jsPDF } = window.jspdf;
                 if (!jsPDF) { console.error('jsPDF no disponible'); return; }
 
@@ -11559,6 +11574,7 @@
                 (function(){ const _d=new Date(); const _dd=String(_d.getDate()).padStart(2,'0'); const _mm=String(_d.getMonth()+1).padStart(2,'0'); const _aa=_d.getFullYear(); doc.save('Presupuesto Reformas y Mobiliario '+_dd+'-'+_mm+'-'+_aa+'.pdf'); })();
 
             } catch (error) {
+                if (typeof window._mostrarToast === 'function') window._mostrarToast('wifi_off', '#f87171', 'No se pudo generar el PDF. Revisa la conexion y vuelve a intentarlo.');
             }
         }
         async function exportarDatos() {
@@ -12400,6 +12416,12 @@
             { const _el = document.getElementById('bancoTIN'); if (_el) _el.textContent = mejorTIN.banco; }
         }
         async function generarPDF() {
+            try {
+                await window._cargarLibreria('jspdf');
+            } catch (e) {
+                if (typeof window._mostrarToast === 'function') window._mostrarToast('wifi_off', '#f87171', 'No se pudo cargar el generador de PDF. Revisa la conexion y vuelve a intentarlo.');
+                return;
+            }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('p', 'mm', 'a4');
             doc.setFillColor(15, 23, 42); // #0f172a
@@ -12652,6 +12674,11 @@
             doc.save(`seniorplazapp_${titulo.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
         }
         document.addEventListener('DOMContentLoaded', function() {
+            /* Fase lazy: las listas de Inicio son ordenables, pero SortableJS
+               ya no bloquea el arranque: se descarga en tiempo idle tras el
+               primer pintado y entonces se inicializa el arrastrar. El resto
+               de este handler (guardado al teclear, cargarDatos...) no espera. */
+            window._enIdle(function() { window._conLibreria('sortable', function() {
             const listasParaDragDrop = [
                 'listaCuentas',
                 'listaInversiones', 
@@ -12755,6 +12782,7 @@
                     });
                 }
             });
+            }); });
             /*
             const esMobil = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
             let dragActivo = false;

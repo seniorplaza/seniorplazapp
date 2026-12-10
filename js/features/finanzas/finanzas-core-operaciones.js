@@ -1310,8 +1310,12 @@
 
         document.body.appendChild(overlay);
         document.body.style.overflow = 'hidden';
-        setTimeout(() => {
+        setTimeout(function _initLottieTraspaso() {
             const lottieContainer = document.getElementById('lottie-traspaso-btn');
+            if (lottieContainer && !window.lottie && typeof window._conLibreria === 'function') {
+                window._conLibreria('lottie', _initLottieTraspaso);
+                return;
+            }
             if (lottieContainer && window.lottie) {
                 var animT = lottie.loadAnimation({
                     container: lottieContainer,
@@ -2896,8 +2900,12 @@
                 ? function(){ this.style.background='rgba(16,185,129,0.12)';this.style.borderColor='rgba(16,185,129,0.5)'; }
                 : function(){ this.style.background='rgba(239,68,68,0.12)';this.style.borderColor='rgba(239,68,68,0.5)'; };
             btnConfirmar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:8px;"><div id="lottie-cartera-btn" style="width:22px;height:22px;flex-shrink:0;overflow:hidden;"></div><span>' + (isIncome ? 'Añadir Ingreso' : 'Añadir Gasto') + '</span></span>';
-            (function() {
+            (function _initLottieCartera() {
                 var el = document.getElementById('lottie-cartera-btn');
+                if (el && (!window.lottie || typeof window._CARTERA_LOTTIE_JSON === 'undefined') && typeof window._conLibreria === 'function') {
+                    window._conLibreria(['lottie', 'lottie-cartera'], _initLottieCartera);
+                    return;
+                }
                 if (el && window.lottie) {
                     el._lottieLoaded = true;
                     var animData = JSON.parse(JSON.stringify(_CARTERA_LOTTIE_JSON));
@@ -2969,9 +2977,13 @@
             }
         }
         renderModalCategorias(tipo);
-        (function() {
+        (function _initLottieCarteraTipo() {
             var el = document.getElementById('lottie-cartera-btn');
-            if (!el || !window.lottie) return;
+            if (!el) return;
+            if (!window.lottie || typeof window._CARTERA_LOTTIE_JSON === 'undefined') {
+                if (typeof window._conLibreria === 'function') window._conLibreria(['lottie', 'lottie-cartera'], _initLottieCarteraTipo);
+                return;
+            }
             var isInc = tipo === 'INCOME';
             var animData = JSON.parse(JSON.stringify(_CARTERA_LOTTIE_JSON));
             try { animData.layers[0].ef[0].ef[0].v.k = isInc ? [0.063, 0.725, 0.506] : [0.973, 0.467, 0.467]; } catch(e) {}
