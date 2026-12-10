@@ -1999,22 +1999,21 @@
             const file = input.files[0];
             if (!file) return;
             
-            const reader = new FileReader();
-            reader.onload = function(e) {
+            _leerImagenComprimida(file, 600, 0.6).then(function(srcComprimida) {
+                if (!srcComprimida) return;
                 const imgPreview = document.getElementById('imgPreviewMiniatura');
                 const previewContainer = document.getElementById('previewMiniatura');
                 const noPreviewContainer = document.getElementById('noPreviewMiniatura');
                 const previewBg = document.getElementById('iconoPreviewBg');
-                
-                imgPreview.src = e.target.result;
+
+                imgPreview.src = srcComprimida;
                 previewContainer.style.display = 'block';
                 if (noPreviewContainer) noPreviewContainer.style.display = 'none';
                 if (previewBg) previewBg._imgName = file.name.replace(/\.[^.]+$/, '');
                 if (document.getElementById('seccionImagen').style.display !== 'none') {
                     _actualizarHeaderPreview('imagen');
                 }
-            };
-            reader.readAsDataURL(file);
+            });
             setTimeout(() => { input.value = ''; }, 100);
         }
         const fileHandles = new Map(); // Guardar referencias a archivos
@@ -2027,9 +2026,9 @@
             
             try {
                 if ('showOpenFilePicker' in window) {
-                    const reader = new FileReader();
-                    reader.onload = async function(e) {
-                        mostrarImagenEnCard(card, e.target.result, file.name);
+                    _leerImagenComprimida(file, 1200, 0.75).then(async function(srcComprimida) {
+                        if (!srcComprimida) return;
+                        mostrarImagenEnCard(card, srcComprimida, file.name);
                         const cardId = generarIdUnico();
                         card.dataset.imageId = cardId;
                         try {
@@ -2045,15 +2044,13 @@
                         }
                         
                         guardarDatos();
-                    };
-                    reader.readAsDataURL(file);
+                    });
                 } else {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        mostrarImagenEnCard(card, e.target.result, file.name);
+                    _leerImagenComprimida(file, 1200, 0.75).then(function(srcComprimida) {
+                        if (!srcComprimida) return;
+                        mostrarImagenEnCard(card, srcComprimida, file.name);
                         guardarDatos();
-                    };
-                    reader.readAsDataURL(file);
+                    });
                 }
             } catch (error) {
             }
@@ -2104,19 +2101,16 @@
                 });
 
                 const file = await fileHandle.getFile();
-                const reader = new FileReader();
-                
-                reader.onload = function(e) {
-                    mostrarImagenEnCard(card, e.target.result, file.name);
+                _leerImagenComprimida(file, 1200, 0.75).then(function(srcComprimida) {
+                    if (!srcComprimida) return;
+                    mostrarImagenEnCard(card, srcComprimida, file.name);
                     
                     const cardId = generarIdUnico();
                     card.dataset.imageId = cardId;
                     fileHandles.set(cardId, fileHandle);
                     
                     guardarDatos();
-                };
-                
-                reader.readAsDataURL(file);
+                });
             } catch (error) {
                 if (error.name !== 'AbortError') {
                 }
@@ -3144,12 +3138,9 @@
                     const url = await subirACloudinary(file);
                     imagenes.push(url);
                 } catch (e) {
-                    // fallback a base64 si falla Cloudinary
-                    await new Promise(res => {
-                        const reader = new FileReader();
-                        reader.onload = ev => { imagenes.push(ev.target.result); res(); };
-                        reader.readAsDataURL(file);
-                    });
+                    // fallback a base64 comprimido si falla Cloudinary
+                    const srcComprimida = await _leerImagenComprimida(file, 1200, 0.75);
+                    if (srcComprimida) imagenes.push(srcComprimida);
                 }
                 loaded++;
                 if (loaded === files.length) {
@@ -3182,18 +3173,17 @@
                 actualizarPreviewCard(_modalCard);
                 guardarDatos();
             }).catch(() => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    _modalCard.dataset.miniatura = e.target.result;
+                _leerImagenComprimida(file, 600, 0.6).then((srcComprimida) => {
+                    if (!srcComprimida) return;
+                    _modalCard.dataset.miniatura = srcComprimida;
                     const portadaImg = document.getElementById('modal-portada-img');
                     const portadaPlaceholder = document.getElementById('modal-portada-placeholder');
-                    portadaImg.src = e.target.result;
+                    portadaImg.src = srcComprimida;
                     portadaImg.style.display = 'block';
                     portadaPlaceholder.style.display = 'none';
                     actualizarPreviewCard(_modalCard);
                     guardarDatos();
-                };
-                reader.readAsDataURL(file);
+                });
             });
             input.value = '';
         }
@@ -3234,13 +3224,12 @@
                 actualizarPreviewCard(_cardMiniaturaActual);
                 guardarDatos();
             }).catch(() => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    _cardMiniaturaActual.dataset.miniatura = e.target.result;
+                _leerImagenComprimida(file, 600, 0.6).then((srcComprimida) => {
+                    if (!srcComprimida) return;
+                    _cardMiniaturaActual.dataset.miniatura = srcComprimida;
                     actualizarPreviewCard(_cardMiniaturaActual);
                     guardarDatos();
-                };
-                reader.readAsDataURL(file);
+                });
             });
         }
         
@@ -3443,7 +3432,7 @@
         // ────────────────────────────────────────────────────────────
 
         function comprimirImagen(imagenSrc, maxWidth = 600, quality = 0.6) {
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.createElement('canvas');
@@ -3462,9 +3451,38 @@
                     const imagenComprimida = canvas.toDataURL('image/jpeg', quality);
                     resolve(imagenComprimida);
                 };
+                img.onerror = function() { reject(new Error('No se pudo cargar la imagen para comprimirla')); };
                 img.src = imagenSrc;
             });
         }
+        // Lee un archivo de imagen y devuelve su data URL comprimida con
+        // comprimirImagen(), para que los fallbacks base64 (cuando Cloudinary
+        // falla o no se usa) no guarden la foto original sin comprimir dentro
+        // del snapshot. Si la compresión falla o no reduce el tamaño, devuelve
+        // el original: nunca se pierde la foto. SVG/GIF se dejan tal cual
+        // (vector/transparencia/animación). Resuelve null solo si el archivo
+        // no se puede leer.
+        function _leerImagenComprimida(file, maxWidth = 600, quality = 0.6) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = async function(ev) {
+                    const original = ev.target.result;
+                    if (!file || file.type === 'image/svg+xml' || file.type === 'image/gif') {
+                        resolve(original);
+                        return;
+                    }
+                    try {
+                        const comprimida = await comprimirImagen(original, maxWidth, quality);
+                        resolve(comprimida && comprimida.length < original.length ? comprimida : original);
+                    } catch (e) {
+                        resolve(original);
+                    }
+                };
+                reader.onerror = function() { resolve(null); };
+                reader.readAsDataURL(file);
+            });
+        }
+        window._leerImagenComprimida = _leerImagenComprimida;
         function verificarEspacioLocalStorage() {
             try {
                 const test = 'test';
@@ -3475,15 +3493,43 @@
                 return false;
             }
         }
-        async function actualizarIndicadorAlmacenamiento() {
+        // El indicador se recalculaba en cada guardarDatos() (cada tecla):
+        // cargaba el snapshot entero de IndexedDB y lo serializaba dos veces.
+        // Ahora se actualiza como mucho cada 30 s, sin solaparse consigo
+        // mismo, y reutiliza el snapshot ya serializado que vive en memoria
+        // (_snapshotActual/_ultimosDatos) en vez de recargarlo. Al cargar la
+        // app se fuerza la primera actualización.
+        var _indicadorUltimaVez = 0;
+        var _indicadorEnCurso = false;
+        var _indicadorPendiente = false;
+        var _indicadorTimer = null;
+        var INDICADOR_THROTTLE_MS = 30000;
+        async function actualizarIndicadorAlmacenamiento(forzar) {
+            const ahora = Date.now();
+            if (!forzar && _indicadorUltimaVez && (ahora - _indicadorUltimaVez) < INDICADOR_THROTTLE_MS) {
+                if (!_indicadorTimer) {
+                    _indicadorTimer = setTimeout(function() {
+                        _indicadorTimer = null;
+                        actualizarIndicadorAlmacenamiento(true);
+                    }, INDICADOR_THROTTLE_MS - (ahora - _indicadorUltimaVez));
+                }
+                return;
+            }
+            if (_indicadorEnCurso) { _indicadorPendiente = true; return; }
+            _indicadorEnCurso = true;
+            _indicadorUltimaVez = ahora;
             try {
-                let data = await cargarDesdeDB('seniorPlazAppData');
+                let data = (typeof _snapshotActual !== 'undefined' && _snapshotActual)
+                    || (typeof _ultimosDatos !== 'undefined' && _ultimosDatos) || null;
+                if (!data) {
+                    data = await cargarDesdeDB('seniorPlazAppData');
+                }
                 if (!data) {
                     const dataLS = localStorage.getItem('seniorPlazAppData');
                     data = dataLS ? JSON.parse(dataLS) : {};
                 }
-                
-                const dataString = JSON.stringify(data);
+
+                const dataString = typeof data === 'string' ? data : JSON.stringify(data);
                 const usedBytes = new Blob([dataString]).size;
                 const maxBytes = 50 * 1024 * 1024; // ~50MB para IndexedDB (mucho más que localStorage)
                 const percentage = Math.min(Math.round((usedBytes / maxBytes) * 100), 100);
@@ -3505,11 +3551,9 @@
                 try {
                     const parsedData = typeof data === 'string' ? JSON.parse(data) : data;
                     let imagenesSize = 0;
-                    const dataStr = JSON.stringify(parsedData);
-                    const base64Matches = dataStr.match(/data:image\/[^;]+;base64,[^"']*/g) || [];
-                    base64Matches.forEach(img => imagenesSize += new Blob([img]).size);
-                    const dataSinImagenes = dataStr.replace(/data:image\/[^;]+;base64,[^"']*/g, '');
-                    const datosSize = new Blob([dataSinImagenes]).size;
+                    const base64Matches = dataString.match(/data:image\/[^;]+;base64,[^"']*/g) || [];
+                    base64Matches.forEach(img => imagenesSize += img.length);
+                    const datosSize = Math.max(usedBytes - imagenesSize, 0);
                     const iconosSize = (parsedData.iconosCuentas || '').length + 
                                        (parsedData.iconosInversiones || '').length + 
                                        (parsedData.iconosDonaciones || '').length;
@@ -3535,8 +3579,14 @@
                     
                 } catch (e) {
                 }
-                
+
             } catch (e) {
+            } finally {
+                _indicadorEnCurso = false;
+                if (_indicadorPendiente) {
+                    _indicadorPendiente = false;
+                    actualizarIndicadorAlmacenamiento();
+                }
             }
         }
         document.addEventListener('DOMContentLoaded', function() {
@@ -3583,11 +3633,8 @@
                     const url = await subirACloudinary(file);
                     agregarFotoReforma(card, url);
                 } catch (e) {
-                    const reader = new FileReader();
-                    reader.onload = function(ev) {
-                        agregarFotoReforma(card, ev.target.result);
-                    };
-                    reader.readAsDataURL(file);
+                    const srcComprimida = await _leerImagenComprimida(file, 1200, 0.75);
+                    if (srcComprimida) agregarFotoReforma(card, srcComprimida);
                 }
             });
         }
@@ -3859,9 +3906,9 @@
             };
 
             subirACloudinary(file).then(mostrarImagen).catch(() => {
-                const reader = new FileReader();
-                reader.onload = (e) => mostrarImagen(e.target.result);
-                reader.readAsDataURL(file);
+                _leerImagenComprimida(file, 1200, 0.75).then((srcComprimida) => {
+                    if (srcComprimida) mostrarImagen(srcComprimida);
+                });
             });
         }
 
@@ -5166,17 +5213,16 @@
             const file = event.target.files[0];
             if (!file) return;
             
-            const reader = new FileReader();
-            reader.onload = function(e) {
+            _leerImagenComprimida(file, 1600, 0.8).then(function(srcComprimida) {
+                if (!srcComprimida) return;
                 const planoImg = document.getElementById('planoImagen');
                 const placeholder = document.getElementById('planoPlaceholder');
-                
-                planoImg.src = e.target.result;
+
+                planoImg.src = srcComprimida;
                 planoImg.style.display = 'block';
                 placeholder.style.display = 'none';
                 guardarDatos();
-            };
-            reader.readAsDataURL(file);
+            });
         }
         function eliminarPlano() {
             const planoImg = document.getElementById('planoImagen');
@@ -5959,21 +6005,65 @@
         var _undoPushTimeout = null;      // debounce para ediciones de texto
         var _undoRestaurando = false;     // true mientras se restaura un undo
         var MAX_UNDO_SNAPSHOTS = 30;
+        // Presupuesto de memoria del historial: entre deshacer y rehacer no
+        // se retienen más de ~30 MB de snapshots. Con un snapshot grande
+        // (decenas de MB por las fotos base64), 30 pasos eran GB de clones y
+        // el navegador cerraba la pestaña. Se conservan siempre los pasos
+        // más recientes y al menos el último, aunque él solo supere el
+        // presupuesto. Los tamaños son estimados (longitud del JSON).
+        var MAX_UNDO_BYTES = 30 * 1024 * 1024;
+        var _undoSnapshotBytes = [];   // tamaño estimado de cada entrada de _undoSnapshots
+        var _redoSnapshotBytes = [];   // tamaño estimado de cada entrada de _redoSnapshots
+        var _ultimoTamanoSnapshot = 0; // último tamaño conocido del snapshot actual
+
+        function _undoBytesTotales() {
+            var total = 0;
+            _undoSnapshotBytes.forEach(function(b) { total += b || 0; });
+            _redoSnapshotBytes.forEach(function(b) { total += b || 0; });
+            return total;
+        }
+        function _undoAplicarPresupuesto() {
+            while (_undoSnapshots.length > MAX_UNDO_SNAPSHOTS) { _undoSnapshots.shift(); _undoSnapshotBytes.shift(); }
+            while (_redoSnapshots.length > MAX_UNDO_SNAPSHOTS) { _redoSnapshots.shift(); _redoSnapshotBytes.shift(); }
+            // Soltar los pasos más antiguos hasta caber en el presupuesto,
+            // conservando al menos el paso más reciente de deshacer.
+            while (_undoBytesTotales() > MAX_UNDO_BYTES
+                   && (_undoSnapshots.length + _redoSnapshots.length) > 1) {
+                if (_redoSnapshots.length > 0 && (_undoSnapshots.length <= 1 || _redoSnapshots.length >= _undoSnapshots.length)) {
+                    _redoSnapshots.shift(); _redoSnapshotBytes.shift();
+                } else if (_undoSnapshots.length > 1) {
+                    _undoSnapshots.shift(); _undoSnapshotBytes.shift();
+                } else if (_redoSnapshots.length > 0) {
+                    _redoSnapshots.shift(); _redoSnapshotBytes.shift();
+                } else {
+                    break;
+                }
+            }
+        }
+        function _undoClonarConTamano(snapshot) {
+            try {
+                var texto = JSON.stringify(snapshot);
+                _ultimoTamanoSnapshot = texto.length;
+                return { clone: JSON.parse(texto), bytes: texto.length };
+            } catch(e) {
+                return { clone: snapshot, bytes: _ultimoTamanoSnapshot || 0 };
+            }
+        }
 
         function _undoCapturarEstadoActual() {
             if (_snapshotActual === null) return;
-            var clone;
-            try { clone = JSON.parse(JSON.stringify(_snapshotActual)); } catch(e) { clone = _snapshotActual; }
-            _undoSnapshots.push(clone);
-            if (_undoSnapshots.length > MAX_UNDO_SNAPSHOTS) _undoSnapshots.shift();
-            if (!_undoRestaurando) _redoSnapshots = [];
+            var capturado = _undoClonarConTamano(_snapshotActual);
+            _undoSnapshots.push(capturado.clone);
+            _undoSnapshotBytes.push(capturado.bytes);
+            if (!_undoRestaurando) { _redoSnapshots = []; _redoSnapshotBytes = []; }
+            _undoAplicarPresupuesto();
             _undoActualizarBtnSnapshots();
         }
         window._undoCapturarEstadoActual = _undoCapturarEstadoActual;
         window._undoGetSnapshotActual = function() { return _snapshotActual; };
         window._undoSetSnapshotActual = function(s) { _snapshotActual = s; };
         window._undoPopSnapshot = function() {
-            if (_undoSnapshots.length > 0) _undoSnapshots.pop();
+            if (_undoSnapshots.length > 0) { _undoSnapshots.pop(); _undoSnapshotBytes.pop(); }
             _undoActualizarBtnSnapshots();
         };
 
@@ -6020,10 +6110,10 @@
             _undoPushTimeout = setTimeout(function() {
                 _undoPushTimeout = null;
                 if (_snapAntesDeEditar === null) return;
-                var cloneDebounce;
-                try { cloneDebounce = JSON.parse(JSON.stringify(_snapAntesDeEditar)); } catch(e) { cloneDebounce = _snapAntesDeEditar; }
-                _undoSnapshots.push(cloneDebounce);
-                if (_undoSnapshots.length > MAX_UNDO_SNAPSHOTS) _undoSnapshots.shift();
+                var capturadoDebounce = _undoClonarConTamano(_snapAntesDeEditar);
+                _undoSnapshots.push(capturadoDebounce.clone);
+                _undoSnapshotBytes.push(capturadoDebounce.bytes);
+                _undoAplicarPresupuesto();
                 _snapAntesDeEditar = null;
                 _undoActualizarBtnSnapshots();
             }, 1500);
@@ -6038,9 +6128,13 @@
             }
             if (_undoSnapshots.length === 0) return;
             var snapshot = _undoSnapshots.pop();
+            _undoSnapshotBytes.pop();
             if (!snapshot) return;
-            if (_snapshotActual !== null) _redoSnapshots.push(_snapshotActual);
-            if (_redoSnapshots.length > MAX_UNDO_SNAPSHOTS) _redoSnapshots.shift();
+            if (_snapshotActual !== null) {
+                _redoSnapshots.push(_snapshotActual);
+                _redoSnapshotBytes.push(_ultimoTamanoSnapshot || 0);
+            }
+            _undoAplicarPresupuesto();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _snapAntesDeEditar = null;
@@ -6061,9 +6155,13 @@
         window.redoEstado = function() {
             if (_redoSnapshots.length === 0) return;
             var snapshot = _redoSnapshots.pop();
+            _redoSnapshotBytes.pop();
             if (!snapshot) return;
-            if (_snapshotActual !== null) _undoSnapshots.push(_snapshotActual);
-            if (_undoSnapshots.length > MAX_UNDO_SNAPSHOTS) _undoSnapshots.shift();
+            if (_snapshotActual !== null) {
+                _undoSnapshots.push(_snapshotActual);
+                _undoSnapshotBytes.push(_ultimoTamanoSnapshot || 0);
+            }
+            _undoAplicarPresupuesto();
             clearTimeout(_undoPushTimeout);
             _undoPushTimeout = null;
             _snapAntesDeEditar = null;
@@ -6087,6 +6185,9 @@
 
         window._limpiarHistorialUndo = function() {
             _undoSnapshots = [];
+            _undoSnapshotBytes = [];
+            _redoSnapshots = [];
+            _redoSnapshotBytes = [];
             _snapshotActual = null;
             _snapAntesDeEditar = null;
             clearTimeout(_undoPushTimeout);
@@ -10384,9 +10485,8 @@
                         var url = await subirACloudinary(file);
                         setSrc(url);
                     } catch(e) {
-                        var reader = new FileReader();
-                        reader.onload = function(ev) { setSrc(ev.target.result); };
-                        reader.readAsDataURL(file);
+                        var srcComprimida = await _leerImagenComprimida(file, 600, 0.6);
+                        if (srcComprimida) setSrc(srcComprimida);
                     }
                 };
                 inp.click();
@@ -11721,7 +11821,7 @@
                 year: 'numeric' 
             });
             main.setAttribute('data-fecha', fecha);
-            actualizarIndicadorAlmacenamiento();
+            actualizarIndicadorAlmacenamiento(true);
             let hayDatos = false;
             try { if (dbReadyPromise) await dbReadyPromise; } catch(e) {}
             try {
@@ -11768,13 +11868,12 @@
                 document.getElementById('previewFotoVivienda').style.display = 'block';
                 guardarDatos();
             }).catch(() => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('imagenVivienda').src = e.target.result;
+                _leerImagenComprimida(file, 1200, 0.75).then(function(srcComprimida) {
+                    if (!srcComprimida) return;
+                    document.getElementById('imagenVivienda').src = srcComprimida;
                     document.getElementById('previewFotoVivienda').style.display = 'block';
                     guardarDatos();
-                };
-                reader.readAsDataURL(file);
+                });
             });
         }
 
