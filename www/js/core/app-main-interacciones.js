@@ -5441,9 +5441,10 @@
                         <h3 style="margin:0;font-family:Plus Jakarta Sans,sans-serif;font-weight:800;font-size:16px;color:#fff;">Tarjetas Archivadas</h3>
                     </div>
                     <div id="listaArchivadosModal" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px;"></div>
-                    <div style="display:flex;gap:8px;justify-content:flex-end;">
+                    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
                         <button onclick="document.getElementById('modalArchivo').remove()" style="padding:8px 16px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(148,163,184,0.1);color:#94a3b8;font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:12px;cursor:pointer;">Cancelar</button>
-                        <button onclick="desarchivarSeleccionados('${listaId}')" style="padding:8px 16px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:rgba(59,130,246,0.15);color:#60a5fa;font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:12px;cursor:pointer;">Desarchivar seleccionados</button>
+                        ${(listaId === 'listaMobiliario' || listaId === 'listaReformas') ? '<button id="btnSeleccionarTodoArchivo" onclick="alternarSeleccionArchivo()" style="padding:8px 16px;border-radius:10px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#10b981;font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:12px;cursor:pointer;">Seleccionar todo</button>' : ''}
+                        <button id="btnDesarchivarSeleccionados" onclick="desarchivarSeleccionados('${listaId}')" style="padding:8px 16px;border-radius:10px;border:1px solid rgba(59,130,246,0.4);background:rgba(59,130,246,0.15);color:#60a5fa;font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:12px;cursor:pointer;">Desarchivar seleccionados (0)</button>
                     </div>`;
                 const listaEl = inner.querySelector('#listaArchivadosModal');
                 archivados.forEach((card, i) => {
@@ -5462,9 +5463,27 @@
                         ${valorTexto ? `<span style="color:#3b82f6;font-family:Manrope,sans-serif;">${valorTexto}</span>` : ''}`;
                     listaEl.appendChild(label);
                 });
+                listaEl.querySelectorAll('input[type="checkbox"]').forEach(c => c.addEventListener('change', _actualizarSeleccionArchivo));
                 modal.appendChild(inner);
+                _actualizarSeleccionArchivo();
             }
             document.body.appendChild(modal);
+        }
+
+        function _actualizarSeleccionArchivo() {
+            const checks = Array.from(document.querySelectorAll('#listaArchivadosModal input[type="checkbox"]'));
+            const marcados = checks.filter(c => c.checked).length;
+            const btnTodo = document.getElementById('btnSeleccionarTodoArchivo');
+            if (btnTodo) btnTodo.textContent = (checks.length > 0 && marcados === checks.length) ? 'Deseleccionar todo' : 'Seleccionar todo';
+            const btnDesarchivar = document.getElementById('btnDesarchivarSeleccionados');
+            if (btnDesarchivar) btnDesarchivar.textContent = 'Desarchivar seleccionados (' + marcados + ')';
+        }
+        function alternarSeleccionArchivo() {
+            const checks = Array.from(document.querySelectorAll('#listaArchivadosModal input[type="checkbox"]'));
+            if (checks.length === 0) return;
+            const marcar = !checks.every(c => c.checked);
+            checks.forEach(c => { c.checked = marcar; });
+            _actualizarSeleccionArchivo();
         }
 
         function desarchivarSeleccionados(listaId) {
