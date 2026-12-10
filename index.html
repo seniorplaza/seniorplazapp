@@ -27,7 +27,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <script src="js/core/app-bootstrap-globals.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
@@ -40,6 +39,10 @@
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261210-fase2a">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+    <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
+         inyectaba su <style> ahi (document.head.append); asi la cascada frente a
+         material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
+    <link rel="stylesheet" href="css/tailwind-precompilado.css?v=20261210-tailwind">
 </head>
 
 <body>
