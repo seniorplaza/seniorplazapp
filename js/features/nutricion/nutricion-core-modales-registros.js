@@ -3144,8 +3144,174 @@ async function guardarCopiaInterna(btn) {
     }
 }
 
+/* ── Copias internas: metadatos, tamaño y borrado ──────────────────────
+ * Solo se listan claves backup_snap_<timestamp> del almacén de datos.
+ * De cada copia solo se enseñan fecha, etiqueta y tamaño aproximado;
+ * nunca su contenido. El tamaño se estima recorriendo el valor sin
+ * serializarlo (nada de JSON.stringify sobre una copia de ~97 MB: las
+ * cadenas base64 se miden por su longitud, sin copiarlas), de una copia
+ * en una y cediendo el hilo entre medias, solo al abrir esta sección.
+ * Lo calculado se cachea en la sesión para no repetir el trabajo. */
+const _copiasMetaCache = {};   // clave -> { ts, etiqueta, bytes }
+let _copiasListaGen = 0;       // invalida cálculos de una apertura anterior
+
+function _esClaveCopiaInterna(key) {
+    return typeof key === 'string' && /^backup_snap_\d+$/.test(key);
+}
+
+function _tsDesdeClaveCopia(key) {
+    const ts = Number(String(key).slice('backup_snap_'.length));
+    return Number.isFinite(ts) && ts > 0 ? ts : null;
+}
+
+function _formatearTamanoCopia(bytes) {
+    if (bytes == null || !Number.isFinite(bytes)) return 'calculando…';
+    if (bytes < 1024) return bytes + ' B';
+    const kb = bytes / 1024;
+    if (kb < 1024) return kb.toFixed(1).replace('.', ',') + ' KB';
+    const mb = kb / 1024;
+    return mb.toFixed(mb < 10 ? 2 : 1).replace('.', ',') + ' MB';
+}
+
+function _fechaHoraCopia(ts) {
+    if (!ts) return { fecha: 'Fecha desconocida', hora: '' };
+    const d = new Date(ts);
+    return {
+        fecha: d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }),
+        hora: d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+    };
+}
+
+function _escaparHtmlCopia(texto) {
+    return String(texto == null ? '' : texto)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* Tamaño aproximado en bytes de un valor tipo JSON, sin serializarlo:
+ * recorrido iterativo que suma longitudes (las cadenas grandes cuestan
+ * O(1)) y cede el hilo cada cierto número de nodos para no congelar la
+ * interfaz con una copia antigua de decenas de MB. */
+async function _estimarTamanoCopia(valor) {
+    let total = 0;
+    let nodos = 0;
+    const vistos = new WeakSet();
+    const pila = [valor];
+    while (pila.length) {
+        const v = pila.pop();
+        if (v === null || v === undefined) { total += 4; continue; }
+        const tipo = typeof v;
+        if (tipo === 'string') { total += v.length + 2; continue; }
+        if (tipo === 'number' || tipo === 'boolean') { total += String(v).length; continue; }
+        if (tipo !== 'object') continue;
+        if (vistos.has(v)) continue;
+        vistos.add(v);
+        total += 2;
+        if (Array.isArray(v)) {
+            for (let i = 0; i < v.length; i++) { total += 1; pila.push(v[i]); }
+        } else {
+            const claves = Object.keys(v);
+            for (let i = 0; i < claves.length; i++) {
+                total += claves[i].length + 3;
+                pila.push(v[claves[i]]);
+            }
+        }
+        if (++nodos % 20000 === 0) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    }
+    return total;
+}
+
+function _textoTotalCopias(metas) {
+    const conocidas = metas.filter(m => m.bytes != null);
+    const total = conocidas.reduce((s, m) => s + m.bytes, 0);
+    if (conocidas.length < metas.length) {
+        return 'Calculando tamaños… ' + conocidas.length + ' de ' + metas.length +
+            ' · de momento ' + _formatearTamanoCopia(total);
+    }
+    return 'Total en copias internas: ' + _formatearTamanoCopia(total) +
+        ' (' + metas.length + (metas.length === 1 ? ' copia' : ' copias') + ')';
+}
+
+function _pintarListaCopias(lista, metas) {
+    const cabecera = '<div id="backup-total-copias" style="padding:10px 14px;' +
+        'border-bottom:1px solid rgba(255,255,255,0.05);color:#94a3b8;' +
+        'font-size:12px;font-weight:600;">' + _escaparHtmlCopia(_textoTotalCopias(metas)) +
+        '<div style="color:#475569;font-size:11px;font-weight:400;margin-top:2px;">' +
+        'Ocupan espacio en este dispositivo y no cuentan en el marcador de ' +
+        'almacenamiento. Borrar una copia no toca tus datos actuales.</div></div>';
+    lista.innerHTML = cabecera + metas.map((m, i) => {
+        const fh = _fechaHoraCopia(m.ts);
+        const etiqueta = m.etiqueta
+            ? m.etiqueta.replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]/gu, '').trim()
+            : 'Copia ' + fh.fecha + (fh.hora ? ' ' + fh.hora : '');
+        const tamano = m.bytes != null
+            ? ' · ' + _formatearTamanoCopia(m.bytes) + ' aprox.'
+            : ' · calculando tamaño…';
+        const reciente = i === 0
+            ? ' <span style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);' +
+              'border-radius:999px;color:#34d399;font-size:10px;font-weight:700;padding:1px 7px;' +
+              'vertical-align:middle;">Más reciente</span>'
+            : '';
+        return '<div class="backup-copia-item">' +
+            '<div style="flex:1;min-width:0;">' +
+                '<div id="backup-label-' + i + '" style="color:white;font-size:13px;font-weight:600;' +
+                'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;" ' +
+                'ondblclick="editarNombreCopia(' + i + ')">' + _escaparHtmlCopia(etiqueta) + reciente + '</div>' +
+                '<div style="color:#64748b;font-size:11px;">' + fh.fecha +
+                (fh.hora ? ' · ' + fh.hora : '') +
+                '<span id="backup-size-' + i + '">' + tamano + '</span></div>' +
+            '</div>' +
+            '<button onclick="editarNombreCopia(' + i + ')" title="Renombrar" ' +
+            'style="background:none;border:none;color:#475569;cursor:pointer;padding:4px 6px;' +
+            'flex-shrink:0;border-radius:6px;transition:color 0.15s;" ' +
+            'onmouseover="this.style.color=\'#94a3b8\'" onmouseout="this.style.color=\'#475569\'">' +
+                '<span class="material-symbols-rounded" style="font-size:16px;display:flex;pointer-events:none;">edit</span>' +
+            '</button>' +
+            '<button onclick="restaurarCopiaInterna(window._backupKeys[' + i + '])" ' +
+            'style="background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.3);' +
+            'border-radius:8px;color:#60a5fa;font-size:12px;font-weight:600;padding:6px 10px;' +
+            'cursor:pointer;flex-shrink:0;">Restaurar</button>' +
+            '<button onclick="eliminarCopiaInterna(window._backupKeys[' + i + '])" title="Eliminar copia" ' +
+            'style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);' +
+            'border-radius:8px;color:#f87171;cursor:pointer;padding:6px 8px;margin-left:2px;flex-shrink:0;">' +
+                '<span class="material-symbols-rounded" style="font-size:16px;display:flex;pointer-events:none;">delete</span>' +
+            '</button>' +
+        '</div>';
+    }).join('');
+}
+
+/* Actualiza solo la fila y el total, sin repintar la lista entera
+ * (así no se pisa un renombrado en curso mientras se calculan tamaños). */
+function _actualizarFilaCopia(i, metas) {
+    const m = metas[i];
+    if (!m) return;
+    const sizeEl = document.getElementById('backup-size-' + i);
+    if (sizeEl) {
+        sizeEl.textContent = m.bytes != null
+            ? ' · ' + _formatearTamanoCopia(m.bytes) + ' aprox.'
+            : ' · tamaño no calculado';
+    }
+    const labelEl = document.getElementById('backup-label-' + i);
+    if (labelEl && m.etiqueta && !labelEl.querySelector('input')) {
+        const limpia = m.etiqueta.replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]/gu, '').trim();
+        if (labelEl.childNodes[0] && labelEl.childNodes[0].nodeType === 3) {
+            labelEl.childNodes[0].textContent = limpia;
+        }
+    }
+    const totalEl = document.getElementById('backup-total-copias');
+    if (totalEl) {
+        if (totalEl.childNodes[0] && totalEl.childNodes[0].nodeType === 3) {
+            totalEl.childNodes[0].textContent = _textoTotalCopias(metas);
+        }
+    }
+}
+
 async function cargarListaCopias() {
     const lista = document.getElementById('listaCopiasBackup');
+    if (!lista) return;
+    const gen = ++_copiasListaGen;
     lista.innerHTML = '<div style="padding:14px;color:#475569;font-size:13px;text-align:center;">Cargando...</div>';
 
     try {
@@ -3157,39 +3323,66 @@ async function cargarListaCopias() {
             req.onerror = () => rej(req.error);
         });
 
-        const backupKeys = keys.filter(k => String(k).startsWith('backup_snap_')).sort().reverse();
+        /* Solo copias internas, de la más reciente a la más antigua.
+         * La fecha sale de la propia clave: para pintar la lista no hace
+         * falta leer ninguna copia. */
+        const backupKeys = keys.filter(_esClaveCopiaInterna)
+            .sort((a, b) => _tsDesdeClaveCopia(b) - _tsDesdeClaveCopia(a));
+        window._backupKeys = backupKeys;
+
+        Object.keys(_copiasMetaCache).forEach(k => {
+            if (!backupKeys.includes(k)) delete _copiasMetaCache[k];
+        });
 
         if (!backupKeys.length) {
+            window._copiasMeta = [];
             lista.innerHTML = '<div style="padding:16px;color:#475569;font-size:13px;text-align:center;">No hay copias guardadas aún</div>';
             return;
         }
 
-        const entries = await Promise.all(backupKeys.map(k => cargarDesdeDB(k)));
-        window._backupKeys = backupKeys;
+        const metas = backupKeys.map(k => {
+            const cache = _copiasMetaCache[k];
+            return cache
+                ? { key: k, ts: cache.ts, etiqueta: cache.etiqueta, bytes: cache.bytes }
+                : { key: k, ts: _tsDesdeClaveCopia(k), etiqueta: null, bytes: null };
+        });
+        window._copiasMeta = metas;
+        _pintarListaCopias(lista, metas);
 
-        lista.innerHTML = entries.map((e, i) => {
-            const d = new Date(e.ts);
-            const fecha = d.toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' });
-            const hora  = d.toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' });
-            const etiquetaLimpia = e.etiqueta.replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]/gu, '').trim();
-            return `<div class="backup-copia-item">
-                <div style="flex:1;min-width:0;">
-                    <div id="backup-label-${i}" style="color:white;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;" ondblclick="editarNombreCopia(${i})">${etiquetaLimpia}</div>
-                    <div style="color:#64748b;font-size:11px;">${fecha} · ${hora}</div>
-                </div>
-                <button onclick="editarNombreCopia(${i})" title="Renombrar" style="background:none;border:none;color:#475569;cursor:pointer;padding:4px 6px;flex-shrink:0;border-radius:6px;transition:color 0.15s;" onmouseover="this.style.color='#94a3b8'" onmouseout="this.style.color='#475569'">
-                    <span class="material-symbols-rounded" style="font-size:16px;display:flex;pointer-events:none;">edit</span>
-                </button>
-                <button onclick="restaurarCopiaInterna(window._backupKeys[${i}])" style="background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.3);border-radius:8px;color:#60a5fa;font-size:12px;font-weight:600;padding:6px 10px;cursor:pointer;flex-shrink:0;">
-                    Restaurar
-                </button>
-                <button onclick="eliminarCopiaInterna(window._backupKeys[${i}])" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:8px;color:#f87171;cursor:pointer;padding:6px 8px;margin-left:2px;flex-shrink:0;">
-                    <span class="material-symbols-rounded" style="font-size:16px;display:flex;pointer-events:none;">delete</span>
-                </button>
-            </div>`;
-        }).join('');
-
-    } catch(e) {
+        /* Etiqueta y tamaño, de una copia en una: nunca todas a la vez
+         * en memoria (antes se cargaban con Promise.all). De cada una
+         * solo se conservan los metadatos y se suelta el contenido. */
+        for (let i = 0; i < backupKeys.length; i++) {
+            if (gen !== _copiasListaGen) return;
+            if (metas[i].bytes != null) continue;
+            const key = backupKeys[i];
+            try {
+                let entry = await cargarDesdeDB(key);
+                if (gen !== _copiasListaGen) return;
+                if (entry && typeof entry === 'object') {
+                    if (entry.ts) metas[i].ts = entry.ts;
+                    if (entry.etiqueta) metas[i].etiqueta = String(entry.etiqueta);
+                    metas[i].bytes = await _estimarTamanoCopia(entry);
+                } else {
+                    metas[i].etiqueta = 'Copia sin datos legibles';
+                    metas[i].bytes = 0;
+                }
+                entry = null;
+            } catch (e) {
+                metas[i].bytes = null;
+                metas[i].errorTamano = true;
+            }
+            if (metas[i].bytes != null) {
+                _copiasMetaCache[key] = {
+                    ts: metas[i].ts, etiqueta: metas[i].etiqueta, bytes: metas[i].bytes
+                };
+            }
+            if (gen !== _copiasListaGen) return;
+            _actualizarFilaCopia(i, metas);
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    } catch (e) {
+        if (gen !== _copiasListaGen) return;
         lista.innerHTML = '<div style="padding:14px;color:#ef4444;font-size:13px;text-align:center;">Error al cargar copias</div>';
     }
 }
@@ -3262,41 +3455,97 @@ async function restaurarCopiaInterna(key) {
     }
 }
 
-async function eliminarCopiaInterna(key) {
+/* Confirmación de borrado de una copia interna. Devuelve true solo si
+ * David confirma; para la copia más reciente se pide dos veces. */
+function _confirmarEliminarCopia(meta, esMasReciente, segundaVez) {
+    const fh = _fechaHoraCopia(meta.ts);
+    const cuando = fh.fecha + (fh.hora ? ' · ' + fh.hora : '');
+    const tamano = meta.bytes != null
+        ? _formatearTamanoCopia(meta.bytes) + ' aprox.'
+        : 'tamaño aún calculándose';
+    const etiqueta = meta.etiqueta
+        ? meta.etiqueta.replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]/gu, '').trim()
+        : 'Copia ' + cuando;
+    const avisoReciente = esMasReciente
+        ? '<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);' +
+          'border-radius:10px;padding:10px 12px;margin:0 0 14px;color:#fbbf24;font-size:12px;' +
+          'line-height:1.5;"><strong>Es tu copia interna más reciente.</strong> Si la borras, ' +
+          'la siguiente copia disponible será más antigua. Tus datos actuales no se tocan, ' +
+          'pero perderías este punto de vuelta atrás.</div>'
+        : '';
+    const textoBoton = segundaVez
+        ? 'Sí, eliminar la más reciente'
+        : 'Eliminar';
     const modal = document.createElement('div');
     modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:30000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);';
     modal.innerHTML = `
-        <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:24px;max-width:320px;width:90%;box-shadow:0 24px 64px rgba(0,0,0,0.6);">
+        <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:24px;max-width:340px;width:90%;box-shadow:0 24px 64px rgba(0,0,0,0.6);">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                 <span class="material-symbols-rounded" style="color:#f87171;font-size:24px;">delete</span>
-                <span style="color:white;font-size:16px;font-weight:700;">Eliminar copia</span>
+                <span style="color:white;font-size:16px;font-weight:700;">${segundaVez ? '¿Seguro del todo?' : 'Eliminar copia'}</span>
             </div>
-            <p style="color:#94a3b8;font-size:13px;margin:0 0 20px;">¿Seguro que quieres eliminar esta copia? Esta acción no se puede deshacer.</p>
+            ${avisoReciente}
+            <p style="color:#94a3b8;font-size:13px;margin:0 0 8px;line-height:1.5;">
+                ¿Seguro que quieres eliminar esta copia interna?<br>
+                <strong style="color:#e2e8f0;">${_escaparHtmlCopia(etiqueta)}</strong><br>
+                ${cuando} · ${tamano}
+            </p>
+            <p style="color:#64748b;font-size:12px;margin:0 0 20px;line-height:1.5;">
+                Solo se borra esta copia de este dispositivo. Tus datos actuales
+                y la sincronización no se tocan. Esta acción no se puede deshacer.
+            </p>
             <div style="display:flex;gap:8px;">
                 <button id="btnCancelarElim" style="flex:1;background:none;border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:#64748b;padding:10px;cursor:pointer;font-size:13px;">Cancelar</button>
-                <button id="btnConfirmarElim" style="flex:1;background:linear-gradient(135deg,#dc2626,#ef4444);border:none;border-radius:10px;color:white;padding:10px;cursor:pointer;font-size:13px;font-weight:700;">Eliminar</button>
+                <button id="btnConfirmarElim" style="flex:1;background:linear-gradient(135deg,#dc2626,#ef4444);border:none;border-radius:10px;color:white;padding:10px;cursor:pointer;font-size:13px;font-weight:700;">${textoBoton}</button>
             </div>
         </div>`;
     document.body.appendChild(modal);
 
-    const confirmado = await new Promise(resolve => {
-        modal.querySelector('#btnConfirmarElim').onclick = () => resolve(true);
-        modal.querySelector('#btnCancelarElim').onclick  = () => resolve(false);
-        modal.addEventListener('click', e => { if (e.target === modal) resolve(false); });
+    return new Promise(resolve => {
+        const cerrar = (valor) => {
+            document.body.removeChild(modal);
+            resolve(valor);
+        };
+        modal.querySelector('#btnConfirmarElim').onclick = () => cerrar(true);
+        modal.querySelector('#btnCancelarElim').onclick = () => cerrar(false);
+        modal.addEventListener('click', e => { if (e.target === modal) cerrar(false); });
     });
-    document.body.removeChild(modal);
-    if (!confirmado) return;
+}
+
+async function eliminarCopiaInterna(key) {
+    /* Guardia dura: solo se puede borrar una copia interna. La copia de
+     * trabajo (seniorPlazAppData) y cualquier otra clave quedan fuera,
+     * se llame como se llame a esta función. */
+    if (!_esClaveCopiaInterna(key)) {
+        alert('Esa clave no es una copia interna y no se ha borrado nada.');
+        return;
+    }
+
+    const metas = window._copiasMeta || [];
+    const meta = metas.find(m => m.key === key) || _copiasMetaCache[key] ||
+        { key, ts: _tsDesdeClaveCopia(key), etiqueta: null, bytes: null };
+    const esMasReciente = !!(window._backupKeys && window._backupKeys[0] === key);
+
+    if (!await _confirmarEliminarCopia(meta, esMasReciente, false)) return;
+    if (esMasReciente && !await _confirmarEliminarCopia(meta, true, true)) return;
 
     try {
         if (!db) await abrirDB();
         await new Promise((resolve, reject) => {
             const tx = db.transaction([STORE_NAME], 'readwrite');
             tx.oncomplete = () => resolve();
-            tx.onerror   = () => reject(tx.error);
+            tx.onerror = () => reject(tx.error);
             tx.objectStore(STORE_NAME).delete(key);
         });
+        delete _copiasMetaCache[key];
         await cargarListaCopias();
-    } catch(e) {
+        if (typeof window._mostrarToast === 'function') {
+            window._mostrarToast('delete', '#f87171',
+                'Copia eliminada' + (meta.bytes != null
+                    ? ' · se liberan aprox. ' + _formatearTamanoCopia(meta.bytes)
+                    : ''));
+        }
+    } catch (e) {
         alert('Error al eliminar: ' + e.message);
     }
 }
@@ -3328,6 +3577,9 @@ async function editarNombreCopia(i) {
             if (entry) {
                 entry.etiqueta = nuevoNombre;
                 await guardarEnDB(key, entry);
+                if (_copiasMetaCache[key]) _copiasMetaCache[key].etiqueta = nuevoNombre;
+                const meta = (window._copiasMeta || []).find(m => m.key === key);
+                if (meta) meta.etiqueta = nuevoNombre;
             }
             labelEl.textContent = nuevoNombre;
         } catch(e) {
