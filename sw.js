@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261210-ocultar-donacion';
+const VERSION = '20261210-fondo';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -27,7 +27,7 @@ const SHELL = [
     'js/core/cargador-perezoso.js?v=20261210-lazy',
     'css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1',
     'js/core/fonts-ready-class.js?v=20261210-cache1',
-    'css/core/app-base-and-gym.css?v=20261210-cache1',
+    'css/core/app-base-and-gym.css?v=20261210-fondo',
     'css/tailwind-precompilado.css?v=20261210-tailwind',
     'js/core/embed-view-toggle.js?v=20261210-cache1',
     'js/core/subtitle-responsive.js?v=20261210-cache1',
@@ -46,7 +46,7 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/app-main-interacciones.js?v=20261210-ocultar-donacion',
-    'js/core/background-particles-canvas.js?v=20261210-fase2a',
+    'js/core/background-particles-canvas.js?v=20261210-fondo',
     'js/core/welcome-screen-carruseles.js?v=20261210-cache1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
     'js/features/finanzas/finanzas-core-operaciones.js?v=20261210-ocultar-donacion',
