@@ -4806,7 +4806,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261210-privacidad-pdf"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261210-sin-copias-internas"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/core/background-particles-canvas.js?v=20261210-fase2a"></script>
@@ -6766,31 +6766,6 @@
                         </div>
                     </div>
 
-                    <!-- GUARDAR COPIA EN LA WEB -->
-                    <div id="backup-guardar-box"
-                        style="display:none;background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.2); border-radius:14px; padding:14px; position:relative; overflow:hidden;">
-                        <div id="backup-sweep"
-                            style="position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(90deg,transparent 0%,rgba(16,185,129,0.35) 50%,transparent 100%);transform:translateX(-100%);pointer-events:none;border-radius:14px;">
-                        </div>
-                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                            <span class="material-symbols-rounded"
-                                style="color:#10b981;font-size:20px;">cloud_done</span>
-                            <span style="color:white;font-size:14px;font-weight:700;">Guardar copia en esta web</span>
-                        </div>
-                        <p style="color:#94a3b8;font-size:12px;margin:0 0 12px;">La copia se almacena en el navegador.
-                            No necesitas descargar nada.</p>
-                        <div style="display:flex;gap:8px;">
-                            <input id="backupNombre" type="text" placeholder="Nombre (opcional)"
-                                style="flex:1;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 12px;color:white;font-size:13px;outline:none;">
-                            <button onclick="guardarCopiaInterna(this)"
-                                style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.5);border-radius:8px;color:#10b981;font-size:13px;font-weight:700;padding:8px 16px;cursor:pointer;white-space:nowrap;transition:all 0.2s;"
-                                onmouseover="this.style.background='rgba(16,185,129,0.22)'"
-                                onmouseout="this.style.background='rgba(16,185,129,0.12)'">
-                                Guardar
-                            </button>
-                        </div>
-                    </div>
-
                     <!-- CREAR COPIA LOCAL -->
                     <button onclick="exportarDatos(); cerrarModalBackup();"
                         style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;border:1px solid rgba(59,130,246,0.25);background:rgba(59,130,246,0.08);cursor:pointer;transition:background 0.15s;"
@@ -6849,24 +6824,6 @@
                     <input type="file" id="importCSVFile" accept=".csv,text/csv" style="display:none;"
                         onchange="importarCSV(this)">
 
-                    <!-- HISTORIAL DE COPIAS INTERNAS -->
-                    <div id="backup-historial-box">
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                            <span class="material-symbols-rounded" style="color:#60a5fa;font-size:18px;">history</span>
-                            <span style="color:#94a3b8;font-size:13px;font-weight:600;">Copias guardadas en esta
-                                web</span>
-                            <button onclick="cargarListaCopias()"
-                                style="margin-left:auto;background:none;border:none;color:#60a5fa;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;">
-                                <span class="material-symbols-rounded" style="font-size:16px;">refresh</span>
-                            </button>
-                        </div>
-                        <div id="listaCopiasBackup"
-                            style="background:rgba(0,0,0,0.2);border-radius:12px;overflow:hidden;min-height:48px;">
-                            <div style="padding:14px;color:#475569;font-size:13px;text-align:center;">Cargando copias...
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
             </div>
 
@@ -6882,7 +6839,7 @@
 
     <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css">
 
-    <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261210-copias-internas"></script>
+    <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261210-sin-copias-internas"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL ACTIVIDAD: HÁBITO / TAREA RECURRENTE / TAREA
