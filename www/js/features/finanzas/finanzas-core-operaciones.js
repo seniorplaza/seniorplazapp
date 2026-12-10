@@ -2584,9 +2584,9 @@
     const originalShowTab2 = window.showTab;
 
     window.showTab = function(id, button, origen) {
-        // Seccion oculta: el wrapper tambien redirige, para que icono y
-        // etiqueta del grupo Vivienda sean los de Reformas.
-        if (window._seccionOculta && window._seccionOculta(id)) { id = 'reformas'; button = null; }
+        // Seccion oculta: el wrapper tambien redirige a su destino seguro,
+        // para que icono y etiqueta del grupo sean los del destino.
+        if (window._seccionOculta && window._seccionOculta(id)) { id = window._tabVisible ? window._tabVisible(id) : 'reformas'; button = null; }
         originalShowTab2(id, button, origen);
         if (id === 'reformas') {
             requestAnimationFrame(function() {

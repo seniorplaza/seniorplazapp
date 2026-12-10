@@ -16,7 +16,7 @@
         // archivos ya son locales; si el WebView no lo soporta o falla,
         // se ignora en silencio y la app funciona igual.
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-            navigator.serviceWorker.register('sw.js?v=20261210-casita-directa', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261210-ocultar-donacion', { updateViaCache: 'none' })
                 .catch(function () { /* sin caché, sin problema */ });
         }
     </script>
@@ -30,7 +30,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <script src="js/core/app-bootstrap-globals.js?v=20261210-icono-casita"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261210-ocultar-donacion"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -770,8 +770,8 @@
 
                     </div>
 
-                    <!-- AYUDA FAMILIAR -->
-                    <div class="md:col-span-2 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
+                    <!-- AYUDA FAMILIAR (oculta reversible: SECCIONES_OCULTAS en bootstrap) -->
+                    <div id="ayuda-familiar" class="md:col-span-2 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
                         <div class="section-header-box"
                             style="background:rgba(99,102,241,0.08);border:2px solid rgba(99,102,241,0.2);margin-bottom:20px;">
                             <div class="flex items-center gap-3 flex-wrap">
@@ -853,7 +853,7 @@
                                     <span id="finalCapital">0</span> €
                                 </div>
                             </div>
-                            <p class="text-xs text-slate-500">Incluye activos seleccionados + donaciones</p>
+                            <p id="ayuda-familiar-nota-resumen" class="text-xs text-slate-500">Incluye activos seleccionados + donaciones</p>
                         </div>
                     </div>
                 </div>
@@ -4819,7 +4819,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261210-icono-casita"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261210-ocultar-donacion"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/core/background-particles-canvas.js?v=20261210-fase2a"></script>
@@ -5100,7 +5100,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-casita-directa"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-ocultar-donacion"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
