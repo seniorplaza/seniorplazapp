@@ -5725,7 +5725,8 @@
                     icono: iconElement?.textContent || 'account_balance',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
-                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
+                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
                 };
             }),
             inversiones: Array.from(document.querySelectorAll('#listaInversiones .card-input-group')).map(card => {
@@ -5737,7 +5738,8 @@
                     icono: iconElement?.textContent || 'show_chart',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
-                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
+                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
                 };
             }),
             donaciones: {
@@ -6518,10 +6520,14 @@
                 datos.cuentas?.forEach(cuenta => {
                     addRow('listaCuentas', cuenta.nombre, parseMoneyInput(String(cuenta.valor)), 'text-emerald-400', 'account_balance', 
                            _parseActivoPersistido(cuenta.activo), cuenta.icono, cuenta.colorIcono, cuenta.imagen, 'reforma', cuenta.colorFondo || '', cuenta.bgOpacity ?? '');
+                    const _cardCuenta = document.getElementById('listaCuentas')?.lastElementChild;
+                    if (_cardCuenta && Array.isArray(cuenta.historialSaldos)) _cardCuenta._historialSaldos = cuenta.historialSaldos;
                 });
                 datos.inversiones?.forEach(inv => {
                     addRow('listaInversiones', inv.nombre, parseMoneyInput(String(inv.valor)), 'text-blue-400', 'show_chart', 
                            _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen, 'reforma', inv.colorFondo || '', inv.bgOpacity ?? '');
+                    const _cardInv = document.getElementById('listaInversiones')?.lastElementChild;
+                    if (_cardInv && Array.isArray(inv.historialSaldos)) _cardInv._historialSaldos = inv.historialSaldos;
                 });
                 const tituloApp = document.getElementById('tituloApp');
                 const subtituloApp = document.getElementById('subtituloApp');
