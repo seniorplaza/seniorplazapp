@@ -50,7 +50,7 @@
     cerrarModal();
     var o=document.createElement('div'); o.id='compra-modal';
     o.style.cssText='position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
-    o.innerHTML='<div style="background:#0f172a;border:1px solid rgba(45,212,191,.35);border-radius:22px;padding:24px;width:100%;max-width:360px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,.65);">'
+    o.innerHTML='<div style="background:#0f172a;border:1px solid rgba(45,212,191,.35);border-radius:22px;padding:24px;width:100%;max-width:400px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;margin:auto;box-shadow:0 24px 60px rgba(0,0,0,.65);">'
       +'<div style="display:flex;align-items:center;gap:10px;"><span class="material-symbols-rounded" style="font-size:24px;color:#2dd4bf;">'+icono+'</span><span style="color:#f1f5f9;font-size:17px;font-weight:900;">'+titulo+'</span></div>'
       +cuerpo
       +'<div style="display:flex;gap:10px;">'+botones+'</div></div>';
@@ -60,16 +60,16 @@
     return o;
   }
   function campoModal(id,label,valor,ph,extra){
-    return '<label style="display:flex;flex-direction:column;gap:7px;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">'+label+'</span>'
-      +'<input id="'+id+'" type="text" '+(extra||'')+' value="'+esc(valor)+'" placeholder="'+esc(ph)+'" style="background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:16px;font-weight:700;outline:none;box-sizing:border-box;width:100%;text-align:center;"></label>';
+    return '<label style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">'+label+'</span>'
+      +'<input id="'+id+'" type="text" '+(extra||'')+' value="'+esc(valor)+'" placeholder="'+esc(ph)+'" style="background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:16px;font-weight:700;outline:none;box-sizing:border-box;width:100%;text-align:left;margin:0;"></label>';
   }
   function fotoModalHtml(foto){
-    return '<div style="display:flex;flex-direction:column;gap:7px;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Fotografía</span>'
-      +'<label style="height:110px;border-radius:16px;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.08);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;">'
-      +'<img id="compra-modal-foto-img" src="'+esc(foto)+'" alt="" style="width:100%;height:100%;object-fit:cover;'+(foto?'':'display:none;')+'">'
-      +'<span id="compra-modal-foto-icono" style="'+(foto?'display:none;':'')+'display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:800;"><span class="material-symbols-rounded" style="font-size:34px;">add_a_photo</span>Añadir fotografía</span>'
+    return '<div style="display:flex;flex-direction:column;gap:8px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Fotografía</span>'
+      +'<label style="position:relative;height:130px;border-radius:16px;overflow:hidden;cursor:pointer;display:block;margin:0;padding:0;background:rgba(45,212,191,.08);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;box-sizing:border-box;">'
+      +'<img id="compra-modal-foto-img" src="'+esc(foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;'+(foto?'display:block;':'display:none;')+'">'
+      +'<span id="compra-modal-foto-icono" style="'+(foto?'display:none;':'display:flex;')+'position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:800;"><span class="material-symbols-rounded" style="font-size:34px;">add_a_photo</span>'+(foto?'Cambiar fotografía':'Añadir fotografía')+'</span>'
       +'<input type="file" accept="image/*" style="display:none;" onchange="compraModalFoto(this)"></label>'
-      +'<button id="compra-modal-quitar-foto" onclick="compraModalQuitarFoto()" style="'+(foto?'':'display:none;')+'height:34px;border-radius:11px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171;font-weight:800;font-size:13px;">Quitar fotografía</button></div>';
+      +'<button id="compra-modal-quitar-foto" onclick="compraModalQuitarFoto()" style="'+(foto?'display:block;':'display:none;')+'width:100%;height:38px;border-radius:11px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171;font-weight:800;font-size:13px;">Quitar fotografía</button></div>';
   }
   window.compraModalFoto=function(input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; procesarFoto(f,function(src){ modalFoto=src; var img=document.getElementById('compra-modal-foto-img'),ic=document.getElementById('compra-modal-foto-icono'),q=document.getElementById('compra-modal-quitar-foto'); if(img){img.src=src;img.style.display='block';} if(ic)ic.style.display='none'; if(q)q.style.display='block'; }); };
   window.compraModalQuitarFoto=function(){ modalFoto=''; var img=document.getElementById('compra-modal-foto-img'),ic=document.getElementById('compra-modal-foto-icono'),q=document.getElementById('compra-modal-quitar-foto'); if(img){img.src='';img.style.display='none';} if(ic)ic.style.display='flex'; if(q)q.style.display='none'; };
@@ -122,6 +122,28 @@
     it.foto=modalFoto;
     cerrarModal(); guardar(); renderCompra();
   };
+
+  function activarLongPress(cont){
+    cont.querySelectorAll('.compra-super-card').forEach(function(card){
+      if(card.dataset.super==='general') return;
+      var timer=null,long=false,sx=0,sy=0;
+      var acciones=card.querySelector('.compra-super-acciones');
+      function mostrar(v){ if(!acciones)return; acciones.style.opacity=v?'1':'0'; acciones.style.pointerEvents=v?'auto':'none'; acciones.style.transform=v?'translateY(0)':'translateY(-4px)'; card.dataset.acciones=v?'1':''; }
+      card.addEventListener('pointerdown',function(e){
+        if(e.target.closest('.compra-super-acciones')) return;
+        long=false; sx=e.clientX; sy=e.clientY;
+        timer=setTimeout(function(){ long=true; mostrar(true); if(navigator.vibrate) navigator.vibrate(15); },500);
+      });
+      ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ card.addEventListener(ev,function(){ clearTimeout(timer); }); });
+      card.addEventListener('pointermove',function(e){ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) clearTimeout(timer); });
+      card.addEventListener('click',function(e){
+        if(long){ e.preventDefault(); e.stopPropagation(); long=false; return; }
+        if(card.dataset.acciones && !e.target.closest('.compra-super-acciones')){ e.preventDefault(); e.stopPropagation(); mostrar(false); }
+      },true);
+      card.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    });
+    if(!cont._compraFuera){ cont._compraFuera=true; document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.compra-super-card')) document.querySelectorAll('.compra-super-acciones').forEach(function(a){ a.style.opacity='0'; a.style.pointerEvents='none'; a.closest('.compra-super-card').dataset.acciones=''; }); }); }
+  }
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?'flex':'none';
@@ -133,7 +155,7 @@
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
         var pendS=suyos.filter(function(x){return !x.comprado;});
         var totS=pendS.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-        g+='<div style="position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#0f172a;border:1px solid rgba(148,163,184,.18);box-shadow:0 14px 34px rgba(0,0,0,.45);">';
+        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#0f172a;border:1px solid rgba(148,163,184,.18);box-shadow:0 14px 34px rgba(0,0,0,.45);">';
         g+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
         g+=sp.foto?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:64px;">storefront</span></div>';
         g+='<div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 15px;background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
@@ -142,7 +164,7 @@
         if(totS) g+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' por comprar</div>';
         g+='</div></button>';
         if(sp.id!=='general'){
-          g+='<div style="position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2;">';
+          g+='<div class="compra-super-acciones" style="position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">';
           g+='<button onclick="compraEditarSuper(\''+sp.id+'\')" title="Editar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.4);color:#e2e8f0;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
           g+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
           g+='</div>';
@@ -151,7 +173,7 @@
       });
       g+='<button onclick="compraNuevoSuper()" style="aspect-ratio:1/1;border-radius:22px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14px;"><span class="material-symbols-rounded" style="font-size:40px;">add_business</span>Nuevo supermercado</button>';
       g+='</div>';
-      cont.innerHTML=g; return;
+      cont.innerHTML=g; activarLongPress(cont); return;
     }
     var items=datos().filter(function(x){return superDe(x)===superSel;}), pend=items.filter(function(x){return !x.comprado;}), comp=items.filter(function(x){return x.comprado;});
     var total=pend.reduce(function(s,x){return s+(x.precio||0)*(x.cantidad||1);},0);
