@@ -9,25 +9,23 @@
   function nombreSuper(id){ if(id==='general') return 'General'; var sp=supers().find(function(y){return y.id===id;}); return sp?sp.nombre:'General'; }
   window.compraAbrirSuper=function(id){ superSel=id; tab='pendiente'; renderCompra(); };
   window.compraVolverSupers=function(){ superSel=null; renderCompra(); };
-  window.compraNuevoSuper=function(){
-    var nombre=prompt('Nombre del supermercado'); if(nombre===null)return; nombre=nombre.trim(); if(!nombre)return;
-    var sp={id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:''};
-    supers().push(sp); guardar(); renderCompra();
-    var inp=document.getElementById('compra-super-foto-'+sp.id); if(inp) inp.click();
-  };
+  window.compraNuevoSuper=function(){ modalSuper(null); };
   window.compraFotoSuper=function(id,input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; procesarFoto(f,function(src){ sp.foto=src; guardar(); renderCompra(); }); };
   window.compraEditarSuper=function(id){
     var sp=supers().find(function(y){return y.id===id;}); if(!sp)return;
-    var nombre=prompt('Nombre del supermercado',sp.nombre); if(nombre===null)return; nombre=nombre.trim(); if(!nombre)return;
-    sp.nombre=nombre; guardar(); renderCompra();
+    modalSuper(sp);
   };
   window.compraBorrarSuper=function(id){
     var sp=supers().find(function(y){return y.id===id;}); if(!sp)return;
-    if(!confirm('Borrar «'+sp.nombre+'»? Sus elementos pasarán a General.'))return;
+    abrirModal('Borrar supermercado','delete',
+      '<div style="color:#cbd5e1;font-size:14px;line-height:1.55;text-align:center;">Borrar «'+esc(sp.nombre)+'»? Sus elementos pasarán a General.</div>',
+      botonesModal("compraConfirmarBorrarSuper('"+id+"')",'Borrar'));
+  };
+  window.compraConfirmarBorrarSuper=function(id){
     datos().forEach(function(x){ if(superDe(x)===id) x.superId='general'; });
     window.agendaData.compraSupermercados=supers().filter(function(y){return y.id!==id;});
     if(superSel===id) superSel=null;
-    guardar(); renderCompra();
+    cerrarModal(); guardar(); renderCompra();
   };
   function procesarFoto(file,cb){
     if(!file){cb('');return;}
@@ -43,6 +41,56 @@
   function guardar(){ if(typeof window.guardarAgendaData==='function') window.guardarAgendaData(); else if(typeof guardarDatos==='function') guardarDatos(); }
   function esc(s){ return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function eur(n){ return n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; }
+
+  // Modal propio de la app (nada de prompt/confirm del navegador)
+  var modalFoto='';
+  function cerrarModal(){ var o=document.getElementById('compra-modal'); if(o) o.remove(); }
+  window.compraCerrarModal=cerrarModal;
+  function abrirModal(titulo,icono,cuerpo,botones){
+    cerrarModal();
+    var o=document.createElement('div'); o.id='compra-modal';
+    o.style.cssText='position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
+    o.innerHTML='<div style="background:#0f172a;border:1px solid rgba(45,212,191,.35);border-radius:22px;padding:24px;width:100%;max-width:360px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,.65);">'
+      +'<div style="display:flex;align-items:center;gap:10px;"><span class="material-symbols-rounded" style="font-size:24px;color:#2dd4bf;">'+icono+'</span><span style="color:#f1f5f9;font-size:17px;font-weight:900;">'+titulo+'</span></div>'
+      +cuerpo
+      +'<div style="display:flex;gap:10px;">'+botones+'</div></div>';
+    o.addEventListener('click',function(e){ if(e.target===o) cerrarModal(); });
+    document.body.appendChild(o);
+    var inp=o.querySelector('input[type=text]'); if(inp){ inp.focus(); inp.select(); }
+    return o;
+  }
+  function campoModal(id,label,valor,ph,extra){
+    return '<label style="display:flex;flex-direction:column;gap:7px;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">'+label+'</span>'
+      +'<input id="'+id+'" type="text" '+(extra||'')+' value="'+esc(valor)+'" placeholder="'+esc(ph)+'" style="background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:16px;font-weight:700;outline:none;box-sizing:border-box;width:100%;text-align:center;"></label>';
+  }
+  function fotoModalHtml(foto){
+    return '<div style="display:flex;flex-direction:column;gap:7px;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Fotografía</span>'
+      +'<label style="height:110px;border-radius:16px;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.08);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;">'
+      +'<img id="compra-modal-foto-img" src="'+esc(foto)+'" alt="" style="width:100%;height:100%;object-fit:cover;'+(foto?'':'display:none;')+'">'
+      +'<span id="compra-modal-foto-icono" style="'+(foto?'display:none;':'')+'display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:800;"><span class="material-symbols-rounded" style="font-size:34px;">add_a_photo</span>Añadir fotografía</span>'
+      +'<input type="file" accept="image/*" style="display:none;" onchange="compraModalFoto(this)"></label>'
+      +'<button id="compra-modal-quitar-foto" onclick="compraModalQuitarFoto()" style="'+(foto?'':'display:none;')+'height:34px;border-radius:11px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171;font-weight:800;font-size:13px;">Quitar fotografía</button></div>';
+  }
+  window.compraModalFoto=function(input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; procesarFoto(f,function(src){ modalFoto=src; var img=document.getElementById('compra-modal-foto-img'),ic=document.getElementById('compra-modal-foto-icono'),q=document.getElementById('compra-modal-quitar-foto'); if(img){img.src=src;img.style.display='block';} if(ic)ic.style.display='none'; if(q)q.style.display='block'; }); };
+  window.compraModalQuitarFoto=function(){ modalFoto=''; var img=document.getElementById('compra-modal-foto-img'),ic=document.getElementById('compra-modal-foto-icono'),q=document.getElementById('compra-modal-quitar-foto'); if(img){img.src='';img.style.display='none';} if(ic)ic.style.display='flex'; if(q)q.style.display='none'; };
+  function botonesModal(guardarFn,guardarTxt){
+    return '<button onclick="compraCerrarModal()" style="flex:1;height:46px;border-radius:14px;cursor:pointer;background:rgba(71,85,105,.18);border:1px solid rgba(100,116,139,.4);color:#cbd5e1;font-weight:800;font-size:14px;">Cancelar</button>'
+      +'<button onclick="'+guardarFn+'" style="flex:1;height:46px;border-radius:14px;cursor:pointer;background:linear-gradient(135deg,rgba(13,84,74,.95),rgba(20,120,105,.95));border:1px solid rgba(45,212,191,.6);color:#fff;font-weight:900;font-size:14px;">'+guardarTxt+'</button>';
+  }
+  function modalSuper(sp){
+    modalFoto=sp?sp.foto||'':'';
+    abrirModal(sp?'Editar supermercado':'Nuevo supermercado','storefront',
+      campoModal('compra-modal-nombre','Nombre del supermercado',sp?sp.nombre:'','Ej. E. Leclerc')+fotoModalHtml(modalFoto),
+      botonesModal(sp?("compraGuardarSuper('"+sp.id+"')"):'compraGuardarSuper()','Guardar'));
+    var inp=document.getElementById('compra-modal-nombre');
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter') window.compraGuardarSuper(sp?sp.id:undefined); });
+  }
+  window.compraGuardarSuper=function(id){
+    var nombre=document.getElementById('compra-modal-nombre').value.trim(); if(!nombre){ document.getElementById('compra-modal-nombre').focus(); return; }
+    if(id){ var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; sp.nombre=nombre; sp.foto=modalFoto; }
+    else supers().push({id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:modalFoto});
+    cerrarModal(); guardar(); renderCompra();
+  };
   window.compraSetTab=function(t){ tab=t; renderCompra(); };
   window.compraAnadir=function(){
     var nombre=document.getElementById('compra-nombre').value.trim(); if(!nombre) return;
@@ -57,11 +105,22 @@
   window.compraBorrar=function(id){ window.agendaData.compra=datos().filter(function(x){return x.id!==id;}); guardar(); renderCompra(); };
   window.compraEditar=function(id){
     var it=datos().find(function(x){return x.id===id;}); if(!it)return;
-    var nombre=prompt('Nombre',it.nombre); if(nombre===null)return; nombre=nombre.trim(); if(!nombre)return;
-    var precio=prompt('Precio estimado (€, opcional)',it.precio||''); if(precio===null)return;
-    var cant=prompt('Cantidad',it.cantidad||1); if(cant===null)return;
-    it.nombre=nombre; it.precio=parseFloat(String(precio).replace(',','.'))||0; it.cantidad=Math.max(1,parseInt(cant,10)||1);
-    guardar(); renderCompra();
+    modalFoto=it.foto||'';
+    abrirModal('Editar elemento','shopping_cart',
+      campoModal('compra-modal-nombre','Nombre',it.nombre,'¿Qué quieres comprar?')
+      +'<div style="display:flex;gap:10px;"><div style="flex:1;">'+campoModal('compra-modal-precio','Precio estimado €',it.precio||'','Opcional','inputmode="decimal"')+'</div>'
+      +'<div style="flex:1;">'+campoModal('compra-modal-cantidad','Cantidad',it.cantidad||1,'1','inputmode="numeric"')+'</div></div>'
+      +fotoModalHtml(modalFoto),
+      botonesModal("compraGuardarItem('"+id+"')",'Guardar'));
+  };
+  window.compraGuardarItem=function(id){
+    var it=datos().find(function(x){return x.id===id;}); if(!it)return;
+    var nombre=document.getElementById('compra-modal-nombre').value.trim(); if(!nombre){ document.getElementById('compra-modal-nombre').focus(); return; }
+    it.nombre=nombre;
+    it.precio=parseFloat(String(document.getElementById('compra-modal-precio').value).replace(',','.'))||0;
+    it.cantidad=Math.max(1,parseInt(document.getElementById('compra-modal-cantidad').value,10)||1);
+    it.foto=modalFoto;
+    cerrarModal(); guardar(); renderCompra();
   };
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
