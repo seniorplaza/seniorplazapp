@@ -54,7 +54,7 @@
         /* Sin flash de texto: el nombre del icono no se ve mientras
            carga la fuente Material Symbols (display=swap); se reserva
            su hueco y aparece al estar lista (html.fonts-loaded). */
-        .material-symbols-rounded { visibility: hidden; width: 1em; height: 1em; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .material-symbols-rounded { visibility: hidden; width: 1em; height: 1em; box-sizing: content-box; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
         html.fonts-loaded .material-symbols-rounded { visibility: visible; }
     </style>
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
@@ -4947,7 +4947,7 @@
     </div>
     <div id="mobileFitnessBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileFitnessMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261211-hub2"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261211-hubajustes"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261211-singraficas"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL EXPLORAR REFORMA / MOBILIARIO
@@ -5109,7 +5109,6 @@
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
     <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261210-ocultar-donacion"></script>
-    <script defer src="js/features/finanzas/graficas-activos.js?v=20261211-graficas3"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
