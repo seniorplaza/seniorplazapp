@@ -5714,6 +5714,7 @@
         function _serializarDatos() {
         const datos = {
             version: '1.0',
+            hubConfig: (window._hubConfig && typeof window._hubConfig === 'object') ? window._hubConfig : null,
             fecha: new Date().toISOString(),
             gymVisitado: true,
             cuentas: Array.from(document.querySelectorAll('#listaCuentas .card-input-group')).map(card => {
@@ -6489,6 +6490,7 @@
                 }
 
                 if (!datos) return;
+                if (datos.hubConfig && typeof window._hubSetConfig === 'function') window._hubSetConfig(datos.hubConfig);
                 if (datos.reformas) {
                     datos.reformas.forEach(r => {
                         if (r.tipoReforma === 'mobiliario' && r.icono === 'chair') r.icono = 'weekend';
