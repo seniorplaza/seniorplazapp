@@ -178,6 +178,16 @@
                         <div class="wc-sub">Pendientes y recurrentes</div>
                     </div>
                 </button>
+                <button class="welcome-nav-card" onclick="_welcomeGo('agenda-compra', this)"
+                    style="border-color:rgba(45,212,191,0.2);--card-hover-bg:rgba(45,212,191,0.15);--card-hover-border:rgba(45,212,191,0.6);">
+                    <div class="wc-icon" style="background:rgba(45,212,191,0.15);"><span
+                            class="material-symbols-rounded" style="color:#2dd4bf;font-size:22px;">shopping_cart</span></div>
+                    <div class="wc-text">
+                        <div class="wc-section" style="color:#2dd4bf;">Agenda</div>
+                        <div class="wc-label">Compra</div>
+                        <div class="wc-sub">Cosas por comprar</div>
+                    </div>
+                </button>
                 <!-- Vivienda -->
                 <button class="welcome-nav-card" onclick="_welcomeGo('hipoteca', this)"
                     style="border-color:rgba(234,179,8,0.2);--card-hover-bg:rgba(234,179,8,0.15);--card-hover-border:rgba(234,179,8,0.6);">
@@ -2714,6 +2724,41 @@
             <!-- ══════════════════════════════════════════════════════ -->
             <!-- FITNESS - GIMNASIO                                     -->
             <!-- ══════════════════════════════════════════════════════ -->
+            <!-- AGENDA - COMPRA -->
+            <section id="agenda-compra" class="tab-content">
+                <div class="space-y-6 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
+                    <div class="section-header-box"
+                        style="background:rgba(45,212,191,0.07);border:2px solid rgba(45,212,191,0.2);">
+                        <div class="flex flex-row items-center gap-3">
+                            <div class="flex items-center justify-center shrink-0 rounded-xl"
+                                style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);">
+                                <span class="material-symbols-rounded"
+                                    style="font-size:24px;color:#2dd4bf;">shopping_cart</span>
+                            </div>
+                            <div class="flex flex-col justify-center shrink-0">
+                                <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Compra</h2>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Tu lista de cosas por comprar</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <input id="compra-nombre" type="text" placeholder="¿Qué quieres comprar?"
+                            onkeydown="if(event.key==='Enter')compraAnadir()"
+                            style="flex:1;min-width:160px;padding:13px 16px;border-radius:14px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.25);color:#f1f5f9;font-size:15px;outline:none;">
+                        <input id="compra-precio" type="text" inputmode="decimal" placeholder="Precio €"
+                            onkeydown="if(event.key==='Enter')compraAnadir()"
+                            style="width:105px;padding:13px 12px;border-radius:14px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.25);color:#f1f5f9;font-size:15px;outline:none;">
+                        <input id="compra-cantidad" type="number" min="1" value="1" title="Cantidad"
+                            onkeydown="if(event.key==='Enter')compraAnadir()"
+                            style="width:72px;padding:13px 10px;border-radius:14px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.25);color:#f1f5f9;font-size:15px;outline:none;">
+                        <button onclick="compraAnadir()"
+                            style="padding:13px 20px;border-radius:14px;background:rgba(45,212,191,.2);border:1px solid rgba(45,212,191,.55);color:#2dd4bf;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                            <span class="material-symbols-rounded" style="font-size:19px;">add</span>Añadir
+                        </button>
+                    </div>
+                    <div id="compraContenido"></div>
+                </div>
+            </section>
             <section id="fitness-gimnasio" class="tab-content">
                 <div class="space-y-6 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
 
@@ -4836,7 +4881,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261211-hub2"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261211-compra"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
@@ -4915,6 +4960,10 @@
         <button onclick="showTab('agenda-tareas',null);cerrarMobileAgendaMenu()" class="central-menu-item">
             <span class="material-symbols-rounded" style="font-size:24px;">task_alt</span>
             <span>Tareas</span>
+        </button>
+        <button onclick="showTab('agenda-compra',null);cerrarMobileAgendaMenu()" class="central-menu-item">
+            <span class="material-symbols-rounded" style="font-size:24px;">shopping_cart</span>
+            <span>Compra</span>
         </button>
     </div>
     <div id="mobileAgendaBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileAgendaMenu()"></div>
@@ -6615,6 +6664,10 @@
             <span class="material-symbols-rounded">task_alt</span>
             <span>Tareas</span>
         </button>
+        <button class="agenda-dropdown-item" onclick="showTab('agenda-compra', this); cerrarAgendaDropdown()">
+            <span class="material-symbols-rounded">shopping_cart</span>
+            <span>Compra</span>
+        </button>
     </div>
 
     <div id="viviendaDropdown">
@@ -6927,6 +6980,7 @@
     </div>
 
     <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261210-lazy"></script>
+    <script defer src="js/features/agenda/compra.js?v=20261211-compra"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
     <div id="modalEstadisticasHabito"
