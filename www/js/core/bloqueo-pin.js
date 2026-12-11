@@ -197,8 +197,8 @@
         caja.innerHTML =
             '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;">' +
             '<span class="material-symbols-rounded" style="color:#fb7185;font-size:22px;flex-shrink:0;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.28);box-sizing:border-box;">' + (_esMovil() ? 'fingerprint' : 'lock') + '</span>' +
-            '<div style="flex:1 1 190px;min-width:0;text-align:left;"><div style="color:#fff1f2;font-size:14px;font-weight:700;line-height:1.35;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
-            '<div style="color:#d8a7b0;font-size:12px;line-height:1.5;margin-top:3px;">' + (activo ? 'Activado en este dispositivo' : 'Desactivado. Pide tu PIN al abrir la app.') + '</div></div>' +
+            '<div style="flex:1 1 200px;min-width:0;text-align:left;"><div style="color:#fff1f2;font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
+            '<div style="color:#d8a7b0;font-size:12px;line-height:1.5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (activo ? 'Activado en este dispositivo' : 'Pide tu PIN al abrir') + '</div></div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">' +
             (activo ? '<button type="button" id="bloqueoCambiarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(251,113,133,0.45);background:transparent;color:#fecdd3;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">Cambiar PIN</button>' : '') +
             '<button type="button" id="bloqueoToggleBtn" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(244,63,94,0.55);background:rgba(244,63,94,0.16);color:#fb7185;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">' + (activo ? 'Desactivar' : 'Activar') + '</button></div></div>' +
