@@ -132,7 +132,7 @@
         st.textContent =
         '.otp-fila{position:relative;display:flex;gap:8px;align-items:center;}' +
         '.otp-celda{position:relative;width:48px;height:48px;}' +
-        '.otp-slot{width:48px;height:48px;border-radius:12px;border:0;background:#262626;color:transparent;caret-color:transparent;text-align:center;font-size:18px;font-weight:600;outline:none;box-shadow:none;transition:box-shadow .2s;box-sizing:border-box;padding:0;font-family:inherit;}' +
+        '.otp-slot{width:48px;height:48px;border-radius:12px;border:0;background:#262626;color:transparent;caret-color:transparent;text-align:center;font-size:18px;font-weight:600;outline:none;box-shadow:none;transition:box-shadow .25s ease;box-sizing:border-box;padding:0;font-family:inherit;}' +
         '.otp-slot:focus-visible{box-shadow:0 0 0 2px rgba(134,133,147,.5);}' +
         '.otp-fila.error .otp-slot{box-shadow:0 0 0 2px rgba(255,59,48,.7);}' +
         '.otp-punto{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none;color:#fff;font-size:18px;font-weight:600;}' +
@@ -143,8 +143,8 @@
         '.otp-cursor{position:absolute;top:50%;left:0;width:2px;height:24px;border-radius:999px;background:#fff;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.4,.64,1);animation:otp-parpadeo 1.1s linear infinite;}' +
         '@keyframes otp-parpadeo{0%,49%{opacity:1;}50%,100%{opacity:0;}}' +
         '.otp-anillo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
-        '.otp-anillo rect{fill:none;stroke:#34C759;stroke-width:2;stroke-dasharray:176;stroke-dashoffset:176;}' +
-        '.otp-fila.exito .otp-anillo rect{animation:otp-dibuja .45s ease-out forwards;}' +
+        '.otp-anillo rect{fill:none;stroke:#00e68a;stroke-width:2;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;filter:drop-shadow(0 0 4px rgba(0,230,138,.75));will-change:stroke-dashoffset;}' +
+        '.otp-fila.exito .otp-anillo rect{animation:otp-dibuja .65s cubic-bezier(.4,0,.2,1) forwards;}' +
         '@keyframes otp-dibuja{to{stroke-dashoffset:0;}}' +
         '.otp-fila.sacude{animation:otp-shake .32s ease-out;}' +
         '@keyframes otp-shake{0%{transform:translateX(0);}25%{transform:translateX(-5px);}50%{transform:translateX(4px);}75%{transform:translateX(-2px);}100%{transform:translateX(0);}}' +
@@ -208,7 +208,7 @@
             _hashPin(pin, c.sal).then(function (h) {
                 if (h === c.hash) {
                     c.intentos = 0; c.bloqueadoHasta = 0; _escribir(c);
-                    if (esWebOtp && otpExito) { otpExito(); setTimeout(desbloquear, 750); }
+                    if (esWebOtp && otpExito) { otpExito(); setTimeout(desbloquear, 900); }
                     else desbloquear();
                 } else {
                     c.intentos = (c.intentos || 0) + 1;
@@ -240,7 +240,7 @@
                     input.setAttribute('aria-label', 'Dígito ' + (idx + 1) + ' de ' + longitud);
                     var anillo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     anillo.setAttribute('class', 'otp-anillo'); anillo.setAttribute('viewBox', '0 0 48 48');
-                    anillo.innerHTML = '<rect x="1" y="1" width="46" height="46" rx="11" style="animation-delay:' + (0.15 + idx * 0.05) + 's"></rect>';
+                    anillo.innerHTML = '<rect pathLength="100" x="1" y="1" width="46" height="46" rx="11" style="animation-delay:' + (idx * 0.04) + 's"></rect>';
                     var punto = document.createElement('span'); punto.className = 'otp-punto';
                     celda.appendChild(input); celda.appendChild(anillo); celda.appendChild(punto);
                     fila.appendChild(celda); slots.push(input); puntosOtp.push(punto);
@@ -275,6 +275,14 @@
                 pintarPuntos();
                 if (pin.length === longitud) intentar();
             }
+            var temporizadorError = null;
+            function limpiarError() {
+                if (temporizadorError) { clearTimeout(temporizadorError); temporizadorError = null; }
+                if (fila.classList.contains('error')) {
+                    fila.classList.remove('error', 'sacude');
+                    error.textContent = '';
+                }
+            }
             slots.forEach(function (input, idx) {
                 input.addEventListener('focus', function () { moverCursor(idx); });
                 input.addEventListener('pointerdown', function (e) {
@@ -282,8 +290,7 @@
                     if (hueco !== -1 && idx > hueco) { e.preventDefault(); enfocar(hueco); }
                 });
                 input.addEventListener('input', function () {
-                    error.textContent = '';
-                    fila.classList.remove('error');
+                    limpiarError();
                     var digitos = input.value.replace(/\D/g, '');
                     if (!digitos) { input.value = ''; pintarPuntos(); return; }
                     if (digitos.length > 1) { // pegado/autorrelleno
@@ -296,6 +303,7 @@
                     sincronizar();
                 });
                 input.addEventListener('keydown', function (e) {
+                    if (/^\d$/.test(e.key) || e.key === 'Backspace') limpiarError();
                     if (e.key === 'Backspace') {
                         e.preventDefault();
                         if (input.value) { input.value = ''; }
@@ -305,7 +313,7 @@
                     else if (e.key === 'ArrowRight') { e.preventDefault(); enfocar(idx + 1); }
                 });
                 input.addEventListener('paste', function (e) {
-                    e.preventDefault();
+                    e.preventDefault(); limpiarError();
                     var texto = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '');
                     if (!texto) return;
                     texto.slice(0, longitud - idx).split('').forEach(function (d, k) { slots[idx + k].value = d; });
@@ -313,10 +321,11 @@
                     sincronizar();
                 });
             });
-            otpExito = function () { fila.classList.remove('error'); fila.classList.add('exito'); };
+            otpExito = function () { limpiarError(); fila.classList.add('exito'); };
             otpError = function () {
                 fila.classList.add('error', 'sacude');
-                setTimeout(function () {
+                temporizadorError = setTimeout(function () {
+                    temporizadorError = null;
                     fila.classList.remove('sacude');
                     slots.forEach(function (x) { x.value = ''; });
                     pintarPuntos(); enfocar(0);
