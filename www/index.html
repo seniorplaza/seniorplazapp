@@ -314,14 +314,12 @@
                             </svg></span>
                     </div>
                     <div style="display:flex;flex-direction:column;gap:4px;">
-                        <input type="text" id="tituloApp" value="seniorplazapp."
+                        <div id="tituloApp"
                             class="text-white font-extrabold block leading-tight tracking-tight bg-transparent border-none outline-none transition-colors"
-                            style="font-size:1.45rem; pointer-events:none; user-select:none; cursor:default;" readonly
-                            tabindex="-1" onchange="guardarDatos()" oninput="sincronizarTituloMobile()">
-                        <input type="text" id="subtituloApp" value="DASHBOARD PERSONAL"
+                            style="font-size:1.45rem; width:fit-content; user-select:none; -webkit-user-select:none; cursor:default; caret-color:transparent;">seniorplazapp.</div>
+                        <div id="subtituloApp"
                             class="text-slate-500 font-bold uppercase bg-transparent border-none outline-none transition-colors"
-                            style="font-size:0.72rem;letter-spacing:0.22em; pointer-events:none; user-select:none; cursor:default;"
-                            readonly tabindex="-1" onchange="guardarDatos()" oninput="sincronizarSubtituloMobile()">
+                            style="font-size:0.72rem;letter-spacing:0.22em; width:fit-content; user-select:none; -webkit-user-select:none; cursor:default; caret-color:transparent;">DASHBOARD PERSONAL</div>
                     </div>
                 </div><!-- fin header logo -->
 
@@ -509,7 +507,7 @@
                 </div><!-- fin segunda fila -->
             </div>
         </nav>
-        <script defer src="js/core/subtitle-responsive.js?v=20261210-cache1"></script>
+        <script defer src="js/core/subtitle-responsive.js?v=20261212-cabecera-texto"></script>
 
         <!-- HEADER MÓVIL (solo visible en móvil) -->
         <div id="mobileHeader" class="mobile-header">
@@ -539,9 +537,9 @@
                             </svg></span>
                     </div>
                     <div class="mobile-header-text flex-1" style="min-width: 0;">
-                        <div id="tituloMobile" class="mobile-header-title" style="text-align: left;">seniorplazapp.
+                        <div id="tituloMobile" class="mobile-header-title" style="text-align: left; user-select:none; -webkit-user-select:none; cursor:default; caret-color:transparent;">seniorplazapp.
                         </div>
-                        <div id="subtituloMobile" class="mobile-header-subtitle" style="text-align: left;">DASHBOARD
+                        <div id="subtituloMobile" class="mobile-header-subtitle" style="text-align: left; user-select:none; -webkit-user-select:none; cursor:default; caret-color:transparent;">DASHBOARD
                             PERSONAL</div>
                     </div>
                 </div>
@@ -5029,7 +5027,7 @@
         </button>
     </div>
     <div id="mobileFitnessBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileFitnessMenu()"></div>
-    <script defer src="js/core/welcome-screen-carruseles.js?v=20261211-hub2"></script>
+    <script defer src="js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto"></script>
     <script defer src="js/core/hub-fijo.js?v=20261211-viviendagris"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261211-pinotp3"></script>
