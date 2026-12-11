@@ -50,8 +50,15 @@
         <link rel="stylesheet"
             href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
     </noscript>
+    <style id="iconos-sin-flash">
+        /* Sin flash de texto: el nombre del icono no se ve mientras
+           carga la fuente Material Symbols (display=swap); se reserva
+           su hueco y aparece al estar lista (html.fonts-loaded). */
+        .material-symbols-rounded { visibility: hidden; width: 1em; height: 1em; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        html.fonts-loaded .material-symbols-rounded { visibility: visible; }
+    </style>
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
-    <script src="js/core/fonts-ready-class.js?v=20261210-cache1"></script>
+    <script src="js/core/fonts-ready-class.js?v=20261211-hub2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261211-degradado">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
@@ -4819,7 +4826,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261211-graficas2"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261211-hub2"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
@@ -4939,7 +4946,8 @@
         </button>
     </div>
     <div id="mobileFitnessBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileFitnessMenu()"></div>
-    <script defer src="js/core/welcome-screen-carruseles.js?v=20261210-cache1"></script>
+    <script defer src="js/core/welcome-screen-carruseles.js?v=20261211-hub2"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261211-hub2"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL EXPLORAR REFORMA / MOBILIARIO
