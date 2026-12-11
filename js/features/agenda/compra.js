@@ -4,6 +4,7 @@
   var tab='pendiente';
   var fotoPendiente='';
   var superSel=null;
+  function esMovil(){ return !!((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||window.matchMedia('(max-width:640px)').matches); }
   function supers(){ if(!window.agendaData) datos(); if(!Array.isArray(window.agendaData.compraSupermercados)) window.agendaData.compraSupermercados=[]; return window.agendaData.compraSupermercados; }
   function superDe(x){ return x.superId||'general'; }
   function nombreSuper(id){ if(id==='general') return 'General'; var sp=supers().find(function(y){return y.id===id;}); return sp?sp.nombre:'General'; }
@@ -192,7 +193,8 @@
   }
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
-    var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?'grid':'none';
+    var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
+    var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?(movil?'grid':'flex'):'none';
     if(!superSel){
       var todos=datos();
       var tarjetas=[{id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}].concat(supers());
@@ -236,17 +238,17 @@
       h+='<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">';
       lista.forEach(function(x){
         var sub=(x.precio||0)*(x.cantidad||1);
-        h+='<div class="compra-item-card" style="position:relative;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.14);-webkit-touch-callout:none;user-select:none;">';
-        h+='<button onclick="compraToggle(\''+x.id+'\')" title="'+(x.comprado?'Volver a por comprar':'Marcar comprado')+'" style="width:26px;height:26px;flex-shrink:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border:2.5px solid #22c55e;background:'+(x.comprado?'#22c55e':'transparent')+';transition:all .2s;">'+(x.comprado?'<span class="material-symbols-rounded" style="font-size:17px;color:#fff;font-weight:900;">check</span>':'')+'</button>';
-        h+='<div class="compra-item-foto" data-foto="'+(x.foto?'1':'')+'" title="'+(x.foto?'Mantén pulsado para editar la foto':'Añadir foto')+'" style="position:relative;width:44px;height:44px;flex-shrink:0;border-radius:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#2dd4bf;-webkit-touch-callout:none;user-select:none;">'
+        h+='<div class="compra-item-card" style="position:relative;display:flex;align-items:center;gap:'+(movil?10:12)+'px;padding:'+(movil?'12px 14px':'14px 16px')+';border-radius:18px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.14);-webkit-touch-callout:none;user-select:none;">';
+        h+='<button onclick="compraToggle(\''+x.id+'\')" title="'+(x.comprado?'Volver a por comprar':'Marcar comprado')+'" style="width:'+(movil?26:28)+'px;height:'+(movil?26:28)+'px;flex-shrink:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border:2.5px solid #22c55e;background:'+(x.comprado?'#22c55e':'transparent')+';transition:all .2s;">'+(x.comprado?'<span class="material-symbols-rounded" style="font-size:17px;color:#fff;font-weight:900;">check</span>':'')+'</button>';
+        h+='<div class="compra-item-foto" data-foto="'+(x.foto?'1':'')+'" title="'+(x.foto?'Mantén pulsado para editar la foto':'Añadir foto')+'" style="position:relative;width:'+(movil?44:46)+'px;height:'+(movil?44:46)+'px;flex-shrink:0;border-radius:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#2dd4bf;-webkit-touch-callout:none;user-select:none;">'
           +(x.foto?'<img src="'+esc(x.foto)+'" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:12px;pointer-events:none;">':'<span class="material-symbols-rounded" style="font-size:22px;pointer-events:none;">add_a_photo</span>')
           +'<input type="file" accept="image/*" style="display:none;" onchange="compraFotoItem(\''+x.id+'\',this)">'
           +'<div class="compra-foto-acciones" style="position:absolute;top:-14px;right:-14px;display:flex;gap:6px;z-index:3;opacity:0;pointer-events:none;transition:opacity .18s ease;">'
           +'<label title="Editar foto" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.45);color:#e2e8f0;display:flex;align-items:center;justify-content:center;margin:0;"><span class="material-symbols-rounded" style="font-size:17px;pointer-events:none;">edit</span><input type="file" accept="image/*" style="display:none;" onchange="compraFotoItem(\''+x.id+'\',this)"></label>'
           +(x.foto?'<button onclick="compraQuitarFoto(\''+x.id+'\')" title="Borrar foto" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.5);color:#f87171;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:17px;pointer-events:none;">delete</span></button>':'')
           +'</div></div>';
-        h+='<div style="flex:1;min-width:0;"><div style="color:'+(x.comprado?'#475569':'#f1f5f9')+';font-weight:700;font-size:15px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.25;'+(x.comprado?'text-decoration:line-through;':'')+'">'+esc(x.nombre)+'</div>';
-        var detalle=(x.cantidad||1)>1?('×'+x.cantidad+(x.precio?' · '+eur(x.precio)+' c/u':'')):(x.precio?'':'sin precio'); if(detalle) h+='<div style="color:#94a3b8;font-size:12px;margin-top:2px;">'+detalle+'</div>'; h+='</div>';
+        h+='<div style="flex:1;min-width:0;"><div style="color:'+(x.comprado?'#475569':'#f1f5f9')+';font-weight:700;font-size:15px;overflow:hidden;'+(movil?'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.25;':'text-overflow:ellipsis;white-space:nowrap;')+(x.comprado?'text-decoration:line-through;':'')+'">'+esc(x.nombre)+'</div>';
+        var detalle=movil?((x.cantidad||1)>1?('×'+x.cantidad+(x.precio?' · '+eur(x.precio)+' c/u':'')):(x.precio?'':'sin precio')):(((x.cantidad||1)>1?'×'+x.cantidad+' · ':'')+(x.precio?eur(x.precio)+((x.cantidad||1)>1?' c/u':''):'sin precio')); if(detalle) h+='<div style="color:#94a3b8;font-size:12px;margin-top:2px;">'+detalle+'</div>'; h+='</div>';
         if(sub) h+='<div style="color:#2dd4bf;font-weight:900;font-size:15px;flex-shrink:0;">'+eur(sub)+'</div>';
         h+='<div class="compra-item-acciones" style="position:absolute;top:-12px;right:10px;display:flex;gap:6px;z-index:3;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">'; h+='<button onclick="compraEditar(\''+x.id+'\')" title="Editar" style="width:34px;height:34px;backdrop-filter:blur(6px);height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(71,85,105,.3);color:#94a3b8;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
         h+='<button onclick="compraBorrar(\''+x.id+'\')" title="Borrar" style="width:34px;height:34px;backdrop-filter:blur(6px);height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>'; h+='</div></div>';
@@ -256,6 +258,7 @@
     cont.innerHTML=h; activarLongPressFoto(cont); activarLongPressItem(cont);
   };
   document.addEventListener('DOMContentLoaded',function(){ renderCompra(); });
+  var _mq=window.matchMedia('(max-width:640px)'); if(_mq.addEventListener) _mq.addEventListener('change',function(){ renderCompra(); });
   // Re-render al entrar en la seccion (datos pueden venir de la nube)
   var orig=window.showTab;
   if(typeof orig==='function' && !orig._compraHook){

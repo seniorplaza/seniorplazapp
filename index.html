@@ -2725,8 +2725,20 @@
             <!-- FITNESS - GIMNASIO                                     -->
             <!-- ══════════════════════════════════════════════════════ -->
             <!-- AGENDA - COMPRA -->
+            <style>
+            /* Compra: en escritorio web, distribucion anterior a la mejora movil;
+               la nueva solo en pantalla estrecha o APK (clase compra-es-movil). */
+            #agenda-compra:not(.compra-es-movil) .compra-wrap{display:block!important;padding:2rem!important;}
+            #agenda-compra:not(.compra-es-movil) .section-header-box{margin-bottom:24px;}
+            #agenda-compra:not(.compra-es-movil) #compra-form{gap:8px!important;flex-wrap:wrap;margin-bottom:24px;}
+            #agenda-compra:not(.compra-es-movil) #compra-nombre{flex:1;min-width:160px;width:auto!important;grid-column:auto!important;}
+            #agenda-compra:not(.compra-es-movil) #compra-precio{width:105px!important;}
+            #agenda-compra:not(.compra-es-movil) #compra-cantidad{width:72px!important;}
+            #agenda-compra:not(.compra-es-movil) #compra-form label{width:50px!important;flex-shrink:0;}
+            #agenda-compra:not(.compra-es-movil) #compra-form>button{width:auto!important;height:auto!important;}
+            </style>
             <section id="agenda-compra" class="tab-content">
-                <div class="bg-slate-900/50 p-4 sm:p-8 rounded-3xl border-2 border-slate-800" style="display:flex;flex-direction:column;gap:20px;">
+                <div class="compra-wrap bg-slate-900/50 p-4 sm:p-8 rounded-3xl border-2 border-slate-800" style="display:flex;flex-direction:column;gap:20px;">
                     <div class="section-header-box" style="order:1;background:rgba(45,212,191,0.07);border:2px solid rgba(45,212,191,0.2);">
                         <div class="flex flex-row items-center gap-3">
                             <div class="flex items-center justify-center shrink-0 rounded-xl"
@@ -6984,7 +6996,7 @@
     </div>
 
     <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261210-lazy"></script>
-    <script defer src="js/features/agenda/compra.js?v=20261212-compra-movil2"></script>
+    <script defer src="js/features/agenda/compra.js?v=20261212-compra-web"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
     <div id="modalEstadisticasHabito"
