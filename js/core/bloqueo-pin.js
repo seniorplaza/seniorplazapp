@@ -2,9 +2,11 @@
 // - Se activa en Copia de seguridad creando un PIN de 4-6 dígitos.
 // - El PIN se guarda SOLO como hash SHA-256 con sal en localStorage de
 //   este dispositivo; nunca viaja en el snapshot ni a Supabase.
-// - En web de escritorio solo PIN (decisión de David); en móvil
-//   (táctil/pequeño o APK Capacitor) huella WebAuthn + PIN de respaldo.
-//   Si la huella no está disponible en ese móvil, PIN sin errores.
+// - En web de escritorio solo PIN (decisión de David); en móvil web
+//   huella WebAuthn + PIN de respaldo; en la APK Capacitor, huella
+//   nativa con @aparajita/capacitor-biometric-auth (plugin
+//   BiometricAuthNative) + PIN. Si el plugin no está (APK antigua)
+//   o la huella no está disponible, PIN sin errores.
 // - Intentos fallidos con espera creciente. Rebloqueo tras 5 min en
 //   segundo plano. Recuperación: borrar los datos del sitio/app quita
 //   el bloqueo (y la sesión local); los datos en la nube se recuperan
@@ -54,14 +56,44 @@
         return tactil && Math.min(window.innerWidth, window.innerHeight) <= 820;
     }
 
-    // --- WebAuthn (huella, solo móvil) ---
+    // --- Huella: nativa en APK Capacitor, WebAuthn en móvil web ---
+    function _esNativo() {
+        return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    }
+    function _pluginBio() {
+        if (!_esNativo() || !window.Capacitor.Plugins) return null;
+        return window.Capacitor.Plugins.BiometricAuthNative || null;
+    }
+    function _autenticarNativo() {
+        var plugin = _pluginBio();
+        if (!plugin || !plugin.internalAuthenticate) return Promise.reject(new Error('sin plugin'));
+        return plugin.internalAuthenticate({
+            reason: 'Desbloquea seniorplazapp',
+            androidTitle: 'seniorplazapp',
+            androidSubtitle: 'Pon tu huella para entrar',
+            cancelTitle: 'Usar PIN',
+            allowDeviceCredential: false
+        }).then(function () { return true; });
+    }
     function _huellaDisponible() {
         if (!_esMovil()) return Promise.resolve(false);
+        var plugin = _pluginBio();
+        if (plugin && plugin.checkBiometry) {
+            return plugin.checkBiometry().then(function (r) {
+                return !!(r && r.isAvailable);
+            }).catch(function () { return false; });
+        }
+        if (_esNativo()) return Promise.resolve(false);
         if (!window.PublicKeyCredential || !navigator.credentials) return Promise.resolve(false);
         if (!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
         return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; });
     }
     function _registrarHuella() {
+        if (_pluginBio()) {
+            // En nativo no hay registro: la huella ya está en el sistema.
+            // Se comprueba una vez y se guarda el marcador 'nativa'.
+            return _autenticarNativo().then(function () { return 'nativa'; });
+        }
         var reto = new Uint8Array(32);
         crypto.getRandomValues(reto);
         return navigator.credentials.create({
@@ -76,6 +108,8 @@
         }).then(function (cred) { return cred ? _b64(cred.rawId) : null; });
     }
     function _verificarHuella(credIdB64) {
+        if (_pluginBio()) return _autenticarNativo();
+        if (_esNativo()) return Promise.reject(new Error('sin plugin'));
         var reto = new Uint8Array(32);
         crypto.getRandomValues(reto);
         return navigator.credentials.get({
@@ -200,11 +234,27 @@
             '<div style="flex:1 1 200px;min-width:0;text-align:left;"><div style="color:#fff1f2;font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
             '<div style="color:#d8a7b0;font-size:12px;line-height:1.5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (activo ? 'Activado en este dispositivo' : 'Pide tu PIN al abrir') + '</div></div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">' +
+            (activo && _esMovil() && !(_leer() || {}).credId ? '<button type="button" id="bloqueoHuellaActivarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(251,113,133,0.45);background:transparent;color:#fecdd3;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">Activar huella</button>' : '') +
             (activo ? '<button type="button" id="bloqueoCambiarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(251,113,133,0.45);background:transparent;color:#fecdd3;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">Cambiar PIN</button>' : '') +
             '<button type="button" id="bloqueoToggleBtn" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(244,63,94,0.55);background:rgba(244,63,94,0.16);color:#fb7185;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">' + (activo ? 'Desactivar' : 'Activar') + '</button></div></div>' +
             '<div id="bloqueoForm" style="display:none;margin-top:14px;text-align:left;"></div>';
         caja.querySelector('#bloqueoToggleBtn').addEventListener('click', function () {
             _mostrarForm(caja, activo ? 'desactivar' : 'activar');
+        });
+        var btnHuellaActivar = caja.querySelector('#bloqueoHuellaActivarBtn');
+        if (btnHuellaActivar) btnHuellaActivar.addEventListener('click', function () {
+            btnHuellaActivar.disabled = true;
+            _huellaDisponible().then(function (ok) {
+                if (!ok) { alert('La huella no está disponible en este dispositivo o en esta versión de la app.'); btnHuellaActivar.disabled = false; return; }
+                return _registrarHuella().then(function (credId) {
+                    var cfg = _leer() || {};
+                    if (credId) { cfg.credId = credId; _escribir(cfg); }
+                    _pintarAjustes();
+                });
+            }).catch(function () {
+                alert('No se pudo activar la huella. Puedes seguir entrando con tu PIN.');
+                btnHuellaActivar.disabled = false;
+            });
         });
         var btnCambiar = caja.querySelector('#bloqueoCambiarBtn');
         if (btnCambiar) btnCambiar.addEventListener('click', function () { _mostrarForm(caja, 'cambiar'); });

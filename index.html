@@ -64,8 +64,8 @@
         /* Sin flash de texto: el nombre del icono no se ve mientras
            carga la fuente Material Symbols (display=swap); se reserva
            su hueco y aparece al estar lista (html.fonts-loaded). */
-        .material-symbols-rounded { visibility: hidden; width: 1em; height: 1em; box-sizing: content-box; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        html.fonts-loaded .material-symbols-rounded { visibility: visible; }
+        .material-symbols-rounded { visibility: hidden; min-width: 1em; min-height: 1em; box-sizing: content-box; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }
+        html.fonts-loaded .material-symbols-rounded { visibility: visible; overflow: visible; width: auto; height: auto; }
         /* Estados vacios: icono centrado encima del texto. El icono
            lleva display:block y ancho 1em (anti-flash), asi que sin
            margenes automaticos quedaba pegado a la izquierda aunque
@@ -861,14 +861,7 @@
                     <div
                         class="md:col-span-2 bg-gradient-to-br from-emerald-500/5 to-blue-500/5 p-6 rounded-3xl border-2 border-emerald-500/30">
                         <div class="flex flex-col items-center gap-4 text-center">
-                            <div class="flex items-center gap-2">
-                                <span
-                                    class="material-symbols-rounded text-emerald-400 cursor-pointer hover:bg-emerald-500/10 p-2 rounded-lg transition-all"
-                                    data-icon-selector data-icon-color="emerald" data-longpress-icon-selector="emerald"
-                                    title="Mantén pulsado para cambiar icono" style="font-size: 20px;">euro</span>
-                                <h3 class="text-sm text-slate-400 uppercase tracking-[0.3em] font-extrabold">Capital
-                                    Disponible Total</h3>
-                            </div>
+                            <h3 class="text-sm text-slate-400 uppercase tracking-[0.3em] font-extrabold whitespace-nowrap">TOTAL</h3>
                             <div class="total-box-animated green-variant"
                                 style="display:inline-block;background:rgba(15,23,42,0.8);border:2px solid #10b981;border-radius:14px;padding:10px 20px;box-shadow:0 0 20px rgba(16,185,129,0.3);white-space:nowrap;">
                                 <div class="font-mono font-black text-emerald-300"
@@ -4965,7 +4958,7 @@
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261211-hub2"></script>
     <script defer src="js/core/hub-fijo.js?v=20261211-viviendagris"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
-    <script defer src="js/core/bloqueo-pin.js?v=20261211-pinlinea"></script>
+    <script defer src="js/core/bloqueo-pin.js?v=20261211-huellanativa"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL EXPLORAR REFORMA / MOBILIARIO
