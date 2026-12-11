@@ -9,7 +9,7 @@
             var tW = t.offsetWidth;
             var sW = s.offsetWidth;
             if (tW <= 0 || sW <= 0) return;
-            var chars = s.value.length;
+            var chars = s.textContent.trim().length;
             if (chars < 2) return;
             var diff = tW - sW;
             var fsStr = getComputedStyle(s).fontSize;

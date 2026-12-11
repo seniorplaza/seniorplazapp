@@ -288,7 +288,7 @@
             setTimeout(() => { if (typeof initTooltips === 'function') initTooltips(); }, 100);
         };
         function sincronizarTituloMobile() {
-            const titulo = document.getElementById('tituloApp').value;
+            const titulo = document.getElementById('tituloApp').textContent.trim();
             const tituloMobile = document.getElementById('tituloMobile');
             if (tituloMobile) {
                 tituloMobile.textContent = titulo;
@@ -296,7 +296,7 @@
         }
         
         function sincronizarSubtituloMobile() {
-            const subtitulo = document.getElementById('subtituloApp').value;
+            const subtitulo = document.getElementById('subtituloApp').textContent.trim();
             const subtituloMobile = document.getElementById('subtituloMobile');
             if (subtituloMobile) {
                 subtituloMobile.textContent = subtitulo;
@@ -313,8 +313,8 @@
         window.addEventListener('load', function() {
             const tituloApp = document.getElementById('tituloApp');
             const subtituloApp = document.getElementById('subtituloApp');
-            if (tituloApp) tituloApp.value = 'seniorplazapp.';
-            if (subtituloApp) subtituloApp.value = 'DASHBOARD PERSONAL';
+            if (tituloApp) tituloApp.textContent = 'seniorplazapp.';
+            if (subtituloApp) subtituloApp.textContent = 'DASHBOARD PERSONAL';
             sincronizarTituloMobile();
             sincronizarSubtituloMobile();
             sincronizarIconoMobile();
