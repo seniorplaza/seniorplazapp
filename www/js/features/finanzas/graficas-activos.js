@@ -98,8 +98,11 @@
         puntos.push({ fecha: new Date(movs[0].fecha.getTime() - 60000).toISOString(), saldo: saldo });
         puntos.reverse();
         card._historialSaldos = puntos;
-        // Persistir la siembra (debounce propio de guardarDatos).
-        setTimeout(function () { if (typeof guardarDatos === 'function') guardarDatos(); }, 1500);
+        // SEGURIDAD DE DATOS: la siembra es solo en memoria. Nunca se
+        // llama a guardarDatos() desde aquí: si la sincronización aún
+        // no hubiera traído los datos reales, un guardado automático
+        // podría serializar un estado incompleto. El historial se
+        // persistirá en el primer guardado normal de David.
     }
 
     function _registrarSaldo(card) {
