@@ -124,7 +124,7 @@
     }
 
 
-    // --- Estilo OTP (solo web, para probar; en APK/nativo no se aplica) ---
+    // --- Estilo OTP (web y APK/nativo) ---
     function _estilosOtp() {
         if (document.getElementById('bloqueoOtpEstilos')) return;
         var st = document.createElement('style');
@@ -158,8 +158,9 @@
         desbloqueado = false;
         document.documentElement.classList.add('app-bloqueada');
         var cfg = _leer() || {};
-        var esWebOtp = !_esNativo();
-        if (esWebOtp) _estilosOtp();
+        var usarOtp = true;
+        var mostrarTeclado = _esNativo();
+        _estilosOtp();
         var overlay = document.createElement('div');
         overlay.id = 'bloqueoOverlay';
         overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:linear-gradient(to bottom,#0a0f1e,#0f172a,#1e293b);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;box-sizing:border-box;font-family:"Plus Jakarta Sans",sans-serif;';
@@ -171,9 +172,9 @@
             '<div style="color:#f8fafc;font-size:22px;font-weight:800;">seniorplazapp</div>' +
             '<span class="material-symbols-rounded" style="font-size:64px;color:#34d399;">' + (_esMovil() && cfg.credId ? 'fingerprint' : 'lock') + '</span>' +
             '<div style="color:#cbd5e1;font-size:16px;font-weight:600;text-align:center;">' + (_esMovil() && cfg.credId ? 'Pon tu huella para entrar<br><span style="color:#64748b;font-size:13px;">o entra con tu PIN</span>' : 'Introduce tu PIN') + '</div>' +
-            (esWebOtp ? '<div id="bloqueoOtp"></div>' : '<div id="bloqueoPuntos" style="display:flex;gap:12px;height:16px;"></div>') +
+            (usarOtp ? '<div id="bloqueoOtp"></div>' : '<div id="bloqueoPuntos" style="display:flex;gap:12px;height:16px;"></div>') +
             '<div id="bloqueoError" style="color:#fb7185;font-size:13px;font-weight:700;min-height:18px;text-align:center;"></div>' +
-            (esWebOtp ? '' : '<div style="display:grid;grid-template-columns:repeat(3,72px);gap:14px;">' + teclas + '</div>') +
+            (mostrarTeclado ? '<div style="display:grid;grid-template-columns:repeat(3,72px);gap:14px;">' + teclas + '</div>' : '') +
             (_esMovil() && cfg.credId ? '<button type="button" id="bloqueoHuellaBtn" style="padding:12px 26px;border-radius:999px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.14);color:#34d399;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;">Usar huella</button>' : '');
         document.body.appendChild(overlay);
 
@@ -201,14 +202,14 @@
             var ahora = Date.now();
             if (c.bloqueadoHasta && ahora < c.bloqueadoHasta) {
                 error.textContent = 'Espera ' + Math.ceil((c.bloqueadoHasta - ahora) / 1000) + ' s antes de reintentar';
-                if (esWebOtp && otpError) otpError();
+                if (usarOtp && otpError) otpError();
                 pin = ''; pintar();
                 return;
             }
             _hashPin(pin, c.sal).then(function (h) {
                 if (h === c.hash) {
                     c.intentos = 0; c.bloqueadoHasta = 0; _escribir(c);
-                    if (esWebOtp && otpExito) { otpExito(); setTimeout(desbloquear, 900); }
+                    if (usarOtp && otpExito) { otpExito(); setTimeout(desbloquear, 900); }
                     else desbloquear();
                 } else {
                     c.intentos = (c.intentos || 0) + 1;
@@ -218,15 +219,15 @@
                     error.textContent = espera
                         ? 'PIN incorrecto. Espera ' + espera + ' s'
                         : 'PIN incorrecto';
-                    if (esWebOtp && otpError) otpError();
+                    if (usarOtp && otpError) otpError();
                     pin = ''; pintar();
                     if (navigator.vibrate) navigator.vibrate(120);
                 }
             });
         }
 
-        var otpExito = null, otpError = null;
-        if (esWebOtp) {
+        var otpExito = null, otpError = null, otpTecla = null;
+        if (usarOtp) {
             var longitud = Math.min(6, Math.max(4, cfg.longitud || 4));
             var fila = document.createElement('div');
             fila.className = 'otp-fila';
@@ -236,7 +237,7 @@
                     var celda = document.createElement('div'); celda.className = 'otp-celda';
                     var input = document.createElement('input');
                     input.className = 'otp-slot'; input.type = 'password';
-                    input.inputMode = 'numeric'; input.autocomplete = idx === 0 ? 'one-time-code' : 'off';
+                    input.inputMode = 'numeric'; if (_esNativo()) input.readOnly = true; input.autocomplete = idx === 0 ? 'one-time-code' : 'off';
                     input.setAttribute('aria-label', 'Dígito ' + (idx + 1) + ' de ' + longitud);
                     var anillo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     anillo.setAttribute('class', 'otp-anillo'); anillo.setAttribute('viewBox', '0 0 48 48');
@@ -321,6 +322,21 @@
                     sincronizar();
                 });
             });
+            otpTecla = function (t) {
+                limpiarError();
+                if (t === '⌫') {
+                    for (var j = longitud - 1; j >= 0; j--) {
+                        if (slots[j].value) { slots[j].value = ''; enfocar(j); break; }
+                    }
+                    pin = valores().join(''); pintarPuntos();
+                    return;
+                }
+                var hueco = primerHueco();
+                if (hueco === -1) return;
+                slots[hueco].value = t;
+                enfocar(Math.min(hueco + 1, longitud - 1));
+                sincronizar();
+            };
             otpExito = function () { limpiarError(); fila.classList.add('exito'); };
             otpError = function () {
                 fila.classList.add('error', 'sacude');
@@ -336,6 +352,7 @@
         overlay.querySelectorAll('[data-tecla]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var t = btn.dataset.tecla;
+                if (otpTecla) { otpTecla(t); return; }
                 error.textContent = '';
                 if (t === '⌫') pin = pin.slice(0, -1);
                 else if (pin.length < 6) pin += t;
