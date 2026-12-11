@@ -5982,7 +5982,8 @@
                 habitos: window.agendaData.habitos || [],
                 tareasRecurrentes: window.agendaData.tareasRecurrentes || [],
                 tareas: window.agendaData.tareas || [],
-                compra: window.agendaData.compra || []
+                compra: window.agendaData.compra || [],
+                compraSupermercados: window.agendaData.compraSupermercados || []
             } : null,
             gymCards: (function() {
                 var hoy = _gymFechaKey(0);
@@ -6939,6 +6940,7 @@
                     if (Array.isArray(datos.agendaData.tareasRecurrentes)) window.agendaData.tareasRecurrentes = datos.agendaData.tareasRecurrentes;
                     if (Array.isArray(datos.agendaData.tareas)) window.agendaData.tareas = datos.agendaData.tareas;
                     if (Array.isArray(datos.agendaData.compra)) window.agendaData.compra = datos.agendaData.compra;
+                    if (Array.isArray(datos.agendaData.compraSupermercados)) window.agendaData.compraSupermercados = datos.agendaData.compraSupermercados;
                     if (typeof window.renderCompra === 'function') window.renderCompra();
                     setTimeout(function() {
                         try { if (typeof renderDiario === 'function') renderDiario(); } catch(e) {}
