@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261211-boton-hub';
+const VERSION = '20261211-degradado';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -26,7 +26,7 @@ const SHELL = [
     'js/core/app-bootstrap-globals.js?v=20261210-ocultar-donacion',
     'js/core/cargador-perezoso.js?v=20261210-lazy',
     'css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1',
-    'js/core/fonts-ready-class.js?v=20261211-hub',
+    'js/core/fonts-ready-class.js?v=20261210-cache1',
     'css/core/app-base-and-gym.css?v=20261211-degradado',
     'css/tailwind-precompilado.css?v=20261210-tailwind',
     'js/core/embed-view-toggle.js?v=20261210-cache1',
@@ -45,16 +45,11 @@ const SHELL = [
     'js/features/nutricion/nutricion-chips-init.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
-    'js/core/app-main-interacciones.js?v=20261211-inversiones',
+    'js/core/app-main-interacciones.js?v=20261210-ocultar-donacion',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
-    'js/core/welcome-screen-carruseles.js?v=20261211-hub',
-    'js/core/hub-fijo.js?v=20261211-boton-hub',
-    'js/core/bloqueo-pin.js?v=20261211-bloqueo',
+    'js/core/welcome-screen-carruseles.js?v=20261210-cache1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
     'js/features/finanzas/finanzas-core-operaciones.js?v=20261210-ocultar-donacion',
-    'js/features/finanzas/graficas-activos.js?v=20261211-graficas',
-    'js/features/finanzas/prevision-fin-mes.js?v=20261211-prevision',
-    'js/features/finanzas/inversiones-auto.js?v=20261211-inversiones',
     'css/core/modal-importes-inputs.css?v=20261210-cache1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
