@@ -228,11 +228,7 @@
             _mostrarWelcome();
         };
         window._welcomeGo = function(tabId, cardEl) {
-            try {
-                const visits = JSON.parse(localStorage.getItem('_welcomeVisits') || '{}');
-                visits[tabId] = (visits[tabId] || 0) + 1;
-                localStorage.setItem('_welcomeVisits', JSON.stringify(visits));
-            } catch(e) {}
+            // Hub fijo: ya no se cuenta el uso ni se reordena solo.
             const welcome = document.getElementById('welcome-screen');
             const mainApp = document.getElementById('main-app');
             const mainNav = document.getElementById('mainNav');
@@ -259,11 +255,7 @@
         function _detenerPulsacionesTarjetas() {}
 
         function _welcomeGo(tabId) {
-            try {
-                const visits = JSON.parse(localStorage.getItem('_welcomeVisits') || '{}');
-                visits[tabId] = (visits[tabId] || 0) + 1;
-                localStorage.setItem('_welcomeVisits', JSON.stringify(visits));
-            } catch(e) {}
+            // Hub fijo: ya no se cuenta el uso ni se reordena solo.
             const welcome      = document.getElementById('welcome-screen');
             const mainApp      = document.getElementById('main-app');
             const mainNav      = document.querySelector('nav');
@@ -272,18 +264,8 @@
         }
 
         function _welcomeSortGrid() {
-            try {
-                const visits = JSON.parse(localStorage.getItem('_welcomeVisits') || '{}');
-                const grid = document.getElementById('welcomeGrid');
-                if (!grid) return;
-                const cards = Array.from(grid.querySelectorAll('.welcome-nav-card'));
-                cards.sort((a, b) => {
-                    const idA = (a.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1] || '';
-                    const idB = (b.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1] || '';
-                    return (visits[idB] || 0) - (visits[idA] || 0);
-                });
-                cards.forEach(c => grid.appendChild(c));
-            } catch(e) {}
+            // Orden fijo editable (hub-fijo.js); sin orden por frecuencia.
+            if (typeof window._hubAplicarOrden === 'function') window._hubAplicarOrden();
         }
 
         function _welcomeGoNow(tabId, welcome, mainApp, mainNav, mobileBottomNav) {

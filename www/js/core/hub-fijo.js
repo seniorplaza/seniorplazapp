@@ -1,0 +1,190 @@
+// Hub fijo a tu manera: orden y visibilidad de las tarjetas de la
+// pantalla de bienvenida editables por David (botón Editar o pulsación
+// larga), sin reordenado automático por frecuencia de uso.
+// La configuración vive en window._hubConfig = { orden: [ids],
+// ocultas: [ids] } y _serializarDatos() la guarda en el snapshot
+// (viaja con copia de seguridad y sincronización). localStorage guarda
+// una copia para aplicarla al instante antes de que carguen los datos.
+// Las secciones ocultas por código (SECCIONES_OCULTAS) no se tocan.
+(function () {
+    'use strict';
+
+    var editando = false;
+
+    function _config() {
+        if (!window._hubConfig || typeof window._hubConfig !== 'object') {
+            try { window._hubConfig = JSON.parse(localStorage.getItem('_hubConfig') || 'null'); } catch (e) {}
+        }
+        if (!window._hubConfig || typeof window._hubConfig !== 'object') window._hubConfig = {};
+        if (!Array.isArray(window._hubConfig.orden)) window._hubConfig.orden = [];
+        if (!Array.isArray(window._hubConfig.ocultas)) window._hubConfig.ocultas = [];
+        return window._hubConfig;
+    }
+    function _guardar() {
+        try { localStorage.setItem('_hubConfig', JSON.stringify(_config())); } catch (e) {}
+        if (typeof guardarDatos === 'function') guardarDatos();
+    }
+    function _idTarjeta(card) {
+        return (card.getAttribute('onclick') || '').match(/'([^']+)'/)?.[1] || '';
+    }
+    function _tarjetas() {
+        var grid = document.getElementById('welcomeGrid');
+        if (!grid) return [];
+        return Array.from(grid.querySelectorAll('.welcome-nav-card')).filter(function (c) {
+            var id = _idTarjeta(c);
+            return id && !(window._seccionOculta && window._seccionOculta(id));
+        });
+    }
+
+    function aplicar() {
+        var grid = document.getElementById('welcomeGrid');
+        if (!grid) return;
+        var cfg = _config();
+        var cards = _tarjetas();
+        if (cfg.orden.length) {
+            cards.sort(function (a, b) {
+                var ia = cfg.orden.indexOf(_idTarjeta(a));
+                var ib = cfg.orden.indexOf(_idTarjeta(b));
+                if (ia === -1) ia = 999;
+                if (ib === -1) ib = 999;
+                return ia - ib;
+            });
+            cards.forEach(function (c) { grid.appendChild(c); });
+        }
+        cards.forEach(function (c) {
+            var oculta = cfg.ocultas.indexOf(_idTarjeta(c)) !== -1;
+            c.style.display = (!editando && oculta) ? 'none' : '';
+            c.style.opacity = (editando && oculta) ? '0.35' : '';
+            var ojo = c.querySelector('.hub-ojo');
+            if (ojo) {
+                ojo.style.display = editando ? 'flex' : 'none';
+                ojo.querySelector('.material-symbols-rounded').textContent = oculta ? 'visibility_off' : 'visibility';
+            }
+            var asa = c.querySelector('.hub-asa');
+            if (asa) asa.style.display = editando ? 'flex' : 'none';
+        });
+        var btn = document.getElementById('hubEditarBtn');
+        if (btn) btn.innerHTML = editando
+            ? '<span class="material-symbols-rounded" style="font-size:18px;">check</span> Listo'
+            : '<span class="material-symbols-rounded" style="font-size:18px;">edit</span> Editar';
+        var ayuda = document.getElementById('hubEditarAyuda');
+        if (ayuda) ayuda.style.display = editando ? 'block' : 'none';
+    }
+    window._hubAplicarOrden = aplicar;
+    window._hubSetConfig = function (cfg) {
+        if (cfg && typeof cfg === 'object') {
+            window._hubConfig = cfg;
+            try { localStorage.setItem('_hubConfig', JSON.stringify(_config())); } catch (e) {}
+        }
+        aplicar();
+    };
+
+    function _registrarOrdenActual() {
+        _config().orden = _tarjetas().map(_idTarjeta);
+    }
+
+    function _decorar(card) {
+        if (card._hubDecorada) return;
+        card._hubDecorada = true;
+        card.style.position = 'relative';
+        var ojo = document.createElement('span');
+        ojo.className = 'hub-ojo';
+        ojo.title = 'Mostrar u ocultar esta sección';
+        ojo.style.cssText = 'position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.35);display:none;align-items:center;justify-content:center;color:#e2e8f0;z-index:5;cursor:pointer;';
+        ojo.innerHTML = '<span class="material-symbols-rounded" style="font-size:19px;">visibility</span>';
+        ojo.addEventListener('click', function (e) {
+            e.stopPropagation();
+            e.preventDefault();
+            var cfg = _config();
+            var id = _idTarjeta(card);
+            var i = cfg.ocultas.indexOf(id);
+            if (i === -1) cfg.ocultas.push(id); else cfg.ocultas.splice(i, 1);
+            _registrarOrdenActual();
+            _guardar();
+            aplicar();
+        });
+        card.appendChild(ojo);
+        var asa = document.createElement('span');
+        asa.className = 'hub-asa';
+        asa.title = 'Arrastra para reordenar';
+        asa.style.cssText = 'position:absolute;bottom:8px;right:8px;width:34px;height:34px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.35);display:none;align-items:center;justify-content:center;color:#94a3b8;z-index:5;cursor:grab;touch-action:none;';
+        asa.innerHTML = '<span class="material-symbols-rounded" style="font-size:19px;">drag_indicator</span>';
+        card.appendChild(asa);
+        // Arrastre con puntero (ratón y táctil): intercambia con la
+        // tarjeta que quede bajo el puntero.
+        asa.addEventListener('pointerdown', function (e) {
+            e.stopPropagation();
+            e.preventDefault();
+            asa.setPointerCapture(e.pointerId);
+            card.style.zIndex = '20';
+            card.style.boxShadow = '0 14px 34px rgba(0,0,0,0.5)';
+            var mover = function (ev) {
+                var bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+                var destino = bajo && bajo.closest ? bajo.closest('.welcome-nav-card') : null;
+                if (!destino || destino === card) return;
+                if (_tarjetas().indexOf(destino) === -1) return;
+                var grid = document.getElementById('welcomeGrid');
+                var cards = _tarjetas();
+                if (cards.indexOf(card) < cards.indexOf(destino)) {
+                    grid.insertBefore(card, destino.nextSibling);
+                } else {
+                    grid.insertBefore(card, destino);
+                }
+            };
+            var soltar = function () {
+                asa.removeEventListener('pointermove', mover);
+                asa.removeEventListener('pointerup', soltar);
+                asa.removeEventListener('pointercancel', soltar);
+                card.style.zIndex = '';
+                card.style.boxShadow = '';
+                _registrarOrdenActual();
+                _guardar();
+                aplicar();
+            };
+            asa.addEventListener('pointermove', mover);
+            asa.addEventListener('pointerup', soltar);
+            asa.addEventListener('pointercancel', soltar);
+        });
+        // En modo edición, tocar la tarjeta no navega.
+        card.addEventListener('click', function (e) {
+            if (editando) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+        // Pulsación larga para entrar en modo edición.
+        var temporizador = null;
+        card.addEventListener('pointerdown', function () {
+            if (editando) return;
+            temporizador = setTimeout(function () { _setEditando(true); }, 600);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+            card.addEventListener(ev, function () { clearTimeout(temporizador); });
+        });
+    }
+
+    function _setEditando(valor) {
+        editando = valor;
+        if (editando && navigator.vibrate) navigator.vibrate(30);
+        aplicar();
+    }
+
+    function _iniciar() {
+        var grid = document.getElementById('welcomeGrid');
+        if (!grid || document.getElementById('hubEditarBtn')) { aplicar(); return; }
+        var barra = document.createElement('div');
+        barra.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 18px;';
+        barra.innerHTML =
+            '<button type="button" id="hubEditarBtn" style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:999px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.65);color:#cbd5e1;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;"></button>' +
+            '<div id="hubEditarAyuda" style="display:none;color:#94a3b8;font-size:12.5px;text-align:center;max-width:420px;line-height:1.5;">Arrastra con el asa para reordenar y usa el ojo para mostrar u ocultar secciones. El orden queda fijo donde lo dejes.</div>';
+        grid.parentNode.insertBefore(barra, grid);
+        document.getElementById('hubEditarBtn').addEventListener('click', function () {
+            _setEditando(!editando);
+        });
+        _tarjetas().forEach(_decorar);
+        aplicar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', _iniciar);
+    } else {
+        _iniciar();
+    }
+})();
