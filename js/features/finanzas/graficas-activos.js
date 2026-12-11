@@ -135,7 +135,10 @@
         else d.setFullYear(d.getFullYear() + n);
         return d;
     }
-    var NUM_BUCKETS = { diaria: 30, semanal: 12, mensual: 12, anual: 6 };
+    // Periodo visible por vista: Diario = últimos 7 días (punto por día),
+    // Semanal = últimas 5 semanas (punto por semana), Mensual = últimos
+    // 12 meses (punto por mes), Anual = todo el historial (punto por mes).
+    var NUM_BUCKETS = { diaria: 7, semanal: 5, mensual: 12, anual: 0 };
 
     // Devuelve [{fecha, saldo}] con el último saldo conocido de cada
     // periodo (arrastrado si un periodo no tiene cambios).
@@ -146,17 +149,20 @@
             .filter(function (p) { return !isNaN(p.fecha); })
             .sort(function (a, b) { return a.fecha - b.fecha; });
         if (puntos.length === 0) return [];
-        var n = NUM_BUCKETS[vista] || 30;
-        var fin = _inicioBucket(ahora, vista);
-        var inicio = _sumarBucket(fin, vista, -(n - 1));
+        // Anual: todo el historial, un punto por mes (así nunca se dice
+        // «empieza hoy» si hay historial reconstruido de meses/años).
+        var vistaBucket = vista === 'anual' ? 'mensual' : vista;
+        var n = NUM_BUCKETS[vista] || 7;
+        var fin = _inicioBucket(ahora, vistaBucket);
+        var primerBucket = _inicioBucket(puntos[0].fecha, vistaBucket);
+        var inicio = vista === 'anual' ? primerBucket : _sumarBucket(fin, vistaBucket, -(n - 1));
         // No mostrar periodos anteriores al primer dato.
-        var primerBucket = _inicioBucket(puntos[0].fecha, vista);
         if (primerBucket > inicio) inicio = primerBucket;
         var resultado = [];
         var idx = 0;
         var saldoConocido = null;
-        for (var b = new Date(inicio); b <= fin; b = _sumarBucket(b, vista, 1)) {
-            var siguiente = _sumarBucket(b, vista, 1);
+        for (var b = new Date(inicio); b <= fin; b = _sumarBucket(b, vistaBucket, 1)) {
+            var siguiente = _sumarBucket(b, vistaBucket, 1);
             while (idx < puntos.length && puntos[idx].fecha < siguiente) {
                 saldoConocido = puntos[idx].saldo;
                 idx++;
@@ -167,7 +173,7 @@
     }
 
     function _etiquetaFecha(fecha, vista) {
-        if (vista === 'anual') return String(fecha.getFullYear());
+        if (vista === 'anual') return fecha.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
         if (vista === 'mensual') return fecha.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
         return fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
     }
@@ -274,6 +280,19 @@
         ojo.addEventListener('click', function (e) {
             e.stopPropagation();
             var abierto = panel.style.display !== 'none';
+            if (!abierto) {
+                // Acordeón exclusivo: nunca dos gráficas a la vez.
+                document.querySelectorAll('.grafica-activo-panel').forEach(function (p) {
+                    if (p !== panel) p.style.display = 'none';
+                });
+                document.querySelectorAll('.btn-ojo-grafica').forEach(function (o) {
+                    if (o !== ojo) {
+                        o.style.color = '#64748b';
+                        var ic = o.querySelector('.material-symbols-rounded');
+                        if (ic) ic.textContent = 'visibility';
+                    }
+                });
+            }
             panel.style.display = abierto ? 'none' : 'block';
             ojo.style.color = abierto ? '#64748b' : '#34d399';
             ojo.querySelector('.material-symbols-rounded').textContent = abierto ? 'visibility' : 'visibility_off';
