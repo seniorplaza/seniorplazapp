@@ -66,6 +66,12 @@
            su hueco y aparece al estar lista (html.fonts-loaded). */
         .material-symbols-rounded { visibility: hidden; width: 1em; height: 1em; box-sizing: content-box; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
         html.fonts-loaded .material-symbols-rounded { visibility: visible; }
+        /* Estados vacios: icono centrado encima del texto. El icono
+           lleva display:block y ancho 1em (anti-flash), asi que sin
+           margenes automaticos quedaba pegado a la izquierda aunque
+           el panel tuviera text-align:center. */
+        div[style*="text-align:center"]:has(> .material-symbols-rounded[style*="display:block"]) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261211-hub2"></script>
