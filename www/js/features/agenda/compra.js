@@ -169,6 +169,27 @@
     });
     if(!cont._compraFotoFuera){ cont._compraFotoFuera=true; document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.compra-item-foto')) document.querySelectorAll('.compra-foto-acciones').forEach(function(a){ a.style.opacity='0'; a.style.pointerEvents='none'; var b=a.closest('.compra-item-foto'); if(b) b.dataset.acciones=''; }); }); }
   }
+
+  function activarLongPressItem(cont){
+    cont.querySelectorAll('.compra-item-card').forEach(function(card){
+      var timer=null,long=false,sx=0,sy=0;
+      var acciones=card.querySelector('.compra-item-acciones');
+      function mostrar(v){ if(!acciones)return; acciones.style.opacity=v?'1':'0'; acciones.style.pointerEvents=v?'auto':'none'; acciones.style.transform=v?'translateY(0)':'translateY(-4px)'; card.dataset.acciones=v?'1':''; }
+      card.addEventListener('pointerdown',function(e){
+        if(e.target.closest('.compra-item-acciones')||e.target.closest('.compra-item-foto')) return;
+        long=false; sx=e.clientX; sy=e.clientY;
+        timer=setTimeout(function(){ long=true; mostrar(true); if(navigator.vibrate) navigator.vibrate(15); },500);
+      });
+      ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ card.addEventListener(ev,function(){ clearTimeout(timer); }); });
+      card.addEventListener('pointermove',function(e){ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) clearTimeout(timer); });
+      card.addEventListener('click',function(e){
+        if(long){ e.preventDefault(); e.stopPropagation(); long=false; return; }
+        if(card.dataset.acciones && !e.target.closest('.compra-item-acciones')){ e.preventDefault(); e.stopPropagation(); mostrar(false); }
+      },true);
+      card.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    });
+    if(!cont._compraItemFuera){ cont._compraItemFuera=true; document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.compra-item-card')) document.querySelectorAll('.compra-item-acciones').forEach(function(a){ a.style.opacity='0'; a.style.pointerEvents='none'; var c=a.closest('.compra-item-card'); if(c) c.dataset.acciones=''; }); }); }
+  }
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?'grid':'none';
@@ -215,7 +236,7 @@
       h+='<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">';
       lista.forEach(function(x){
         var sub=(x.precio||0)*(x.cantidad||1);
-        h+='<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.14);">';
+        h+='<div class="compra-item-card" style="position:relative;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.14);-webkit-touch-callout:none;user-select:none;">';
         h+='<button onclick="compraToggle(\''+x.id+'\')" title="'+(x.comprado?'Volver a por comprar':'Marcar comprado')+'" style="width:26px;height:26px;flex-shrink:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border:2.5px solid #22c55e;background:'+(x.comprado?'#22c55e':'transparent')+';transition:all .2s;">'+(x.comprado?'<span class="material-symbols-rounded" style="font-size:17px;color:#fff;font-weight:900;">check</span>':'')+'</button>';
         h+='<div class="compra-item-foto" data-foto="'+(x.foto?'1':'')+'" title="'+(x.foto?'Mantén pulsado para editar la foto':'Añadir foto')+'" style="position:relative;width:44px;height:44px;flex-shrink:0;border-radius:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#2dd4bf;-webkit-touch-callout:none;user-select:none;">'
           +(x.foto?'<img src="'+esc(x.foto)+'" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:12px;pointer-events:none;">':'<span class="material-symbols-rounded" style="font-size:22px;pointer-events:none;">add_a_photo</span>')
@@ -227,13 +248,12 @@
         h+='<div style="flex:1;min-width:0;"><div style="color:'+(x.comprado?'#475569':'#f1f5f9')+';font-weight:700;font-size:15px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.25;'+(x.comprado?'text-decoration:line-through;':'')+'">'+esc(x.nombre)+'</div>';
         var detalle=(x.cantidad||1)>1?('×'+x.cantidad+(x.precio?' · '+eur(x.precio)+' c/u':'')):(x.precio?'':'sin precio'); if(detalle) h+='<div style="color:#94a3b8;font-size:12px;margin-top:2px;">'+detalle+'</div>'; h+='</div>';
         if(sub) h+='<div style="color:#2dd4bf;font-weight:900;font-size:15px;flex-shrink:0;">'+eur(sub)+'</div>';
-        h+='<button onclick="compraEditar(\''+x.id+'\')" title="Editar" style="width:28px;height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(71,85,105,.3);color:#94a3b8;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
-        h+='<button onclick="compraBorrar(\''+x.id+'\')" title="Borrar" style="width:28px;height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
-        h+='</div>';
+        h+='<div class="compra-item-acciones" style="position:absolute;top:-12px;right:10px;display:flex;gap:6px;z-index:3;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">'; h+='<button onclick="compraEditar(\''+x.id+'\')" title="Editar" style="width:34px;height:34px;backdrop-filter:blur(6px);height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(71,85,105,.3);color:#94a3b8;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
+        h+='<button onclick="compraBorrar(\''+x.id+'\')" title="Borrar" style="width:34px;height:34px;backdrop-filter:blur(6px);height:28px;flex-shrink:0;border-radius:9px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>'; h+='</div></div>';
       });
       h+='</div>';
     }
-    cont.innerHTML=h; activarLongPressFoto(cont);
+    cont.innerHTML=h; activarLongPressFoto(cont); activarLongPressItem(cont);
   };
   document.addEventListener('DOMContentLoaded',function(){ renderCompra(); });
   // Re-render al entrar en la seccion (datos pueden venir de la nube)
