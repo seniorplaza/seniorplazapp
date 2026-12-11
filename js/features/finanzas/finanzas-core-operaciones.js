@@ -2694,7 +2694,7 @@
         if (btnVivienda) {
             const viviendaIconMap = {
                 'hipoteca':  { icon: 'real_estate_agent', label: 'Hipoteca' },
-                'reformas':  { icon: 'home',         label: 'Reformas & Mobiliario' },
+                'reformas':  { icon: 'home',         label: 'Vivienda' },
                 'vivienda':  { icon: '360',          label: 'Visor 360' },
                 'analisis':  { icon: 'trending_up',  label: 'Análisis Final' }
             };
