@@ -65,6 +65,9 @@
         });
         var btn = document.getElementById('hubEditarBtn');
         if (btn) {
+            var welcome = document.getElementById('welcome-screen');
+            var enHub = !welcome || (welcome.style.display !== 'none' && welcome.offsetParent !== null) || welcome.classList.contains('visible');
+            btn.style.display = enHub ? 'inline-flex' : 'none';
             btn.innerHTML = editando
                 ? '<span class="material-symbols-rounded" style="font-size:18px;">check</span><span class="hub-editar-texto">Listo</span>'
                 : '<span class="material-symbols-rounded" style="font-size:17px;">edit</span><span class="hub-editar-texto">Editar</span>';
@@ -189,6 +192,10 @@
             _setEditando(!editando);
         });
         _tarjetas().forEach(_decorar);
+        var welcome = document.getElementById('welcome-screen');
+        if (welcome && window.MutationObserver) {
+            new MutationObserver(function () { aplicar(); }).observe(welcome, { attributes: true, attributeFilter: ['style', 'class'] });
+        }
         aplicar();
     }
 
