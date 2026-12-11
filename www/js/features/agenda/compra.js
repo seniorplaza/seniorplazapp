@@ -180,7 +180,7 @@
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
         var pendS=suyos.filter(function(x){return !x.comprado;});
         var totS=pendS.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#0f172a;border:2.5px solid rgba(255,255,255,.9);box-shadow:0 14px 34px rgba(0,0,0,.45);">';
+        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;background:rgba(255,255,255,.9);padding:2.5px;box-sizing:border-box;box-shadow:0 14px 34px rgba(0,0,0,.45);"><div style="position:relative;width:100%;height:100%;border-radius:19.5px;overflow:hidden;background:#0f172a;">';
         g+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
         g+=sp.foto?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:64px;">storefront</span></div>';
         g+='<div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 15px;background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
@@ -194,7 +194,7 @@
           if(sp.id!=='general') g+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
           g+='</div>';
         }
-        g+='</div>';
+        g+='</div></div>';
       });
       g+='<button onclick="compraNuevoSuper()" style="aspect-ratio:1/1;border-radius:22px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14px;"><span class="material-symbols-rounded" style="font-size:40px;">add_business</span>Nuevo supermercado</button>';
       g+='</div>';
