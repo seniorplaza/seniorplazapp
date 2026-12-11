@@ -55,6 +55,8 @@
             var oculta = cfg.ocultas.indexOf(_idTarjeta(c)) !== -1;
             c.style.display = (!editando && oculta) ? 'none' : '';
             c.style.opacity = (editando && oculta) ? '0.35' : '';
+            c.style.filter = (editando && oculta) ? 'grayscale(0.85)' : '';
+            c.style.outline = (editando && oculta) ? '2px dashed rgba(148,163,184,0.55)' : '';
             var ojo = c.querySelector('.hub-ojo');
             if (ojo) {
                 ojo.style.display = editando ? 'flex' : 'none';
@@ -98,6 +100,7 @@
         ojo.title = 'Mostrar u ocultar esta sección';
         ojo.style.cssText = 'position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.35);display:none;align-items:center;justify-content:center;color:#e2e8f0;z-index:5;cursor:pointer;';
         ojo.innerHTML = '<span class="material-symbols-rounded" style="font-size:19px;">visibility</span>';
+        ojo.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
         ojo.addEventListener('click', function (e) {
             e.stopPropagation();
             e.preventDefault();
@@ -141,21 +144,56 @@
             card.style.boxShadow = '0 18px 40px rgba(0,0,0,0.55)';
             card.style.opacity = '0.95';
             var x0 = e.clientX, y0 = e.clientY;
+            card.style.willChange = 'transform';
             try { asa.setPointerCapture(e.pointerId); } catch (err) {}
+            // Fluidez: transform por rAF y geometría cacheada; solo se
+            // recalcula cuando el hueco cambia de sitio. Las tarjetas que
+            // se apartan se animan con FLIP (transform, sin layout).
+            var centros = null, pendiente = null, raf = 0;
+            var medir = function () {
+                centros = _tarjetas().filter(function (c) { return c !== card; }).map(function (c) {
+                    var r = c.getBoundingClientRect();
+                    return { el: c, cx: r.left + r.width / 2, cy: r.top + r.height / 2, h: r.height };
+                });
+            };
+            medir();
+            var moverHueco = function (destino) {
+                var antes = centros.map(function (o) { var r = o.el.getBoundingClientRect(); return { el: o.el, x: r.left, y: r.top }; });
+                if (destino) grid.insertBefore(hueco, destino); else grid.appendChild(hueco);
+                antes.forEach(function (o) {
+                    var r = o.el.getBoundingClientRect();
+                    var dx = o.x - r.left, dy = o.y - r.top;
+                    if (!dx && !dy) return;
+                    o.el.style.transition = 'none';
+                    o.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+                    requestAnimationFrame(function () {
+                        o.el.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1)';
+                        o.el.style.transform = '';
+                        setTimeout(function () { o.el.style.transition = ''; }, 240);
+                    });
+                });
+                medir();
+            };
             var mover = function (ev) {
-                card.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px) scale(1.03)';
-                var destino = null;
-                var cards = _tarjetas().filter(function (c) { return c !== card; });
-                for (var i = 0; i < cards.length; i++) {
-                    var r = cards[i].getBoundingClientRect();
-                    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-                    var mismaFila = Math.abs(ev.clientY - cy) <= r.height / 2;
-                    if (ev.clientY < cy - r.height / 2 || (mismaFila && ev.clientX < cx)) { destino = cards[i]; break; }
-                }
-                if (destino) { if (hueco.nextSibling !== destino) grid.insertBefore(hueco, destino); }
-                else if (grid.lastElementChild !== hueco) grid.appendChild(hueco);
+                pendiente = { x: ev.clientX, y: ev.clientY };
+                if (raf) return;
+                raf = requestAnimationFrame(function () {
+                    raf = 0;
+                    if (!pendiente) return;
+                    var px = pendiente.x, py = pendiente.y; pendiente = null;
+                    card.style.transform = 'translate3d(' + (px - x0) + 'px,' + (py - y0) + 'px,0) scale(1.03)';
+                    var destino = null;
+                    for (var i = 0; i < centros.length; i++) {
+                        var o = centros[i];
+                        var mismaFila = Math.abs(py - o.cy) <= o.h / 2;
+                        if (py < o.cy - o.h / 2 || (mismaFila && px < o.cx)) { destino = o.el; break; }
+                    }
+                    if (destino) { if (hueco.nextSibling !== destino) moverHueco(destino); }
+                    else if (grid.lastElementChild !== hueco) moverHueco(null);
+                });
             };
             var soltar = function () {
+                if (raf) cancelAnimationFrame(raf);
                 asa.removeEventListener('pointermove', mover);
                 asa.removeEventListener('pointerup', soltar);
                 asa.removeEventListener('pointercancel', soltar);
@@ -173,6 +211,7 @@
         });
         // En modo edición, tocar la tarjeta no navega.
         card.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('.hub-ojo,.hub-asa')) return;
             if (editando) { e.stopPropagation(); e.preventDefault(); }
         }, true);
         // Pulsación larga para entrar en modo edición.
@@ -197,11 +236,11 @@
         if (!grid || document.getElementById('hubEditarBtn')) { aplicar(); return; }
         var estilo = document.createElement('style');
         estilo.textContent =
-            '#hubEditarBtn{position:fixed;right:18px;bottom:22px;z-index:60;width:42px;height:42px;padding:0 0 0 12px;box-sizing:border-box;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.55);color:#94a3b8;display:inline-flex;align-items:center;justify-content:flex-start;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;opacity:0.55;overflow:hidden;white-space:nowrap;transition:width 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.25s ease,background-color 0.25s ease,color 0.25s ease;}' +
+            '#hubEditarBtn{position:fixed;right:18px;bottom:22px;z-index:60;width:42px;height:42px;padding:0 0 0 11px;box-sizing:border-box;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.55);color:#94a3b8;display:inline-flex;align-items:center;justify-content:flex-start;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;opacity:0.55;overflow:hidden;white-space:nowrap;transition:width 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.25s ease,background-color 0.25s ease,color 0.25s ease;}' +
             '#hubEditarBtn .material-symbols-rounded{flex:0 0 auto;}' +
             '#hubEditarBtn .hub-editar-texto{margin-left:7px;opacity:0;transform:translateX(-4px);transition:opacity 0.18s ease 0.08s,transform 0.25s cubic-bezier(0.22,1,0.36,1) 0.05s;pointer-events:none;}' +
-            '@media (hover:hover){#hubEditarBtn:hover{width:112px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}#hubEditarBtn:hover .hub-editar-texto{opacity:1;transform:translateX(0);}}' +
-            '#hubEditarBtn.hub-editando{width:112px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
+            '@media (hover:hover){#hubEditarBtn:hover{width:88px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}#hubEditarBtn:hover .hub-editar-texto{opacity:1;transform:translateX(0);}}' +
+            '#hubEditarBtn.hub-editando{width:88px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
             '#hubEditarBtn.hub-editando .hub-editar-texto{opacity:1;transform:translateX(0);}';
         document.head.appendChild(estilo);
         var barra = document.createElement('div');
