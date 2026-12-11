@@ -195,12 +195,13 @@
         if (!caja) return;
         var activo = _activo();
         caja.innerHTML =
-            '<div style="display:flex;align-items:center;gap:14px;">' +
-            '<span class="material-symbols-rounded" style="color:#34d399;font-size:24px;flex-shrink:0;">' + (_esMovil() ? 'fingerprint' : 'lock') + '</span>' +
-            '<div style="flex:1;text-align:left;"><div style="color:white;font-size:13px;font-weight:600;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
-            '<div style="color:#64748b;font-size:11px;margin-top:2px;">' + (activo ? 'Activado en este dispositivo' : 'Desactivado. Pide tu PIN al abrir la app.') + '</div></div>' +
-            (activo ? '<button type="button" id="bloqueoCambiarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(148,163,184,0.4);background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;margin-right:8px;">Cambiar PIN</button>' : '') +
-            '<button type="button" id="bloqueoToggleBtn" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.12);color:#34d399;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">' + (activo ? 'Desactivar' : 'Activar') + '</button></div>' +
+            '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;">' +
+            '<span class="material-symbols-rounded" style="color:#fb7185;font-size:22px;flex-shrink:0;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.28);box-sizing:border-box;">' + (_esMovil() ? 'fingerprint' : 'lock') + '</span>' +
+            '<div style="flex:1 1 190px;min-width:0;text-align:left;"><div style="color:#fff1f2;font-size:14px;font-weight:700;line-height:1.35;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
+            '<div style="color:#d8a7b0;font-size:12px;line-height:1.5;margin-top:3px;">' + (activo ? 'Activado en este dispositivo' : 'Desactivado. Pide tu PIN al abrir la app.') + '</div></div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">' +
+            (activo ? '<button type="button" id="bloqueoCambiarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(251,113,133,0.45);background:transparent;color:#fecdd3;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">Cambiar PIN</button>' : '') +
+            '<button type="button" id="bloqueoToggleBtn" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(244,63,94,0.55);background:rgba(244,63,94,0.16);color:#fb7185;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">' + (activo ? 'Desactivar' : 'Activar') + '</button></div></div>' +
             '<div id="bloqueoForm" style="display:none;margin-top:14px;text-align:left;"></div>';
         caja.querySelector('#bloqueoToggleBtn').addEventListener('click', function () {
             _mostrarForm(caja, activo ? 'desactivar' : 'activar');
@@ -223,7 +224,7 @@
                     ? campo('bloqueoPinActual', 'Tu PIN actual') + campo('bloqueoPinNuevo', 'PIN nuevo') + campo('bloqueoPinRepite', 'Repite el PIN nuevo')
                     : campo('bloqueoPinActual', 'Tu PIN actual')) +
             '<div id="bloqueoFormError" style="color:#fb7185;font-size:12.5px;font-weight:700;min-height:17px;margin-top:8px;"></div>' +
-            '<button type="button" id="bloqueoConfirmarBtn" style="width:100%;padding:13px;border-radius:14px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.16);color:#34d399;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">' +
+            '<button type="button" id="bloqueoConfirmarBtn" style="width:100%;padding:13px;border-radius:14px;border:1px solid rgba(244,63,94,0.55);background:rgba(244,63,94,0.16);color:#fb7185;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">' +
             (modo === 'activar' ? 'Activar bloqueo' : modo === 'cambiar' ? 'Cambiar PIN' : 'Desactivar bloqueo') + '</button>';
         form.querySelector('#bloqueoConfirmarBtn').addEventListener('click', function () {
             var error = form.querySelector('#bloqueoFormError');
@@ -273,7 +274,7 @@
         if (!botonExportar || !botonExportar.parentNode) return;
         var caja = document.createElement('div');
         caja.id = 'bloqueoAjustes';
-        caja.style.cssText = 'width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid rgba(52,211,153,0.25);background:rgba(16,185,129,0.06);margin-bottom:12px;';
+        caja.style.cssText = 'width:100%;box-sizing:border-box;padding:16px;border-radius:14px;border:1px solid rgba(244,63,94,0.32);background:rgba(244,63,94,0.07);margin-bottom:12px;';
         botonExportar.parentNode.insertBefore(caja, botonExportar);
         _pintarAjustes();
     }
