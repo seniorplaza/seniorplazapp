@@ -5740,7 +5740,8 @@
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
                     imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
-                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
+                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : [],
+                    inversionAuto: (card._inversionAuto && typeof card._inversionAuto === 'object') ? card._inversionAuto : null
                 };
             }),
             donaciones: {
@@ -6530,6 +6531,7 @@
                            _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen, 'reforma', inv.colorFondo || '', inv.bgOpacity ?? '');
                     const _cardInv = document.getElementById('listaInversiones')?.lastElementChild;
                     if (_cardInv && Array.isArray(inv.historialSaldos)) _cardInv._historialSaldos = inv.historialSaldos;
+                    if (_cardInv && inv.inversionAuto) _cardInv._inversionAuto = inv.inversionAuto;
                 });
                 const tituloApp = document.getElementById('tituloApp');
                 const subtituloApp = document.getElementById('subtituloApp');
