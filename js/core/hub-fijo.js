@@ -64,9 +64,12 @@
             if (asa) asa.style.display = editando ? 'flex' : 'none';
         });
         var btn = document.getElementById('hubEditarBtn');
-        if (btn) btn.innerHTML = editando
-            ? '<span class="material-symbols-rounded" style="font-size:18px;">check</span> Listo'
-            : '<span class="material-symbols-rounded" style="font-size:18px;">edit</span> Editar';
+        if (btn) {
+            btn.innerHTML = editando
+                ? '<span class="material-symbols-rounded" style="font-size:18px;">check</span><span class="hub-editar-texto">Listo</span>'
+                : '<span class="material-symbols-rounded" style="font-size:17px;">edit</span><span class="hub-editar-texto">Editar</span>';
+            btn.classList.toggle('hub-editando', editando);
+        }
         var ayuda = document.getElementById('hubEditarAyuda');
         if (ayuda) ayuda.style.display = editando ? 'block' : 'none';
     }
@@ -169,10 +172,17 @@
     function _iniciar() {
         var grid = document.getElementById('welcomeGrid');
         if (!grid || document.getElementById('hubEditarBtn')) { aplicar(); return; }
+        var estilo = document.createElement('style');
+        estilo.textContent =
+            '#hubEditarBtn{position:fixed;right:18px;bottom:22px;z-index:60;width:42px;height:42px;padding:0;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.55);color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;gap:0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;opacity:0.55;transition:all 0.25s ease;overflow:hidden;white-space:nowrap;}' +
+            '#hubEditarBtn .hub-editar-texto{max-width:0;opacity:0;transition:all 0.25s ease;}' +
+            '#hubEditarBtn:hover,#hubEditarBtn.hub-editando{width:auto;padding:0 18px;gap:7px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
+            '#hubEditarBtn:hover .hub-editar-texto,#hubEditarBtn.hub-editando .hub-editar-texto{max-width:70px;opacity:1;}';
+        document.head.appendChild(estilo);
         var barra = document.createElement('div');
-        barra.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 18px;';
+        barra.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 14px;';
         barra.innerHTML =
-            '<button type="button" id="hubEditarBtn" style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:999px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.65);color:#cbd5e1;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;"></button>' +
+            '<button type="button" id="hubEditarBtn" title="Editar el orden de las secciones"></button>' +
             '<div id="hubEditarAyuda" style="display:none;color:#94a3b8;font-size:12.5px;text-align:center;max-width:420px;line-height:1.5;">Arrastra con el asa para reordenar y usa el ojo para mostrar u ocultar secciones. El orden queda fijo donde lo dejes.</div>';
         grid.parentNode.insertBefore(barra, grid);
         document.getElementById('hubEditarBtn').addEventListener('click', function () {
