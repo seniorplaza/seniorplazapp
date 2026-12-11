@@ -177,10 +177,12 @@
         if (!grid || document.getElementById('hubEditarBtn')) { aplicar(); return; }
         var estilo = document.createElement('style');
         estilo.textContent =
-            '#hubEditarBtn{position:fixed;right:18px;bottom:22px;z-index:60;width:42px;height:42px;padding:0;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.55);color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;gap:0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;opacity:0.55;transition:all 0.25s ease;overflow:hidden;white-space:nowrap;}' +
-            '#hubEditarBtn .hub-editar-texto{max-width:0;opacity:0;transition:all 0.25s ease;}' +
-            '#hubEditarBtn:hover,#hubEditarBtn.hub-editando{width:auto;padding:0 18px;gap:7px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
-            '#hubEditarBtn:hover .hub-editar-texto,#hubEditarBtn.hub-editando .hub-editar-texto{max-width:70px;opacity:1;}';
+            '#hubEditarBtn{position:fixed;right:18px;bottom:22px;z-index:60;width:42px;height:42px;padding:0 0 0 12px;box-sizing:border-box;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.55);color:#94a3b8;display:inline-flex;align-items:center;justify-content:flex-start;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;opacity:0.55;overflow:hidden;white-space:nowrap;transition:width 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.25s ease,background-color 0.25s ease,color 0.25s ease;}' +
+            '#hubEditarBtn .material-symbols-rounded{flex:0 0 auto;}' +
+            '#hubEditarBtn .hub-editar-texto{margin-left:7px;opacity:0;transform:translateX(-4px);transition:opacity 0.18s ease 0.08s,transform 0.25s cubic-bezier(0.22,1,0.36,1) 0.05s;pointer-events:none;}' +
+            '@media (hover:hover){#hubEditarBtn:hover{width:112px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}#hubEditarBtn:hover .hub-editar-texto{opacity:1;transform:translateX(0);}}' +
+            '#hubEditarBtn.hub-editando{width:112px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
+            '#hubEditarBtn.hub-editando .hub-editar-texto{opacity:1;transform:translateX(0);}';
         document.head.appendChild(estilo);
         var barra = document.createElement('div');
         barra.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 14px;';
