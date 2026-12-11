@@ -12,6 +12,7 @@
   window.compraNuevoSuper=function(){ modalSuper(null); };
   window.compraFotoSuper=function(id,input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; procesarFoto(f,function(src){ sp.foto=src; guardar(); renderCompra(); }); };
   window.compraEditarSuper=function(id){
+    if(id==='general'){ modalSuper({id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}); return; }
     var sp=supers().find(function(y){return y.id===id;}); if(!sp)return;
     modalSuper(sp);
   };
@@ -87,7 +88,8 @@
   }
   window.compraGuardarSuper=function(id){
     var nombre=document.getElementById('compra-modal-nombre').value.trim(); if(!nombre){ document.getElementById('compra-modal-nombre').focus(); return; }
-    if(id){ var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; sp.nombre=nombre; sp.foto=modalFoto; }
+    if(id==='general'){ window.agendaData.compraGeneralFoto=modalFoto; }
+    else if(id){ var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; sp.nombre=nombre; sp.foto=modalFoto; }
     else supers().push({id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:modalFoto});
     cerrarModal(); guardar(); renderCompra();
   };
@@ -125,7 +127,6 @@
 
   function activarLongPress(cont){
     cont.querySelectorAll('.compra-super-card').forEach(function(card){
-      if(card.dataset.super==='general') return;
       var timer=null,long=false,sx=0,sy=0;
       var acciones=card.querySelector('.compra-super-acciones');
       function mostrar(v){ if(!acciones)return; acciones.style.opacity=v?'1':'0'; acciones.style.pointerEvents=v?'auto':'none'; acciones.style.transform=v?'translateY(0)':'translateY(-4px)'; card.dataset.acciones=v?'1':''; }
@@ -171,7 +172,7 @@
     var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?'flex':'none';
     if(!superSel){
       var todos=datos();
-      var tarjetas=[{id:'general',nombre:'General',foto:''}].concat(supers());
+      var tarjetas=[{id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}].concat(supers());
       var g='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;">';
       tarjetas.forEach(function(sp){
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
@@ -182,13 +183,13 @@
         g+=sp.foto?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:64px;">storefront</span></div>';
         g+='<div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 15px;background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
         g+='<div style="color:#fff;font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:.04em;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.6);">'+esc(sp.nombre)+'</div>';
-        g+='<div style="color:#fb923c;font-weight:900;font-size:15px;margin-top:4px;">'+(totS?eur(totS):pendS.length+' por comprar')+'</div>';
-        if(totS) g+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' por comprar</div>';
+        g+='<div style="color:#fb923c;font-weight:900;font-size:15px;margin-top:4px;">'+(totS?eur(totS):pendS.length+' producto/s')+'</div>';
+        if(totS) g+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' producto/s</div>';
         g+='</div></button>';
-        if(sp.id!=='general'){
+        {
           g+='<div class="compra-super-acciones" style="position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">';
           g+='<button onclick="compraEditarSuper(\''+sp.id+'\')" title="Editar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.4);color:#e2e8f0;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
-          g+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
+          if(sp.id!=='general') g+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
           g+='</div>';
         }
         g+='</div>';
