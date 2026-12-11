@@ -2,8 +2,9 @@
 // - Se activa en Copia de seguridad creando un PIN de 4-6 dígitos.
 // - El PIN se guarda SOLO como hash SHA-256 con sal en localStorage de
 //   este dispositivo; nunca viaja en el snapshot ni a Supabase.
-// - Huella vía WebAuthn (autenticador de plataforma) si está disponible;
-//   si no (p. ej. en la APK), siempre queda el PIN.
+// - En web de escritorio solo PIN (decisión de David); en móvil
+//   (táctil/pequeño o APK Capacitor) huella WebAuthn + PIN de respaldo.
+//   Si la huella no está disponible en ese móvil, PIN sin errores.
 // - Intentos fallidos con espera creciente. Rebloqueo tras 5 min en
 //   segundo plano. Recuperación: borrar los datos del sitio/app quita
 //   el bloqueo (y la sesión local); los datos en la nube se recuperan
@@ -47,8 +48,15 @@
         return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }).buffer;
     }
 
-    // --- WebAuthn (huella) ---
+    function _esMovil() {
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return true;
+        var tactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        return tactil && Math.min(window.innerWidth, window.innerHeight) <= 820;
+    }
+
+    // --- WebAuthn (huella, solo móvil) ---
     function _huellaDisponible() {
+        if (!_esMovil()) return Promise.resolve(false);
         if (!window.PublicKeyCredential || !navigator.credentials) return Promise.resolve(false);
         if (!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
         return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; });
@@ -96,12 +104,12 @@
         }).join('');
         overlay.innerHTML =
             '<div style="color:#f8fafc;font-size:22px;font-weight:800;">seniorplazapp</div>' +
-            '<span class="material-symbols-rounded" style="font-size:64px;color:#34d399;">fingerprint</span>' +
-            '<div style="color:#cbd5e1;font-size:16px;font-weight:600;text-align:center;">Pon tu huella para entrar<br><span style="color:#64748b;font-size:13px;">o entra con tu PIN</span></div>' +
+            '<span class="material-symbols-rounded" style="font-size:64px;color:#34d399;">' + (_esMovil() && cfg.credId ? 'fingerprint' : 'lock') + '</span>' +
+            '<div style="color:#cbd5e1;font-size:16px;font-weight:600;text-align:center;">' + (_esMovil() && cfg.credId ? 'Pon tu huella para entrar<br><span style="color:#64748b;font-size:13px;">o entra con tu PIN</span>' : 'Introduce tu PIN') + '</div>' +
             '<div id="bloqueoPuntos" style="display:flex;gap:12px;height:16px;"></div>' +
             '<div id="bloqueoError" style="color:#fb7185;font-size:13px;font-weight:700;min-height:18px;text-align:center;"></div>' +
             '<div style="display:grid;grid-template-columns:repeat(3,72px);gap:14px;">' + teclas + '</div>' +
-            (cfg.credId ? '<button type="button" id="bloqueoHuellaBtn" style="padding:12px 26px;border-radius:999px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.14);color:#34d399;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;">Usar huella</button>' : '');
+            (_esMovil() && cfg.credId ? '<button type="button" id="bloqueoHuellaBtn" style="padding:12px 26px;border-radius:999px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.14);color:#34d399;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;">Usar huella</button>' : '');
         document.body.appendChild(overlay);
 
         var pin = '';
@@ -188,14 +196,17 @@
         var activo = _activo();
         caja.innerHTML =
             '<div style="display:flex;align-items:center;gap:14px;">' +
-            '<span class="material-symbols-rounded" style="color:#34d399;font-size:24px;flex-shrink:0;">fingerprint</span>' +
-            '<div style="flex:1;text-align:left;"><div style="color:white;font-size:13px;font-weight:600;">Bloqueo con huella o PIN</div>' +
+            '<span class="material-symbols-rounded" style="color:#34d399;font-size:24px;flex-shrink:0;">' + (_esMovil() ? 'fingerprint' : 'lock') + '</span>' +
+            '<div style="flex:1;text-align:left;"><div style="color:white;font-size:13px;font-weight:600;">' + (_esMovil() ? 'Bloqueo con huella o PIN' : 'Bloqueo con PIN') + '</div>' +
             '<div style="color:#64748b;font-size:11px;margin-top:2px;">' + (activo ? 'Activado en este dispositivo' : 'Desactivado. Pide tu PIN al abrir la app.') + '</div></div>' +
+            (activo ? '<button type="button" id="bloqueoCambiarBtn" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(148,163,184,0.4);background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;margin-right:8px;">Cambiar PIN</button>' : '') +
             '<button type="button" id="bloqueoToggleBtn" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.12);color:#34d399;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">' + (activo ? 'Desactivar' : 'Activar') + '</button></div>' +
             '<div id="bloqueoForm" style="display:none;margin-top:14px;text-align:left;"></div>';
         caja.querySelector('#bloqueoToggleBtn').addEventListener('click', function () {
             _mostrarForm(caja, activo ? 'desactivar' : 'activar');
         });
+        var btnCambiar = caja.querySelector('#bloqueoCambiarBtn');
+        if (btnCambiar) btnCambiar.addEventListener('click', function () { _mostrarForm(caja, 'cambiar'); });
     }
     function _mostrarForm(caja, modo) {
         var form = caja.querySelector('#bloqueoForm');
@@ -208,10 +219,12 @@
             (modo === 'activar'
                 ? '<div style="color:#94a3b8;font-size:12px;line-height:1.55;">Crea un PIN de 4 a 6 dígitos. Solo se guarda en este dispositivo (como huella digital del PIN, nunca el PIN). Si lo olvidas, borrar los datos del sitio o de la app quita el bloqueo, pero también cierra la sesión local: tus datos de la nube se recuperan iniciando sesión de nuevo.</div>' +
                   campo('bloqueoPinNuevo', 'PIN nuevo') + campo('bloqueoPinRepite', 'Repite el PIN')
-                : campo('bloqueoPinActual', 'Tu PIN actual')) +
+                : modo === 'cambiar'
+                    ? campo('bloqueoPinActual', 'Tu PIN actual') + campo('bloqueoPinNuevo', 'PIN nuevo') + campo('bloqueoPinRepite', 'Repite el PIN nuevo')
+                    : campo('bloqueoPinActual', 'Tu PIN actual')) +
             '<div id="bloqueoFormError" style="color:#fb7185;font-size:12.5px;font-weight:700;min-height:17px;margin-top:8px;"></div>' +
             '<button type="button" id="bloqueoConfirmarBtn" style="width:100%;padding:13px;border-radius:14px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.16);color:#34d399;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">' +
-            (modo === 'activar' ? 'Activar bloqueo' : 'Desactivar bloqueo') + '</button>';
+            (modo === 'activar' ? 'Activar bloqueo' : modo === 'cambiar' ? 'Cambiar PIN' : 'Desactivar bloqueo') + '</button>';
         form.querySelector('#bloqueoConfirmarBtn').addEventListener('click', function () {
             var error = form.querySelector('#bloqueoFormError');
             if (modo === 'activar') {
@@ -238,8 +251,18 @@
                 var cfg = _leer() || {};
                 _hashPin(actual, cfg.sal || '').then(function (h) {
                     if (h !== cfg.hash) { error.textContent = 'Ese no es tu PIN actual.'; return; }
-                    _escribir(null);
-                    _pintarAjustes();
+                    if (modo === 'desactivar') { _escribir(null); _pintarAjustes(); return; }
+                    var pin = form.querySelector('#bloqueoPinNuevo').value.trim();
+                    var repite = form.querySelector('#bloqueoPinRepite').value.trim();
+                    if (!/^\d{4,6}$/.test(pin)) { error.textContent = 'El PIN debe tener de 4 a 6 dígitos.'; return; }
+                    if (pin !== repite) { error.textContent = 'Los dos PIN no coinciden.'; return; }
+                    var sal = _nuevaSal();
+                    _hashPin(pin, sal).then(function (hash) {
+                        cfg.sal = sal; cfg.hash = hash; cfg.longitud = pin.length;
+                        cfg.intentos = 0; cfg.bloqueadoHasta = 0;
+                        _escribir(cfg);
+                        _pintarAjustes();
+                    });
                 });
             }
         });

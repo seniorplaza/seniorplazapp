@@ -30,6 +30,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
+    <style id="bloqueo-sin-flash">
+        /* Con bloqueo activo, nada de la app se ve hasta desbloquear. */
+        html.app-bloqueada body > *:not(#bloqueoOverlay) { visibility: hidden !important; }
+    </style>
+    <script>
+        try {
+            var _bp = JSON.parse(localStorage.getItem('_bloqueoPin') || 'null');
+            if (_bp && _bp.hash) document.documentElement.classList.add('app-bloqueada');
+        } catch (e) {}
+    </script>
     <script src="js/core/app-bootstrap-globals.js?v=20261210-ocultar-donacion"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
@@ -4949,6 +4959,7 @@
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261211-hub2"></script>
     <script defer src="js/core/hub-fijo.js?v=20261211-viviendagris"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kira"></script>
+    <script defer src="js/core/bloqueo-pin.js?v=20261211-bloqueo2"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL EXPLORAR REFORMA / MOBILIARIO
