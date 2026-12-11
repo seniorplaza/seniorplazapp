@@ -116,33 +116,53 @@
         asa.style.cssText = 'position:absolute;bottom:8px;right:8px;width:34px;height:34px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.35);display:none;align-items:center;justify-content:center;color:#94a3b8;z-index:5;cursor:grab;touch-action:none;';
         asa.innerHTML = '<span class="material-symbols-rounded" style="font-size:19px;">drag_indicator</span>';
         card.appendChild(asa);
-        // Arrastre con puntero (ratón y táctil): intercambia con la
-        // tarjeta que quede bajo el puntero.
+        // Arrastre con puntero (ratón y táctil): la tarjeta flota
+        // siguiendo al puntero y un hueco marca dónde caerá. El índice
+        // destino se calcula por geometría (centros en orden de lectura),
+        // así el orden guardado es exactamente el visual al soltar.
         asa.addEventListener('pointerdown', function (e) {
             e.stopPropagation();
             e.preventDefault();
-            asa.setPointerCapture(e.pointerId);
-            card.style.zIndex = '20';
-            card.style.boxShadow = '0 14px 34px rgba(0,0,0,0.5)';
+            var grid = document.getElementById('welcomeGrid');
+            var rect = card.getBoundingClientRect();
+            var hueco = document.createElement('div');
+            hueco.className = 'hub-hueco';
+            hueco.style.cssText = 'width:' + rect.width + 'px;height:' + rect.height + 'px;border-radius:18px;border:2px dashed rgba(148,163,184,0.45);background:rgba(148,163,184,0.08);box-sizing:border-box;';
+            grid.insertBefore(hueco, card);
+            var estiloPrevio = card.getAttribute('style') || '';
+            card.style.position = 'fixed';
+            card.style.left = rect.left + 'px';
+            card.style.top = rect.top + 'px';
+            card.style.width = rect.width + 'px';
+            card.style.height = rect.height + 'px';
+            card.style.margin = '0';
+            card.style.zIndex = '100';
+            card.style.pointerEvents = 'none';
+            card.style.boxShadow = '0 18px 40px rgba(0,0,0,0.55)';
+            card.style.opacity = '0.95';
+            var x0 = e.clientX, y0 = e.clientY;
+            try { asa.setPointerCapture(e.pointerId); } catch (err) {}
             var mover = function (ev) {
-                var bajo = document.elementFromPoint(ev.clientX, ev.clientY);
-                var destino = bajo && bajo.closest ? bajo.closest('.welcome-nav-card') : null;
-                if (!destino || destino === card) return;
-                if (_tarjetas().indexOf(destino) === -1) return;
-                var grid = document.getElementById('welcomeGrid');
-                var cards = _tarjetas();
-                if (cards.indexOf(card) < cards.indexOf(destino)) {
-                    grid.insertBefore(card, destino.nextSibling);
-                } else {
-                    grid.insertBefore(card, destino);
+                card.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px) scale(1.03)';
+                var destino = null;
+                var cards = _tarjetas().filter(function (c) { return c !== card; });
+                for (var i = 0; i < cards.length; i++) {
+                    var r = cards[i].getBoundingClientRect();
+                    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                    var mismaFila = Math.abs(ev.clientY - cy) <= r.height / 2;
+                    if (ev.clientY < cy - r.height / 2 || (mismaFila && ev.clientX < cx)) { destino = cards[i]; break; }
                 }
+                if (destino) { if (hueco.nextSibling !== destino) grid.insertBefore(hueco, destino); }
+                else if (grid.lastElementChild !== hueco) grid.appendChild(hueco);
             };
             var soltar = function () {
                 asa.removeEventListener('pointermove', mover);
                 asa.removeEventListener('pointerup', soltar);
                 asa.removeEventListener('pointercancel', soltar);
-                card.style.zIndex = '';
-                card.style.boxShadow = '';
+                grid.insertBefore(card, hueco);
+                hueco.remove();
+                card.setAttribute('style', estiloPrevio);
+                card.style.position = 'relative';
                 _registrarOrdenActual();
                 _guardar();
                 aplicar();
