@@ -178,7 +178,7 @@
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
         var pendS=suyos.filter(function(x){return !x.comprado;});
         var totS=pendS.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#0f172a;border:1px solid rgba(148,163,184,.18);box-shadow:0 14px 34px rgba(0,0,0,.45);">';
+        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#0f172a;border:1.5px solid rgba(255,255,255,.75);box-shadow:0 14px 34px rgba(0,0,0,.45);">';
         g+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
         g+=sp.foto?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:64px;">storefront</span></div>';
         g+='<div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 15px;background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
