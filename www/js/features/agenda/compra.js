@@ -144,6 +144,28 @@
     });
     if(!cont._compraFuera){ cont._compraFuera=true; document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.compra-super-card')) document.querySelectorAll('.compra-super-acciones').forEach(function(a){ a.style.opacity='0'; a.style.pointerEvents='none'; a.closest('.compra-super-card').dataset.acciones=''; }); }); }
   }
+
+  function activarLongPressFoto(cont){
+    cont.querySelectorAll('.compra-item-foto').forEach(function(box){
+      var timer=null,long=false,sx=0,sy=0;
+      var acciones=box.querySelector('.compra-foto-acciones');
+      function mostrar(v){ if(!acciones)return; acciones.style.opacity=v?'1':'0'; acciones.style.pointerEvents=v?'auto':'none'; box.dataset.acciones=v?'1':''; }
+      box.addEventListener('pointerdown',function(e){
+        if(e.target.closest('.compra-foto-acciones')) return;
+        long=false; sx=e.clientX; sy=e.clientY;
+        timer=setTimeout(function(){ long=true; mostrar(true); if(navigator.vibrate) navigator.vibrate(15); },500);
+      });
+      ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ box.addEventListener(ev,function(){ clearTimeout(timer); }); });
+      box.addEventListener('pointermove',function(e){ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) clearTimeout(timer); });
+      box.addEventListener('click',function(e){
+        if(long){ e.preventDefault(); e.stopPropagation(); long=false; return; }
+        if(box.dataset.acciones && !e.target.closest('.compra-foto-acciones')){ e.preventDefault(); e.stopPropagation(); mostrar(false); return; }
+        if(!box.dataset.foto){ var inp=box.querySelector('input[type=file]'); if(inp) inp.click(); }
+      },true);
+      box.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    });
+    if(!cont._compraFotoFuera){ cont._compraFotoFuera=true; document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.compra-item-foto')) document.querySelectorAll('.compra-foto-acciones').forEach(function(a){ a.style.opacity='0'; a.style.pointerEvents='none'; var b=a.closest('.compra-item-foto'); if(b) b.dataset.acciones=''; }); }); }
+  }
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?'flex':'none';
@@ -191,12 +213,15 @@
       lista.forEach(function(x){
         var sub=(x.precio||0)*(x.cantidad||1);
         h+='<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(15,23,42,.7);border:1px solid rgba(45,212,191,.14);">';
-        h+='<button onclick="compraToggle(\''+x.id+'\')" title="'+(x.comprado?'Volver a por comprar':'Marcar comprado')+'" style="width:34px;height:34px;flex-shrink:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;border:2px solid '+(x.comprado?'#2dd4bf':'rgba(148,163,184,.45)')+';background:'+(x.comprado?'rgba(45,212,191,.2)':'transparent')+';color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:19px;">'+(x.comprado?'check':'shopping_cart')+'</span></button>';
-        h+='<label title="'+(x.foto?'Cambiar foto':'Añadir foto')+'" style="position:relative;width:46px;height:46px;flex-shrink:0;border-radius:13px;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#2dd4bf;">'
-          +(x.foto?'<img src="'+esc(x.foto)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">':'<span class="material-symbols-rounded" style="font-size:22px;">add_a_photo</span>')
-          +'<input type="file" accept="image/*" style="display:none;" onchange="compraFotoItem(\''+x.id+'\',this)"></label>';
-        if(x.foto) h+='<button onclick="compraQuitarFoto(\''+x.id+'\')" title="Quitar foto" style="width:24px;height:24px;flex-shrink:0;border-radius:8px;cursor:pointer;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:15px;">image_not_supported</span></button>';
-        h+='<div style="flex:1;min-width:0;"><div style="color:#f1f5f9;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'+(x.comprado?'text-decoration:line-through;opacity:.55;':'')+'">'+esc(x.nombre)+'</div>';
+        h+='<button onclick="compraToggle(\''+x.id+'\')" title="'+(x.comprado?'Volver a por comprar':'Marcar comprado')+'" style="width:28px;height:28px;flex-shrink:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border:2.5px solid #22c55e;background:'+(x.comprado?'#22c55e':'transparent')+';transition:all .2s;">'+(x.comprado?'<span class="material-symbols-rounded" style="font-size:17px;color:#fff;font-weight:900;">check</span>':'')+'</button>';
+        h+='<div class="compra-item-foto" data-foto="'+(x.foto?'1':'')+'" title="'+(x.foto?'Mantén pulsado para editar la foto':'Añadir foto')+'" style="position:relative;width:46px;height:46px;flex-shrink:0;border-radius:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#2dd4bf;-webkit-touch-callout:none;user-select:none;">'
+          +(x.foto?'<img src="'+esc(x.foto)+'" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:12px;pointer-events:none;">':'<span class="material-symbols-rounded" style="font-size:22px;pointer-events:none;">add_a_photo</span>')
+          +'<input type="file" accept="image/*" style="display:none;" onchange="compraFotoItem(\''+x.id+'\',this)">'
+          +'<div class="compra-foto-acciones" style="position:absolute;top:-14px;right:-14px;display:flex;gap:6px;z-index:3;opacity:0;pointer-events:none;transition:opacity .18s ease;">'
+          +'<label title="Editar foto" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.45);color:#e2e8f0;display:flex;align-items:center;justify-content:center;margin:0;"><span class="material-symbols-rounded" style="font-size:17px;pointer-events:none;">edit</span><input type="file" accept="image/*" style="display:none;" onchange="compraFotoItem(\''+x.id+'\',this)"></label>'
+          +(x.foto?'<button onclick="compraQuitarFoto(\''+x.id+'\')" title="Borrar foto" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.5);color:#f87171;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:17px;pointer-events:none;">delete</span></button>':'')
+          +'</div></div>';
+        h+='<div style="flex:1;min-width:0;"><div style="color:'+(x.comprado?'#475569':'#f1f5f9')+';font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'+(x.comprado?'text-decoration:line-through;':'')+'">'+esc(x.nombre)+'</div>';
         h+='<div style="color:#94a3b8;font-size:12px;margin-top:2px;">'+((x.cantidad||1)>1?'×'+x.cantidad+' · ':'')+(x.precio?eur(x.precio)+((x.cantidad||1)>1?' c/u':''):'sin precio')+'</div></div>';
         if(sub) h+='<div style="color:#2dd4bf;font-weight:900;font-size:15px;flex-shrink:0;">'+eur(sub)+'</div>';
         h+='<button onclick="compraEditar(\''+x.id+'\')" title="Editar" style="width:32px;height:32px;flex-shrink:0;border-radius:10px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(71,85,105,.3);color:#94a3b8;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
@@ -205,7 +230,7 @@
       });
       h+='</div>';
     }
-    cont.innerHTML=h;
+    cont.innerHTML=h; activarLongPressFoto(cont);
   };
   document.addEventListener('DOMContentLoaded',function(){ renderCompra(); });
   // Re-render al entrar en la seccion (datos pueden venir de la nube)
