@@ -55,7 +55,9 @@
       +'<div style="display:flex;align-items:center;gap:10px;"><span class="material-symbols-rounded" style="font-size:24px;color:#2dd4bf;">'+icono+'</span><span style="color:#f1f5f9;font-size:17px;font-weight:900;">'+titulo+'</span></div>'
       +cuerpo
       +'<div style="display:flex;gap:10px;">'+botones+'</div></div>';
-    o.addEventListener('click',function(e){ if(e.target===o) cerrarModal(); });
+    var downEnFondo=false;
+    o.addEventListener('mousedown',function(e){ downEnFondo=(e.target===o); });
+    o.addEventListener('mouseup',function(e){ if(downEnFondo&&e.target===o) cerrarModal(); downEnFondo=false; });
     document.body.appendChild(o);
     var inp=o.querySelector('input[type=text]'); if(inp){ inp.focus(); inp.select(); }
     return o;
