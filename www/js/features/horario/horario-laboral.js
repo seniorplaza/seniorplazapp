@@ -1,6 +1,6 @@
 
 // ── Horario Laboral ──────────────────────────────────────────────────────────
-// Datos: { "YYYY-MM-DD": "mañana"|"tarde"|"vacaciones" }  (clave = día concreto)
+// Datos: { "YYYY-MM-DD": "mañana"|"tarde"|"vacaciones"|"festivo"|"otros" }  (clave = día concreto)
 
 window._horarioLaboral = {};
 window._calLaboral = { anio: new Date().getFullYear(), mes: new Date().getMonth(), turnoSeleccionado: null };
@@ -44,6 +44,7 @@ function _turnoColor(turno) {
     if (turno === 'tarde')     return { border: '#3b82f6', bg: 'rgba(59,130,246,0.18)', txt: '#3b82f6' };
     if (turno === 'vacaciones') return { border: '#eab308', bg: 'rgba(234,179,8,0.18)', txt: '#eab308' };
     if (turno === 'festivo')   return { border: 'rgba(168,85,247,0.5)', bg: 'rgba(168,85,247,0.12)', txt: '#c084fc' };
+    if (turno === 'otros')     return { border: '#ef4444', bg: 'rgba(239,68,68,0.18)', txt: '#f87171' };
     return null;
 }
 
@@ -415,7 +416,7 @@ function _renderCalendarioLaboral() {
     var turnoActiColor = turnoActivo ? _turnoColor(turnoActivo) : null;
     var turnoIndicador = turnoActivo
         ? '<div style="display:flex;align-items:center;gap:8px;background:'+turnoActiColor.bg+';border:1px solid '+turnoActiColor.border+';border-radius:10px;padding:8px 12px;margin-bottom:12px;">'
-            + '<span class="material-symbols-rounded" style="color:'+turnoActiColor.txt+';font-size:16px;">'+(turnoActivo==='mañana'?'wb_sunny':turnoActivo==='tarde'?'nights_stay':'beach_access')+'</span>'
+            + '<span class="material-symbols-rounded" style="color:'+turnoActiColor.txt+';font-size:16px;">'+(turnoActivo==='mañana'?'wb_sunny':turnoActivo==='tarde'?'nights_stay':turnoActivo==='vacaciones'?'beach_access':turnoActivo==='festivo'?'celebration':'more_horiz')+'</span>'
             + '<span style="color:'+turnoActiColor.txt+';font-size:12px;font-weight:700;flex:1;">Toca días para marcar: '+turnoActivo+'</span>'
             + '<button onclick="cancelarTurnoLaboral()" style="background:none;border:none;color:#64748b;cursor:pointer;padding:0;display:flex;"><span class="material-symbols-rounded" style="font-size:16px;">close</span></button>'
           + '</div>'
@@ -441,6 +442,7 @@ function _renderCalendarioLaboral() {
             + '<div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;border-radius:50%;border:1.5px solid #3b82f6;background:rgba(59,130,246,0.15);"></div><span style="color:#64748b;font-size:11px;font-weight:600;">Tarde</span></div>'
             + '<div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;border-radius:50%;border:1.5px solid #eab308;background:rgba(234,179,8,0.15);"></div><span style="color:#64748b;font-size:11px;font-weight:600;">Vacaciones</span></div>'
             + '<div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(168,85,247,0.5);background:rgba(168,85,247,0.12);"></div><span style="color:#64748b;font-size:11px;font-weight:600;">Festivo</span></div>'
+            + '<div style="display:flex;align-items:center;gap:5px;"><div style="width:12px;height:12px;border-radius:50%;border:1.5px solid #ef4444;background:rgba(239,68,68,0.15);"></div><span style="color:#64748b;font-size:11px;font-weight:600;">Otros</span></div>'
         + '</div>'
     + '</div>';
 
