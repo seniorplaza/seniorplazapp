@@ -1,4 +1,10 @@
-﻿
+﻿    // Arranque siempre arriba del todo (2026-12-12): sin esto el WebView
+    // de la APK restauraba la posicion anterior y abria a mitad de seccion.
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+    window.addEventListener('load', function () { window.scrollTo(0, 0); });
+    document.addEventListener('DOMContentLoaded', function () { window.scrollTo(0, 0); });
+
+
     // Secciones no usadas, ocultas de forma reversible (2026-12-10):
     // Hipoteca, Visor 360 (vivienda), Analisis Final y el bloque Ayuda
     // Familiar (Donacion CyL), subseccion de Mis Activos sin pestana

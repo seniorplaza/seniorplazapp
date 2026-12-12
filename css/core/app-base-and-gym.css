@@ -2568,7 +2568,7 @@
         @media (max-width: 768px) {
             /* Main EMPIEZA DEBAJO del header */
             main {
-                margin-top: calc(80px + env(safe-area-inset-top, 0px)) !important; /* Se ajusta a la altura real del header + status bar */
+                margin-top: calc(93px + env(safe-area-inset-top, 0px)) !important; /* Altura real header movil (93px) + status bar */
                 padding-top: 0 !important; /* Sin padding adicional */
                 padding-bottom: 110px !important; /* Navbar flotante: 70px alto + 24px bottom + margen */
             }
@@ -4191,8 +4191,8 @@
             -webkit-backdrop-filter: blur(25px) saturate(180%);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             padding: 1rem;
-            padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
-            min-height: calc(85px + env(safe-area-inset-top, 0px));
+            padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+            min-height: calc(93px + env(safe-area-inset-top, 0px));
             box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
         }
         
@@ -4210,7 +4210,7 @@
             /* Filter bar FIJO en móvil: siempre en la misma posición, no sube */
             #filtros-bar {
                 position: fixed !important;
-                top: calc(94px + env(safe-area-inset-top, 0px)) !important;
+                top: calc(102px + env(safe-area-inset-top, 0px)) !important;
                 left: 16px !important;
                 right: 16px !important;
                 z-index: 100 !important;
@@ -4222,7 +4222,7 @@
             }
             #filtros-bar-nutri {
                 position: fixed !important;
-                top: calc(94px + env(safe-area-inset-top, 0px)) !important;
+                top: calc(102px + env(safe-area-inset-top, 0px)) !important;
                 left: 16px !important;
                 right: 16px !important;
                 z-index: 100 !important;
