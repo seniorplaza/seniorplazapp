@@ -2567,11 +2567,11 @@
         /* Responsive móvil para footer */
         @media (max-width: 768px) {
             /* Salto por ancla (#seccion): parar debajo de la cabecera fija */
-            html { scroll-padding-top: calc(121px + env(safe-area-inset-top, 0px)); }
-            .tab-content { scroll-margin-top: calc(121px + env(safe-area-inset-top, 0px)); }
+            html { scroll-padding-top: calc(109px + env(safe-area-inset-top, 0px)); }
+            .tab-content { scroll-margin-top: calc(109px + env(safe-area-inset-top, 0px)); }
             /* Main EMPIEZA DEBAJO del header */
             main {
-                margin-top: calc(105px + env(safe-area-inset-top, 0px)) !important; /* Header movil 93px + 12px de hueco */
+                margin-top: calc(93px + env(safe-area-inset-top, 0px)) !important; /* Header movil 93px; hueco = padding interior 16px, igual que laterales */
                 padding-top: 0 !important; /* Sin padding adicional */
                 padding-bottom: 110px !important; /* Navbar flotante: 70px alto + 24px bottom + margen */
             }
