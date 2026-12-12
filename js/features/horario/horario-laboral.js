@@ -67,6 +67,7 @@ function _poblarHorarioLaboralExtra() {
         document.getElementById('labHorasConvenioAnio').value = ext.hc?.a || window._calLaboral.anio;
         document.getElementById('labAsuntosPropios').value = ext.ap?.v || '';
         document.getElementById('labAsuntosPropiosAnio').value = ext.ap?.a || window._calLaboral.anio;
+        var e_ot = document.getElementById('labOtros'); if (e_ot) { e_ot.value = ext.ot?.v || ''; document.getElementById('labOtrosAnio').value = ext.ot?.a || window._calLaboral.anio; }
         
         var vVal = parseFloat(ext.vac?.v);
         var hVal = parseFloat(ext.hc?.v);
@@ -74,6 +75,7 @@ function _poblarHorarioLaboralExtra() {
         var lV = document.getElementById('lblVacaciones'); if (lV) lV.textContent = (vVal === 1) ? 'día' : 'días';
         var lH = document.getElementById('lblHorasConvenio'); if (lH) lH.textContent = (hVal === 1) ? 'hr' : 'hrs';
         var lA = document.getElementById('lblAsuntosPropios'); if (lA) lA.textContent = (aVal === 1) ? 'día' : 'días';
+        var lO = document.getElementById('lblOtros'); if (lO) lO.textContent = (parseFloat(ext.ot?.v) === 1) ? 'día' : 'días';
     }
 }
 
@@ -82,16 +84,19 @@ function _guardarHorarioLaboralExtra() {
     var vac = document.getElementById('labVacaciones').value;
     var hc = document.getElementById('labHorasConvenio').value;
     var ap = document.getElementById('labAsuntosPropios').value;
+    var e_ot = document.getElementById('labOtros'); var ot = e_ot ? e_ot.value : '';
     
     window._horarioLaboral._extra = {
         vac: { v: vac, a: document.getElementById('labVacacionesAnio').value },
         hc:  { v: hc, a: document.getElementById('labHorasConvenioAnio').value },
-        ap:  { v: ap, a: document.getElementById('labAsuntosPropiosAnio').value }
+        ap:  { v: ap, a: document.getElementById('labAsuntosPropiosAnio').value },
+        ot:  { v: ot, a: document.getElementById('labOtrosAnio') ? document.getElementById('labOtrosAnio').value : '' }
     };
     
     var lV = document.getElementById('lblVacaciones'); if (lV) lV.textContent = (parseFloat(vac) === 1) ? 'día' : 'días';
     var lH = document.getElementById('lblHorasConvenio'); if (lH) lH.textContent = (parseFloat(hc) === 1) ? 'hr' : 'hrs';
     var lA = document.getElementById('lblAsuntosPropios'); if (lA) lA.textContent = (parseFloat(ap) === 1) ? 'día' : 'días';
+    var lO = document.getElementById('lblOtros'); if (lO) lO.textContent = (parseFloat(ot) === 1) ? 'día' : 'días';
 
     _guardarHorarioLaboral();
 }
