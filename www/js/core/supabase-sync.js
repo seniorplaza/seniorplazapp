@@ -579,10 +579,81 @@
 
     // Resuelve una referencia sbasset:// a data: URL (para fotos que
     // quedaron sin re-embebir, p. ej. compraSupermercados).
-    window._resolverSbasset = function (ref) {
-        if (typeof ref !== 'string' || ref.indexOf(CONFIG.assetPrefix) !== 0) return Promise.reject(new Error('No es sbasset'));
+    window._resolverSbasset = async function (ref) {
+        if (typeof ref !== 'string' || ref.indexOf(CONFIG.assetPrefix) !== 0) throw new Error('No es sbasset');
+        // La libreria Supabase carga perezosa: sin esperarla, el cliente
+        // es null y toda foto sbasset pintada antes de sincronizar
+        // quedaba rota (cuentas, activos, vivienda...).
+        await ensureSupabaseLibrary();
         return downloadRefAsDataUrl(ref);
     };
+
+    // Resolucion global al pintar: cualquier <img> (o fondo/poster) cuyo
+    // src sea una referencia sbasset:// sin re-embebir se resuelve desde
+    // el bucket privado y se sustituye solo en el DOM. Los datos no se
+    // tocan: la referencia sigue valida en local y en la nube, asi que
+    // las fotos son recuperables mientras el asset exista en Supabase.
+    const sbassetEnCurso = new WeakMap();
+    function resolverElementoSbasset(el) {
+        if (!el || el.nodeType !== 1) return;
+        const attrs = ['src', 'poster', 'href'];
+        for (const attr of attrs) {
+            const valor = el.getAttribute && el.getAttribute(attr);
+            if (valor && valor.indexOf(CONFIG.assetPrefix) === 0) {
+                if (sbassetEnCurso.get(el) === valor) return;
+                sbassetEnCurso.set(el, valor);
+                const visibilidadPrevia = el.style ? el.style.visibility : '';
+                if (el.style) el.style.visibility = 'hidden';
+                window._resolverSbasset(valor).then(function (dataUrl) {
+                    if (el.getAttribute(attr) === valor) el.setAttribute(attr, dataUrl);
+                    if (el.style) el.style.visibility = visibilidadPrevia || '';
+                }).catch(function () {
+                    // Sin sesion/red todavia: se reintenta en el barrido
+                    // periodico y al volver la conexion, sin icono roto.
+                    sbassetEnCurso.delete(el);
+                });
+                return;
+            }
+        }
+        const fondo = el.style && el.style.backgroundImage;
+        if (fondo && fondo.indexOf(CONFIG.assetPrefix) !== -1) {
+            const match = fondo.match(/sbasset:\/\/[^"')]+/);
+            if (!match || sbassetEnCurso.get(el) === match[0]) return;
+            const ref = match[0];
+            sbassetEnCurso.set(el, ref);
+            window._resolverSbasset(ref).then(function (dataUrl) {
+                el.style.backgroundImage = fondo.replace(ref, dataUrl);
+            }).catch(function () { sbassetEnCurso.delete(el); });
+        }
+    }
+    function barrerSbassets(raiz) {
+        const ambito = raiz && raiz.querySelectorAll ? raiz : document;
+        if (ambito !== document) resolverElementoSbasset(ambito);
+        ambito.querySelectorAll('img[src^="sbasset://"],video[poster^="sbasset://"],a[href^="sbasset://"],[style*="sbasset://"]')
+            .forEach(resolverElementoSbasset);
+    }
+    function iniciarResolutorGlobalSbasset() {
+        barrerSbassets(document);
+        const observador = new MutationObserver(function (mutaciones) {
+            for (const m of mutaciones) {
+                if (m.type === 'attributes') resolverElementoSbasset(m.target);
+                m.addedNodes && m.addedNodes.forEach(function (n) {
+                    if (n.nodeType === 1) barrerSbassets(n);
+                });
+            }
+        });
+        observador.observe(document.documentElement, {
+            childList: true, subtree: true,
+            attributes: true, attributeFilter: ['src', 'poster', 'href', 'style']
+        });
+        window.addEventListener('online', function () { barrerSbassets(document); });
+        setInterval(function () { barrerSbassets(document); }, 15000);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarResolutorGlobalSbasset);
+    } else {
+        iniciarResolutorGlobalSbasset();
+    }
 
     async function fetchRemoteSnapshotRow() {
         if (!activeUser) return null;
