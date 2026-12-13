@@ -579,7 +579,7 @@
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
     precios(); activarBuscador(); resolverFotosSbasset();
-    var form=document.getElementById('compra-form'); if(form&&cont.contains(form)) cont.parentNode.insertBefore(form,cont); if(form) form.style.display=superSel?(movil?'grid':'flex'):'none';
+    var form=document.getElementById('compra-form'); if(form&&cont.contains(form)) cont.parentNode.insertBefore(form,cont); if(form) form.style.display=(superSel&&!seccionSel)?(movil?'grid':'flex'):'none';
     if(!superSel) pintarSugerencias([]);
     if(!superSel){
       var todos=datos();
@@ -612,7 +612,7 @@
     var items=datos().filter(function(x){return superDe(x)===superSel;}), pend=items.filter(function(x){return !x.comprado;}), comp=items.filter(function(x){return x.comprado;});
     var lista=tab==='pendiente'?pend:comp;
     var h='';
-    h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button onclick="compraVolverSupers()" title="Volver a supermercados" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button><div style="color:#f1f5f9;font-weight:900;font-size:19px;">'+esc(nombreSuper(superSel))+'</div></div>';
+    h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button onclick="'+(seccionSel?'compraVolverSecciones()':'compraVolverSupers()')+'" title="'+(seccionSel?'Volver a pasillos':'Volver a supermercados')+'"  style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button><div style="color:#f1f5f9;font-weight:900;font-size:19px;">'+esc(nombreSuper(superSel))+'</div></div>';
     var enSeccion=seccionSel&&seccionSel!=='todas';
     var pendCount=enSeccion?pend.filter(function(x){return seccionDeItem(x).id===seccionSel;}).length:pend.length;
     var compCount=enSeccion?comp.filter(function(x){return seccionDeItem(x).id===seccionSel;}).length:comp.length;
@@ -657,17 +657,16 @@
       h+='<button onclick="compraAbrirSeccion(\'todas\')" style="width:100%;margin-top:12px;padding:13px;border-radius:15px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(100,116,139,.4);color:#cbd5e1;font-weight:800;font-size:14px;">Ver toda la cesta sin pasillos</button>';
       if(!pend.length) h+='<div style="margin-top:14px;text-align:center;padding:34px 16px;color:#64748b;background:rgba(15,23,42,.55);border:1px solid rgba(100,116,139,.28);border-radius:22px;box-sizing:border-box;"><span class="material-symbols-rounded" style="font-size:44px;display:block;margin:0 auto 10px;opacity:.6;">shopping_cart</span><div style="font-size:14px;">No tienes nada por comprar</div></div>';
     } else {
-      h+='<div id="compra-form-slot" style="margin-top:14px;"></div>';
       var listaVista=lista, tituloSec='';
       if(seccionSel&&seccionSel!=='todas'){
         var scSel=seccionesDe(superSel).find(function(sc){return sc.id===seccionSel;});
         listaVista=(tab==='pendiente'?pend:comp).filter(function(x){return seccionDeItem(x).id===seccionSel;});
         tituloSec=scSel?scSel.nombre:'';
-        h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;"><button onclick="compraVolverSecciones()" title="Volver a pasillos" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button>';
+        h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;">';
         if(scSel) h+='<span class="material-symbols-rounded" style="font-size:26px;color:'+scSel.color+';">'+scSel.icono+'</span>';
         h+='<div style="color:#f1f5f9;font-weight:900;font-size:17px;">'+esc(tituloSec)+'</div><div style="color:#94a3b8;font-size:12px;font-weight:700;">'+listaVista.length+(tab==='pendiente'?' por coger':' cogido/s')+'</div></div>';
       } else if(tab==='pendiente'&&seccionSel==='todas'){
-        h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;"><button onclick="compraVolverSecciones()" title="Volver a pasillos" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button><div style="color:#f1f5f9;font-weight:900;font-size:17px;">Toda la cesta</div><div style="color:#2dd4bf;font-weight:900;font-size:15px;margin-left:auto;">'+(totalEst?((aproxAlguno?'~':'')+eur(totalEst)):'')+'</div></div>';
+        h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;"><div style="color:#f1f5f9;font-weight:900;font-size:17px;">Toda la cesta</div><div style="color:#2dd4bf;font-weight:900;font-size:15px;margin-left:auto;">'+(totalEst?((aproxAlguno?'~':'')+eur(totalEst)):'')+'</div></div>';
       }
       if(!listaVista.length){
         h+='<div style="margin-top:14px;text-align:center;padding:44px 16px;color:#64748b;background:rgba(15,23,42,.55);border:1px solid rgba(100,116,139,.28);border-radius:22px;box-sizing:border-box;"><span class="material-symbols-rounded" style="font-size:48px;display:block;margin:0 auto 10px;opacity:.6;">shopping_cart</span><div style="font-size:14px;">'+(tab==='pendiente'?(tituloSec?'Nada por coger en este pasillo':'No tienes nada por comprar'):(tituloSec?'Nada cogido en este pasillo':'Aún no has comprado nada'))+'</div></div>';
