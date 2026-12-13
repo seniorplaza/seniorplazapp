@@ -556,11 +556,24 @@
     async function restoreSnapshotFromCloud(snapshot) {
         return walkAsync(snapshot, async function (value) {
             if (typeof value === 'string' && value.indexOf(CONFIG.assetPrefix) === 0) {
-                return downloadRefAsDataUrl(value);
+                try {
+                    return await downloadRefAsDataUrl(value);
+                } catch (error) {
+                    // Un asset que falle no debe tumbar todo el snapshot:
+                    // se deja la referencia y la UI la resuelve al pintar.
+                    return value;
+                }
             }
             return NO_CHANGE;
         });
     }
+
+    // Resuelve una referencia sbasset:// a data: URL (para fotos que
+    // quedaron sin re-embebir, p. ej. compraSupermercados).
+    window._resolverSbasset = function (ref) {
+        if (typeof ref !== 'string' || ref.indexOf(CONFIG.assetPrefix) !== 0) return Promise.reject(new Error('No es sbasset'));
+        return downloadRefAsDataUrl(ref);
+    };
 
     async function fetchRemoteSnapshotRow() {
         if (!activeUser) return null;
