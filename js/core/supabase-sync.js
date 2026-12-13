@@ -424,7 +424,7 @@
     }
 
     function isDataUrl(value) {
-        return typeof value === 'string' && /^data:[^;]+;base64,/i.test(value);
+        return typeof value === 'string' && /^data:[^,]*;base64,/i.test(value);
     }
 
     function mimeToExtension(mime) {
@@ -438,7 +438,7 @@
     }
 
     function dataUrlToParts(dataUrl) {
-        const match = String(dataUrl).match(/^data:([^;]+);base64,(.+)$/i);
+        const match = String(dataUrl).match(/^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$/i);
         if (!match) throw new Error('Formato de archivo no compatible para la nube.');
         const mime = match[1].toLowerCase();
         const base64 = match[2];
@@ -518,7 +518,7 @@
         const result = await client.storage.from(CONFIG.assetBucket).upload(path, parts.bytes, {
             contentType: parts.mime,
             cacheControl: '3600',
-            upsert: false
+            upsert: true
         });
 
         if (result.error && !/duplicate|already exists|exists/i.test(String(result.error.message || ''))) {
@@ -536,7 +536,16 @@
 
         const client = getSupabaseClient();
         const result = await client.storage.from(CONFIG.assetBucket).download(asset.path);
-        if (result.error) throw result.error;
+        if (result.error) {
+            const signed = await client.storage.from(CONFIG.assetBucket).createSignedUrl(asset.path, 3600);
+            if (signed.error || !signed.data || !signed.data.signedUrl) throw result.error;
+            const resp = await fetch(signed.data.signedUrl);
+            if (!resp.ok) throw result.error;
+            const buf2 = await resp.arrayBuffer();
+            const url2 = arrayBufferToDataUrl(buf2, asset.mime);
+            downloadCache.set(ref, url2);
+            return url2;
+        }
 
         const buffer = await result.data.arrayBuffer();
         const dataUrl = arrayBufferToDataUrl(buffer, asset.mime);
