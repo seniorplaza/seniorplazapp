@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261212-otros2';
+const VERSION = '20261213-iconos';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -25,8 +25,9 @@ const SHELL = [
     'manifest.json',
     'js/core/app-bootstrap-globals.js?v=20261212-inicio-scroll2',
     'js/core/cargador-perezoso.js?v=20261210-lazy',
+    'css/core/material-symbols-local.css?v=20261213-iconos',
     'css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1',
-    'js/core/fonts-ready-class.js?v=20261211-hub2',
+    'js/core/fonts-ready-class.js?v=20261213-iconos',
     'css/core/app-base-and-gym.css?v=20261212-inicio-scroll3',
     'css/tailwind-precompilado.css?v=20261210-tailwind',
     'js/core/embed-view-toggle.js?v=20261210-cache1',

@@ -10,8 +10,7 @@
         document.documentElement.classList.add('fonts-loaded');
     }
     if (document.fonts && document.fonts.load) {
-        document.fonts.load('24px "Material Symbols Rounded"').then(listo, listo);
-        document.fonts.ready.then(listo);
+        document.fonts.load('24px "Material Symbols Rounded Local"').then(listo, listo);
     }
     setTimeout(listo, 2500);
 })();
