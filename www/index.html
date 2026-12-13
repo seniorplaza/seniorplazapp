@@ -16,7 +16,19 @@
         // archivos ya son locales; si el WebView no lo soporta o falla,
         // se ignora en silencio y la app funciona igual.
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+            var _swControlaba = !!navigator.serviceWorker.controller, _swRecargando = false;
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                // Versión nueva activada con la página abierta: recargar una
+                // vez para no seguir con el código viejo en memoria.
+                if (_swControlaba && !_swRecargando) { _swRecargando = true; location.reload(); }
+            });
             navigator.serviceWorker.register('sw.js?v=20261210-ocultar-donacion', { updateViaCache: 'none' })
+                .then(function (reg) {
+                    reg.update();
+                    document.addEventListener('visibilitychange', function () {
+                        if (document.visibilityState === 'visible') reg.update();
+                    });
+                })
                 .catch(function () { /* sin caché, sin problema */ });
         }
     </script>
@@ -7003,7 +7015,7 @@
     </div>
 
     <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261210-lazy"></script>
-    <script defer src="js/features/agenda/compra.js?v=20261213-secciones"></script>
+    <script defer src="js/features/agenda/compra.js?v=20261213-secciones2"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
     <div id="modalEstadisticasHabito"
