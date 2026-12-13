@@ -605,28 +605,40 @@
     if(!superSel){
       var todos=datos();
       var tarjetas=[{id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}].concat(supers());
-      var g='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;">';
-      tarjetas.forEach(function(sp){
+      function tarjetaSuper(sp,grande){
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
         var pendS=suyos.filter(function(x){return !x.comprado;});
         var totS=pendS.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-        g+='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:22px;background:rgba(255,255,255,.9);padding:2.5px;box-sizing:border-box;box-shadow:0 14px 34px rgba(0,0,0,.45);"><div style="position:relative;width:100%;height:100%;border-radius:19.5px;overflow:hidden;background:#0f172a;">';
-        g+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
-        g+=fotoPintable(sp.foto)?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:64px;">storefront</span></div>';
-        g+='<div style="position:absolute;left:0;right:0;bottom:0;padding:44px 16px 15px;background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
-        g+='<div style="color:#fff;font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:.04em;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.6);">'+esc(sp.nombre)+'</div>';
-        g+='<div style="color:#fb923c;font-weight:900;font-size:15px;margin-top:4px;">'+(totS?eur(totS):pendS.length+' producto/s')+'</div>';
-        if(totS) g+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' producto/s</div>';
-        g+='</div></button>';
-        {
-          g+='<div class="compra-super-acciones" style="position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">';
-          g+='<button onclick="compraEditarSuper(\''+sp.id+'\')" title="Editar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.4);color:#e2e8f0;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
-          if(sp.id!=='general') g+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:34px;height:34px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
-          g+='</div>';
-        }
-        g+='</div></div>';
+        var radio=grande?22:16, radioIn=grande?19.5:14;
+        var t='<div class="compra-super-card" data-super="'+sp.id+'" style="position:relative;aspect-ratio:1/1;border-radius:'+radio+'px;background:rgba(255,255,255,.9);padding:2.5px;box-sizing:border-box;box-shadow:0 14px 34px rgba(0,0,0,.45);"><div style="position:relative;width:100%;height:100%;border-radius:'+radioIn+'px;overflow:hidden;background:#0f172a;">';
+        t+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
+        t+=fotoPintable(sp.foto)?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:'+(grande?64:32)+'px;">storefront</span></div>';
+        t+='<div style="position:absolute;left:0;right:0;bottom:0;padding:'+(grande?'44px 16px 15px':'22px 8px 8px')+';background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
+        t+='<div style="color:#fff;font-weight:900;font-size:'+(grande?17:11)+'px;text-transform:uppercase;letter-spacing:.04em;line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(sp.nombre)+'</div>';
+        t+='<div style="color:#fb923c;font-weight:900;font-size:'+(grande?15:11)+'px;margin-top:'+(grande?4:2)+'px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(totS?eur(totS):pendS.length+' producto/s')+'</div>';
+        if(totS) t+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' producto/s</div>';
+        t+='</div></button>';
+        var btn=grande?34:26;
+        t+='<div class="compra-super-acciones" style="position:absolute;top:'+(grande?10:6)+'px;right:'+(grande?10:6)+'px;display:flex;gap:6px;z-index:2;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;">';
+        t+='<button onclick="compraEditarSuper(\''+sp.id+'\')" title="Editar" style="width:'+btn+'px;height:'+btn+'px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(148,163,184,.4);color:#e2e8f0;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">edit</span></button>';
+        if(sp.id!=='general') t+='<button onclick="compraBorrarSuper(\''+sp.id+'\')" title="Borrar" style="width:'+btn+'px;height:'+btn+'px;border-radius:11px;cursor:pointer;background:rgba(2,6,23,.72);backdrop-filter:blur(6px);border:1px solid rgba(239,68,68,.45);color:#f87171;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:17px;">delete</span></button>';
+        t+='</div></div></div>';
+        return t;
+      }
+      var conLista=[],sinLista=[];
+      tarjetas.forEach(function(sp){
+        var pendS=todos.filter(function(x){return superDe(x)===sp.id&&!x.comprado;});
+        (pendS.length?conLista:sinLista).push(sp);
       });
-      g+='<button onclick="compraNuevoSuper()" style="aspect-ratio:1/1;border-radius:22px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14px;"><span class="material-symbols-rounded" style="font-size:40px;">add_business</span>Nuevo supermercado</button>';
+      var g='';
+      if(conLista.length){
+        g+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;">';
+        conLista.forEach(function(sp){ g+=tarjetaSuper(sp,true); });
+        g+='</div>';
+      }
+      g+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;'+(conLista.length?'margin-top:14px;':'')+'">';
+      sinLista.forEach(function(sp){ g+=tarjetaSuper(sp,false); });
+      g+='<button onclick="compraNuevoSuper()" style="aspect-ratio:1/1;border-radius:16px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:11px;padding:6px;text-align:center;"><span class="material-symbols-rounded" style="font-size:28px;">add_business</span>Nuevo supermercado</button>';
       g+='</div>';
       cont.innerHTML=g; activarLongPress(cont); return;
     }
