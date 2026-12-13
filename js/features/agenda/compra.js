@@ -59,6 +59,31 @@
   // precio web. Si aparece una fuente viable, registrarla aquí por súper
   // (nombre normalizado -> función async (consulta)=>[{nombre,precio}]).
   var FUENTES_PRECIO_WEB={'la lupa':null,'aldi':null,'dia':null,'mercadona':null,'e leclerc':null,'e.leclerc':null,'lidl':null};
+
+  // Cadenas conocidas de España: [nombre, slug de catálogo o null].
+  // Catálogos completos con precios reales de internet (dic 2026:
+  // Mercadona de su tienda online; resto vía QuéFalta), en
+  // data/catalogo-<slug>.json y cargados perezosamente solo al buscar
+  // en esa cadena. Sin slug = aún sin catálogo online fiable: pasillos
+  // genéricos + precios aprendidos/aprox., nunca inventados.
+  var CADENAS=[['Mercadona','mercadona'],['Lidl','lidl'],['Aldi','aldi'],['Día','dia'],['E. Leclerc',null],['La Lupa',null],['Carrefour','carrefour'],['Alcampo','alcampo'],['Eroski','eroski'],['Consum','consum'],['Alimerka',null],['Gadis','gadis'],['AhorraMás','ahorramas'],['Froiz','froiz'],['BM','bm'],['Caprabo','caprabo'],['Bon Preu','bonpreu'],['Condis','condis'],['HiperDino','hiperdino'],['El Jamón','eljamon'],['PlusFresc','plusfresc'],['Sorli','sorli'],['Covirán',null],['Ametller Origen','ametller'],['bonÀrea','bonarea'],['Hiperber','hiperber']];
+  function slugCatalogo(){
+    if(!superSel||superSel==='general') return null;
+    var n=normNombre(nombreSuper(superSel));
+    for(var i=0;i<CADENAS.length;i++){ if(normNombre(CADENAS[i][0])===n) return CADENAS[i][1]; }
+    return null;
+  }
+  var _catalogos={};
+  function cargarCatalogo(){
+    var slug=slugCatalogo(); if(!slug) return Promise.resolve([]);
+    if(!_catalogos[slug]){
+      _catalogos[slug]=fetch('data/catalogo-'+slug+'.json?v=20261213-catalogos')
+        .then(function(r){ return r.ok?r.json():[]; })
+        .then(function(d){ return (d||[]).map(function(x){ return {nombre:x[0],precio:x[1],cat:x[2]||'',_n:normNombre(x[0])}; }); })
+        .catch(function(){ return []; });
+    }
+    return _catalogos[slug];
+  }
   // Marcas propias por supermercado (nombre normalizado -> marcas) y marcas
   // de otros supermercados: en la lista de un súper no se sugieren productos
   // de marca de otro (ej. Carrefour en Mercadona) y los de marca propia van
@@ -242,6 +267,7 @@
     var promesas=[];
     if(typeof window._buscarAlimentosLocal==='function') promesas.push(window._buscarAlimentosLocal(q,60).catch(function(){return [];}));
     if(typeof fuenteWeb==='function') promesas.push(fuenteWeb(q).catch(function(){return [];}));
+    promesas.push(cargarCatalogo().catch(function(){return [];}));
     if(!promesas.length) return;
     Promise.all(promesas).then(function(partes){
       if(seq!==_sugSeq || !superSel) return;
@@ -261,9 +287,23 @@
           _grupo:propia?0:1,_orden:clave.indexOf(qn)===0?0:1,_len:nom.length});
       });
       extra.sort(function(a,b){ return a._grupo-b._grupo || a._orden-b._orden || a._len-b._len; });
-      var web=(partes[1]||[]).filter(function(s){return s&&s.nombre&&s.precio>0&&!vistos[normNombre(s.nombre)];})
+      var web=(typeof fuenteWeb==='function'?(partes[1]||[]):[]).filter(function(s){return s&&s.nombre&&s.precio>0&&!vistos[normNombre(s.nombre)];})
         .map(function(s){ return {nombre:s.nombre,precio:s.precio,detalle:'Precio web · '+nombreSuper(superSel)}; });
-      pintarSugerencias(lista.concat(web,extra.slice(0,Math.max(0,8-lista.length-web.length))));
+      // Catálogo completo de la cadena (alimentación, hogar, higiene,
+      // bazar...): precio real de internet dic 2026, etiquetado aprox.
+      var catalogo=partes[partes.length-1]||[], deCatalogo=[];
+      catalogo.forEach(function(x){
+        if(x._n.indexOf(qn)>-1 && x.precio>0 && !vistos[x._n]){
+          deCatalogo.push({nombre:x.nombre,precio:x.precio,aprox:true,
+            detalle:(x.cat?x.cat+' · ':'')+'precio aprox. en '+nombreSuper(superSel)+' · catálogo dic 2026',
+            _orden:x._n.indexOf(qn)===0?0:1,_len:x.nombre.length});
+        }
+      });
+      deCatalogo.sort(function(a,b){ return a._orden-b._orden || a._len-b._len; });
+      deCatalogo=deCatalogo.slice(0,8);
+      deCatalogo.forEach(function(x){ vistos[normNombre(x.nombre)]=1; });
+      extra=extra.filter(function(x){ return !vistos[normNombre(x.nombre)]; });
+      pintarSugerencias(lista.concat(deCatalogo,web,extra.slice(0,Math.max(0,10-lista.length-deCatalogo.length-web.length))));
     });
   }
   function activarBuscador(){
@@ -286,13 +326,13 @@
     fruta:['fruta','manzana','platano','banana','naranja','limon','pera','uva','fresa','fresas','melon','sandia','kiwi','mango','aguacate','tomate','lechuga','zanahoria','patata','cebolla','ajo','pimiento','calabacin','pepino','verdura','ensalada','brocoli','coliflor','espinacas','champinon','setas','berenjena','puerro','apio'],
     panaderia:['pan','bimbo','barra','croissant','magdalena','bolleria','tostada','panecillo','empanada','napolitana','ensaimada'],
     dulces:['chocolate','galleta','galletas','caramelo','chucheria','dulce','turron','bombon','azucar','miel','mermelada','nocilla','nutella','cacao','churros','helado de chocolate'],
-    refrigerados:['yogur griego','leche semidesnatada','leche entera','leche','yogur','yogurt','queso','mantequilla','huevo','huevos','nata','kefir','flan','natillas','margarina','cuajada','requeson'],
+    refrigerados:['yogur griego','leche semidesnatada','leche entera','leche','yogur','yogurt','queso','mantequilla','huevo','huevos','nata','kefir','flan','natillas','margarina','cuajada','requeson','noquis','gnocchi','pasta fresca','ravioli','tortellini','fideos frescos','masa de pizza','hojaldre','empanadillas frescas','salmon ahumado','anchoas','surimi','palitos de cangrejo','tofu','seitan','hummus','guacamole','ensaladilla','tortilla de patatas','gazpacho','salmorejo'],
     carne:['pollo','ternera','cerdo','carne','filete','filetes','hamburguesa','salchicha','chorizo','jamon','lomo','pavo','conejo','cordero','bacon','panceta','morcilla','salchichon','fuet','charcuteria','embutido'],
     pescado:['merluza','salmon','atun fresco','pescado','gamba','langostino','mejillon','calamar','pulpo','bacalao','dorada','lubina','sardina','boqueron','marisco'],
     despensa:['arroz','pasta','macarron','macarrones','espagueti','espaguetis','lenteja','lentejas','garbanzo','garbanzos','alubia','harina','aceite','vinagre','sal ','especias','conserva','atun','tomate frito','caldo','sopa','cereal','cereales','avena','cafe','te ','infusion','legumbre'],
     bebidas:['agua','refresco','cocacola','coca cola','zumo','cerveza','vino','bebida','cola','fanta','sprite','tonica','sidra','cava','batido','horchata'],
     congelados:['congelado','congelada','congelados','pizza','helado','croqueta','croquetas','empanadilla','verdura congelada','patatas fritas congeladas','nuggets'],
-    limpieza:['detergente','lavavajillas','lejia','limpieza','papel higienico','servilleta','bolsa de basura','suavizante','fregasuelos','estropajo','bayeta','champu','gel de bano','jabon','dentifrico','pasta de dientes','desodorante','higiene','perfumeria','colonia','crema'],
+    limpieza:['detergente','lavavajillas','lejia','limpieza','papel higienico','servilleta','bolsa de basura','suavizante','fregasuelos','estropajo','bayeta','champu','gel de bano','jabon','dentifrico','pasta de dientes','desodorante','higiene','perfumeria','colonia','crema','fregona','escoba','recogedor','cubo','mopa','plumero','ambientador','insecticida','papel de cocina','aluminio','film transparente','bolsas de basura','guantes','esponja','limpiacristales','desinfectante','quitamanchas','abrillantador','pastillas lavavajillas','antical','desatascador','panal','panales','toallitas','algodon','tiritas','compresas','tampones','maquinilla','afeitar','cuchillas','enjuague','hilo dental','cepillo'],
     preparadas:['comida preparada','plato preparado','listo para comer','ensaladilla','tortilla','gazpacho','salmorejo','hummus','guacamole','sushi','poke','burrito','wrap'],
     bazar:['sarten','olla','cacerola','toalla','sabana','ropa','camiseta','pantalon','zapatilla','juguete','libro','cuaderno','pila','pilas','lampara','herramienta','planta','maceta','deporte','bici','electrodomestico','cuchillo','plato','vaso','taza']
   };
@@ -323,7 +363,7 @@
         if(c&&texto.indexOf(c)>-1&&c.length>mejorLen){ mejor=sc; mejorLen=c.length; }
       });
     });
-    return mejor||secs.find(function(sc){return sc.id==='otros';})||secs[secs.length-1];
+    return mejor||secs.find(function(sc){return sc.id==='otros';})||secs.find(function(sc){return sc.id==='despensa'||sc.id==='ambiente';})||secs[0];
   }
   window.compraBuscarSeccion=function(input){
     var caja=document.getElementById('compra-busca-seccion-resultados'); if(!caja) return;
@@ -378,7 +418,8 @@
   function modalSuper(sp){
     modalFoto=sp?sp.foto||'':'';
     abrirModal(sp?'Editar supermercado':'Nuevo supermercado','storefront',
-      campoModal('compra-modal-nombre','Nombre del supermercado',sp?sp.nombre:'','Ej. E. Leclerc')+fotoModalHtml(modalFoto),
+      '<label style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Cadena conocida (pasillos y precios preparados)</span><select id="compra-modal-cadena" onchange="var n=document.getElementById(\'compra-modal-nombre\');if(this.value)n.value=this.value;" style="background:#0f172a;border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:15px;font-weight:700;outline:none;box-sizing:border-box;width:100%;margin:0;"><option value="">Otro / nombre libre…</option>'+CADENAS.map(function(c){return '<option value="'+esc(c[0])+'"'+(sp&&normNombre(sp.nombre)===normNombre(c[0])?' selected':'')+'>'+esc(c[0])+(c[1]?' · catálogo con precios':'')+'</option>';}).join('')+'</select></label>'
+      +campoModal('compra-modal-nombre','Nombre del supermercado',sp?sp.nombre:'','Ej. E. Leclerc')+fotoModalHtml(modalFoto),
       botonesModal(sp?("compraGuardarSuper('"+sp.id+"')"):'compraGuardarSuper()','Guardar'));
     var inp=document.getElementById('compra-modal-nombre');
     inp.addEventListener('keydown',function(e){ if(e.key==='Enter') window.compraGuardarSuper(sp?sp.id:undefined); });
@@ -582,7 +623,6 @@
         var col=totSec?sc.color:'#64748b';
         var esSiguiente=idx===idxSiguiente;
         h+='<button onclick="compraAbrirSeccion(\''+sc.id+'\')" style="position:relative;overflow:hidden;text-align:left;cursor:pointer;border-radius:20px;padding:16px 14px 14px;box-sizing:border-box;background:linear-gradient(160deg,'+col+(totSec?'38':'14')+',rgba(15,23,42,.85) 70%);border:'+(totSec?'2px solid '+sc.color:'1px solid rgba(100,116,139,.35)')+';color:#f1f5f9;opacity:'+(totSec?'1':'.5')+';'+(totSec?'box-shadow:0 0 0 1px '+sc.color+'55,0 6px 18px -8px '+sc.color+';':'')+(esSiguiente?'animation:compraPasilloPulso 1.8s ease-in-out infinite;':'')+'">';
-        h+='<span aria-hidden="true" class="material-symbols-rounded" style="position:absolute;right:-10px;bottom:-14px;font-size:82px;line-height:1;color:'+col+';opacity:.13;pointer-events:none;">'+sc.icono+'</span>';
         h+='<span style="position:absolute;top:10px;right:10px;z-index:2;min-width:24px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:99px;display:flex;align-items:center;justify-content:center;background:'+(totSec?sc.color:'rgba(100,116,139,.35)')+';color:'+(totSec?'#0f172a':'#94a3b8')+';font-weight:900;font-size:12px;">'+(idx+1)+'</span>';
         h+='<span class="material-symbols-rounded" style="font-size:34px;color:'+col+';display:block;position:relative;z-index:1;">'+sc.icono+'</span>';
         h+='<span style="display:block;font-weight:900;font-size:15px;line-height:1.2;margin-top:8px;position:relative;z-index:1;">'+esc(sc.nombre)+(esSiguiente?' <span style="font-size:10px;letter-spacing:.06em;color:'+sc.color+';">· SIGUIENTE</span>':'')+'</span>';
