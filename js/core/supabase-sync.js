@@ -470,11 +470,48 @@
 
     function parseAssetRef(ref) {
         if (typeof ref !== 'string' || ref.indexOf(CONFIG.assetPrefix) !== 0) return null;
-        const parts = ref.slice(CONFIG.assetPrefix.length).split('|');
-        return {
-            path: decodeURIComponent(parts[0] || ''),
-            mime: decodeURIComponent(parts[1] || 'application/octet-stream')
+        let resto = ref.slice(CONFIG.assetPrefix.length);
+        // Referencias que pasaron por HTML/CSS pueden traer el separador
+        // codificado (%7C) o doble codificacion de la ruta.
+        const parts = resto.split(/\||%7C/i);
+        const dec = function (v) {
+            let out = String(v || '');
+            for (let i = 0; i < 2; i += 1) {
+                try { const d = decodeURIComponent(out); if (d === out) break; out = d; }
+                catch (e) { break; }
+            }
+            return out;
         };
+        return {
+            path: dec(parts[0]).replace(/^\/+/, ''),
+            mime: dec(parts[1] || 'application/octet-stream')
+        };
+    }
+
+    // Sesion lista de verdad antes de pedir al bucket privado: crear el
+    // cliente no basta, supabase-js restaura la sesion de forma asincrona
+    // y una descarga inmediata sale como anonimo y el RLS la rechaza.
+    // En la APK eso dejaba todas las fotos sbasset rotas aunque hubiera
+    // sesion guardada. Se espera getSession y, si caduco, se refresca.
+    async function sesionLista() {
+        await ensureSupabaseLibrary();
+        const client = getSupabaseClient();
+        if (!client) throw new Error('Supabase no disponible');
+        if (activeSession && activeSession.access_token) return activeSession;
+        const conTimeout = function (promesa, ms) {
+            return Promise.race([promesa, new Promise(function (_, rej) {
+                setTimeout(function () { rej(new Error('timeout sesion')); }, ms);
+            })]);
+        };
+        try {
+            const r = await conTimeout(client.auth.getSession(), 8000);
+            if (r && r.data && r.data.session) { activeSession = r.data.session; activeUser = r.data.session.user || activeUser; return activeSession; }
+        } catch (e) { /* se intenta refrescar */ }
+        try {
+            const r2 = await conTimeout(client.auth.refreshSession(), 8000);
+            if (r2 && r2.data && r2.data.session) { activeSession = r2.data.session; activeUser = r2.data.session.user || activeUser; return activeSession; }
+        } catch (e) { /* sin sesion */ }
+        return null;
     }
 
     async function walkAsync(value, mapper) {
@@ -534,23 +571,56 @@
         const asset = parseAssetRef(ref);
         if (!asset || !asset.path) throw new Error('Referencia de archivo cloud no valida.');
 
+        const sesion = await sesionLista();
         const client = getSupabaseClient();
-        const result = await client.storage.from(CONFIG.assetBucket).download(asset.path);
-        if (result.error) {
+        let ultimoError = null;
+
+        // Via principal: cliente supabase-js ya con sesion restaurada.
+        try {
+            const result = await client.storage.from(CONFIG.assetBucket).download(asset.path);
+            if (result.error) throw result.error;
+            const buffer = await result.data.arrayBuffer();
+            const dataUrl = arrayBufferToDataUrl(buffer, asset.mime);
+            downloadCache.set(ref, dataUrl);
+            return dataUrl;
+        } catch (e) { ultimoError = e; }
+
+        // Respaldo: REST de Storage directo con el token de sesion.
+        // No depende del estado interno del cliente (locks/inicializacion
+        // en el WebView de la APK), que era el punto fragil.
+        if (sesion && sesion.access_token) {
+            try {
+                const ruta = asset.path.split('/').map(encodeURIComponent).join('/');
+                const resp = await fetch(CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
+                    headers: {
+                        apikey: CONFIG.publishableKey,
+                        Authorization: 'Bearer ' + sesion.access_token
+                    }
+                });
+                if (!resp.ok) throw new Error('Storage ' + resp.status);
+                const buf = await resp.arrayBuffer();
+                const url = arrayBufferToDataUrl(buf, asset.mime);
+                downloadCache.set(ref, url);
+                return url;
+            } catch (e) { ultimoError = e; }
+        }
+
+        // Ultimo recurso: URL firmada (absoluta o relativa).
+        try {
             const signed = await client.storage.from(CONFIG.assetBucket).createSignedUrl(asset.path, 3600);
-            if (signed.error || !signed.data || !signed.data.signedUrl) throw result.error;
-            const resp = await fetch(signed.data.signedUrl);
-            if (!resp.ok) throw result.error;
-            const buf2 = await resp.arrayBuffer();
+            if (signed.error || !signed.data || !signed.data.signedUrl) throw signed.error || ultimoError;
+            const firmada = /^https?:\/\//i.test(signed.data.signedUrl)
+                ? signed.data.signedUrl
+                : CONFIG.supabaseUrl + '/storage/v1' + (signed.data.signedUrl.charAt(0) === '/' ? '' : '/') + signed.data.signedUrl;
+            const resp2 = await fetch(firmada);
+            if (!resp2.ok) throw new Error('Firmada ' + resp2.status);
+            const buf2 = await resp2.arrayBuffer();
             const url2 = arrayBufferToDataUrl(buf2, asset.mime);
             downloadCache.set(ref, url2);
             return url2;
-        }
+        } catch (e) { ultimoError = e; }
 
-        const buffer = await result.data.arrayBuffer();
-        const dataUrl = arrayBufferToDataUrl(buffer, asset.mime);
-        downloadCache.set(ref, dataUrl);
-        return dataUrl;
+        throw ultimoError || new Error('No pude descargar la foto de Supabase');
     }
 
     async function serializeSnapshotForCloud(snapshot, userId) {
@@ -608,9 +678,11 @@
                     if (el.getAttribute(attr) === valor) el.setAttribute(attr, dataUrl);
                     if (el.style) el.style.visibility = visibilidadPrevia || '';
                 }).catch(function () {
-                    // Sin sesion/red todavia: se reintenta en el barrido
-                    // periodico y al volver la conexion, sin icono roto.
+                    // Sin sesion/red todavia: restaurar visibilidad y
+                    // reintentar pronto; el barrido periodico sigue.
                     sbassetEnCurso.delete(el);
+                    if (el.style) el.style.visibility = visibilidadPrevia || '';
+                    setTimeout(function () { resolverElementoSbasset(el); }, 4000);
                 });
                 return;
             }
@@ -646,13 +718,45 @@
             childList: true, subtree: true,
             attributes: true, attributeFilter: ['src', 'poster', 'href', 'style']
         });
-        window.addEventListener('online', function () { barrerSbassets(document); });
+        window.addEventListener('online', function () { barrerSbassets(document); reembeberSbassetsLocales(); });
         setInterval(function () { barrerSbassets(document); }, 15000);
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', iniciarResolutorGlobalSbasset);
     } else {
         iniciarResolutorGlobalSbasset();
+    }
+
+    // Re-embebido local: si el snapshot guardado en el dispositivo aun
+    // contiene referencias sbasset:// (la bajada no pudo restaurarlas),
+    // se descargan ahora con la sesion lista y se sustituyen por data:
+    // en la copia LOCAL, repintando la UI. La nube no se toca y los
+    // datos no cambian de contenido: es la misma foto, ya cargable sin
+    // depender del resolvedor al pintar. Si el snapshot cambia mientras
+    // se descarga (David edita), no se escribe encima: se reintentara.
+    let reembebiendo = false;
+    async function reembeberSbassetsLocales() {
+        if (reembebiendo || applyingRemote || !activeUser) return;
+        reembebiendo = true;
+        try {
+            const snapshot = await readLocalSnapshotFromDb();
+            if (!hasUsableSnapshot(snapshot)) return;
+            const antes = JSON.stringify(snapshot);
+            if (antes.indexOf(CONFIG.assetPrefix) === -1) return;
+            const restaurado = await restoreSnapshotFromCloud(snapshot);
+            const despues = JSON.stringify(restaurado);
+            if (despues === antes) return;
+            const actual = await readLocalSnapshotFromDb();
+            if (JSON.stringify(actual) !== antes) return;
+            await writeLocalSnapshotToDb(restaurado);
+            if (typeof window.cargarDatos === 'function') await window.cargarDatos();
+            if (typeof window.calculate === 'function') { try { window.calculate(); } catch (e) {} }
+            barrerSbassets(document);
+        } catch (e) {
+            // Se reintenta al volver la conexion / proxima sesion.
+        } finally {
+            reembebiendo = false;
+        }
     }
 
     async function fetchRemoteSnapshotRow() {
@@ -968,6 +1072,8 @@
         setStatus('syncing', 'Sesion iniciada', 'Conectando el dispositivo con Supabase...');
         await subscribeToRealtime();
         await runInitialSync();
+        reembeberSbassetsLocales();
+        barrerSbassets(document);
     }
 
     async function sendOtp(button) {
