@@ -371,11 +371,11 @@
     var caja=document.getElementById('compra-busca-seccion-resultados'); if(!caja) return;
     var q=normNombre(input.value);
     if(q.length<2){ caja.innerHTML=''; caja.style.display='none'; return; }
-    var res=datos().filter(function(x){return superDe(x)===superSel&&!x.comprado&&normNombre(x.nombre).indexOf(q)>-1;}).slice(0,8);
+    var res=datos().filter(function(x){return superDe(x)===superSel&&normNombre(x.nombre).indexOf(q)>-1;}).sort(function(a,b){return (a.comprado?1:0)-(b.comprado?1:0);}).slice(0,8);
     caja.style.display='flex';
     caja.innerHTML=res.length?res.map(function(x){
       var sc=seccionDeItem(x);
-      return '<button type="button" onclick="compraAbrirSeccion(\''+sc.id+'\')" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;padding:11px 14px;border-radius:13px;cursor:pointer;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.28);color:#f1f5f9;"><span class="material-symbols-rounded" style="font-size:20px;color:'+sc.color+';">'+sc.icono+'</span><span style="flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(x.nombre)+'</span><span style="color:'+sc.color+';font-weight:800;font-size:12px;flex-shrink:0;">'+esc(sc.nombre)+'</span></button>';
+      return '<button type="button" onclick="compraAbrirSeccion(\''+sc.id+'\','+(x.comprado?'\'comprado\'':'\'pendiente\'')+')" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;padding:11px 14px;border-radius:13px;cursor:pointer;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.28);color:#f1f5f9;"><span class="material-symbols-rounded" style="font-size:20px;color:'+sc.color+';">'+sc.icono+'</span><span style="flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(x.nombre)+'</span><span style="color:'+sc.color+';font-weight:800;font-size:12px;flex-shrink:0;">'+esc(sc.nombre)+(x.comprado?' · ✓ cogido':'')+'</span></button>';
     }).join(''):'<div style="color:#94a3b8;font-size:13px;padding:8px 4px;">Nada en tu cesta con ese nombre</div>';
   };
 
@@ -433,8 +433,8 @@
     else supers().push({id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:modalFoto});
     cerrarModal(); guardar(); renderCompra();
   };
-  window.compraSetTab=function(t){ tab=t; seccionSel=null; renderCompra(); };
-  window.compraAbrirSeccion=function(id){ seccionSel=id; renderCompra(); };
+  window.compraSetTab=function(t){ tab=t; renderCompra(); };
+  window.compraAbrirSeccion=function(id,t){ seccionSel=id; if(t) tab=t; renderCompra(); };
   window.compraVolverSecciones=function(){ seccionSel=null; renderCompra(); };
   window.compraAnadir=function(){
     var nombre=document.getElementById('compra-nombre').value.trim(); if(!nombre) return;
@@ -613,9 +613,12 @@
     var lista=tab==='pendiente'?pend:comp;
     var h='';
     h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button onclick="compraVolverSupers()" title="Volver a supermercados" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button><div style="color:#f1f5f9;font-weight:900;font-size:19px;">'+esc(nombreSuper(superSel))+'</div></div>';
+    var enSeccion=seccionSel&&seccionSel!=='todas';
+    var pendCount=enSeccion?pend.filter(function(x){return seccionDeItem(x).id===seccionSel;}).length:pend.length;
+    var compCount=enSeccion?comp.filter(function(x){return seccionDeItem(x).id===seccionSel;}).length:comp.length;
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">';
-    h+='<button onclick="compraSetTab(\'pendiente\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='pendiente'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='pendiente'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='pendiente'?'#2dd4bf':'#94a3b8')+';">Cesta · '+pend.length+'</button>';
-    h+='<button onclick="compraSetTab(\'comprado\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='comprado'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='comprado'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='comprado'?'#2dd4bf':'#94a3b8')+';">Comprado · '+comp.length+'</button>';
+    h+='<button onclick="compraSetTab(\'pendiente\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='pendiente'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='pendiente'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='pendiente'?'#2dd4bf':'#94a3b8')+';">Cesta · '+pendCount+'</button>';
+    h+='<button onclick="compraSetTab(\'comprado\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='comprado'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='comprado'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='comprado'?'#2dd4bf':'#94a3b8')+';">Comprado · '+compCount+'</button>';
     h+='</div>';
     var totalEst=items.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
     var sinPrecio=items.some(function(x){return !x.precio;});
@@ -656,18 +659,18 @@
     } else {
       h+='<div id="compra-form-slot" style="margin-top:14px;"></div>';
       var listaVista=lista, tituloSec='';
-      if(tab==='pendiente'&&seccionSel&&seccionSel!=='todas'){
+      if(seccionSel&&seccionSel!=='todas'){
         var scSel=seccionesDe(superSel).find(function(sc){return sc.id===seccionSel;});
-        listaVista=pend.filter(function(x){return seccionDeItem(x).id===seccionSel;});
+        listaVista=(tab==='pendiente'?pend:comp).filter(function(x){return seccionDeItem(x).id===seccionSel;});
         tituloSec=scSel?scSel.nombre:'';
         h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;"><button onclick="compraVolverSecciones()" title="Volver a pasillos" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button>';
         if(scSel) h+='<span class="material-symbols-rounded" style="font-size:26px;color:'+scSel.color+';">'+scSel.icono+'</span>';
-        h+='<div style="color:#f1f5f9;font-weight:900;font-size:17px;">'+esc(tituloSec)+'</div><div style="color:#94a3b8;font-size:12px;font-weight:700;">'+listaVista.length+' por coger</div></div>';
+        h+='<div style="color:#f1f5f9;font-weight:900;font-size:17px;">'+esc(tituloSec)+'</div><div style="color:#94a3b8;font-size:12px;font-weight:700;">'+listaVista.length+(tab==='pendiente'?' por coger':' cogido/s')+'</div></div>';
       } else if(tab==='pendiente'&&seccionSel==='todas'){
         h+='<div style="display:flex;align-items:center;gap:10px;margin-top:14px;"><button onclick="compraVolverSecciones()" title="Volver a pasillos" style="width:36px;height:36px;border-radius:12px;cursor:pointer;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.35);color:#2dd4bf;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:20px;">arrow_back</span></button><div style="color:#f1f5f9;font-weight:900;font-size:17px;">Toda la cesta</div><div style="color:#2dd4bf;font-weight:900;font-size:15px;margin-left:auto;">'+(totalEst?((aproxAlguno?'~':'')+eur(totalEst)):'')+'</div></div>';
       }
       if(!listaVista.length){
-        h+='<div style="margin-top:14px;text-align:center;padding:44px 16px;color:#64748b;background:rgba(15,23,42,.55);border:1px solid rgba(100,116,139,.28);border-radius:22px;box-sizing:border-box;"><span class="material-symbols-rounded" style="font-size:48px;display:block;margin:0 auto 10px;opacity:.6;">shopping_cart</span><div style="font-size:14px;">'+(tab==='pendiente'?(tituloSec?'Nada por coger en este pasillo':'No tienes nada por comprar'):'Aún no has comprado nada')+'</div></div>';
+        h+='<div style="margin-top:14px;text-align:center;padding:44px 16px;color:#64748b;background:rgba(15,23,42,.55);border:1px solid rgba(100,116,139,.28);border-radius:22px;box-sizing:border-box;"><span class="material-symbols-rounded" style="font-size:48px;display:block;margin:0 auto 10px;opacity:.6;">shopping_cart</span><div style="font-size:14px;">'+(tab==='pendiente'?(tituloSec?'Nada por coger en este pasillo':'No tienes nada por comprar'):(tituloSec?'Nada cogido en este pasillo':'Aún no has comprado nada'))+'</div></div>';
       } else {
         h+='<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">';
         listaVista.forEach(function(x){ h+=tarjetaItem(x,movil); });
