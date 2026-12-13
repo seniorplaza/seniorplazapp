@@ -160,12 +160,13 @@
     };
 
     // Búsqueda en memoria — mismo criterio y orden que la versión anterior.
-    window._buscarAlimentosLocal = function (q) {
+    window._buscarAlimentosLocal = function (q, limite) {
         return cargarCatalogo().then(function (datos) {
             var qLow = q.toLowerCase().trim();
             var palabras = qLow.split(/\s+/).filter(Boolean);
             var resultados = [];
-            for (var i = 0; i < datos.length && resultados.length < 8; i++) {
+            var max = Math.max(1, Math.min(60, limite || 8));
+            for (var i = 0; i < datos.length && resultados.length < max; i++) {
                 var nombre = (datos[i].n || '').toLowerCase();
                 if (palabras.every(function (p) { return nombre.includes(p); })) {
                     resultados.push(datos[i]);
