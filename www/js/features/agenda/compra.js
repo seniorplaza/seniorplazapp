@@ -6,7 +6,7 @@
   var superSel=null;
   var seccionSel=null;
   function esMovil(){ return !!((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||window.matchMedia('(max-width:640px)').matches); }
-  function supers(){ if(!window.agendaData) datos(); if(!Array.isArray(window.agendaData.compraSupermercados)) window.agendaData.compraSupermercados=[]; return window.agendaData.compraSupermercados; }
+  function supers(){ if(!window.agendaData||!Array.isArray(window.agendaData.compraSupermercados)) return []; return window.agendaData.compraSupermercados; }
   function superDe(x){ return x.superId||'general'; }
   function nombreSuper(id){ if(id==='general') return 'General'; var sp=supers().find(function(y){return y.id===id;}); return sp?sp.nombre:'General'; }
   // Al navegar dentro de Compra (entrar en super/seccion o volver), arriba
@@ -450,7 +450,7 @@
     var nombre=document.getElementById('compra-modal-nombre').value.trim(); if(!nombre){ document.getElementById('compra-modal-nombre').focus(); return; }
     if(id==='general'){ window.agendaData.compraGeneralFoto=modalFoto; }
     else if(id){ var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; sp.nombre=nombre; sp.foto=modalFoto; }
-    else supers().push({id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:modalFoto});
+    else { if(!Array.isArray(window.agendaData.compraSupermercados)) window.agendaData.compraSupermercados=[]; window.agendaData.compraSupermercados.push({id:'sup'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:nombre,foto:modalFoto}); }
     cerrarModal(); guardar(); renderCompra();
   };
   window.compraSetTab=function(t){ tab=t; renderCompra(); };
@@ -605,6 +605,8 @@
     if(!superSel){
       var todos=datos();
       var tarjetas=[{id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}].concat(supers());
+      var _idsConocidos={general:1}; tarjetas.forEach(function(sp){_idsConocidos[sp.id]=1;});
+      todos.forEach(function(x){ var sid=superDe(x); if(!_idsConocidos[sid]){ _idsConocidos[sid]=1; tarjetas.push({id:sid,nombre:'Supermercado',foto:''}); } });
       function tarjetaSuper(sp,grande){
         var suyos=todos.filter(function(x){return superDe(x)===sp.id;});
         var pendS=suyos.filter(function(x){return !x.comprado;});

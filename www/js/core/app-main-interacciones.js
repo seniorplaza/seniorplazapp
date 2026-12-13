@@ -6942,8 +6942,20 @@
                     if (Array.isArray(datos.agendaData.habitos)) window.agendaData.habitos = datos.agendaData.habitos;
                     if (Array.isArray(datos.agendaData.tareasRecurrentes)) window.agendaData.tareasRecurrentes = datos.agendaData.tareasRecurrentes;
                     if (Array.isArray(datos.agendaData.tareas)) window.agendaData.tareas = datos.agendaData.tareas;
-                    if (Array.isArray(datos.agendaData.compra)) window.agendaData.compra = datos.agendaData.compra;
-                    if (Array.isArray(datos.agendaData.compraSupermercados)) window.agendaData.compraSupermercados = datos.agendaData.compraSupermercados;
+                    // Fusion, nunca sustitucion a vacio: una copia sin
+                    // supermercados/productos no debe borrar los locales.
+                    if (Array.isArray(datos.agendaData.compra)) {
+                        const _porId = {};
+                        (window.agendaData.compra || []).forEach(x => { if (x && x.id) _porId[x.id] = x; });
+                        datos.agendaData.compra.forEach(x => { if (x && x.id) _porId[x.id] = x; });
+                        window.agendaData.compra = Object.values(_porId);
+                    }
+                    if (Array.isArray(datos.agendaData.compraSupermercados)) {
+                        const _porId = {};
+                        (window.agendaData.compraSupermercados || []).forEach(x => { if (x && x.id) _porId[x.id] = x; });
+                        datos.agendaData.compraSupermercados.forEach(x => { if (x && x.id) _porId[x.id] = x; });
+                        window.agendaData.compraSupermercados = Object.values(_porId);
+                    }
                     if (typeof datos.agendaData.compraGeneralFoto === 'string') window.agendaData.compraGeneralFoto = datos.agendaData.compraGeneralFoto;
                     if (datos.agendaData.compraPrecios && typeof datos.agendaData.compraPrecios === 'object' && !Array.isArray(datos.agendaData.compraPrecios)) window.agendaData.compraPrecios = datos.agendaData.compraPrecios;
                     if (typeof window.renderCompra === 'function') window.renderCompra();
