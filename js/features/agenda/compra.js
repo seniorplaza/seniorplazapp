@@ -9,8 +9,28 @@
   function supers(){ if(!window.agendaData) datos(); if(!Array.isArray(window.agendaData.compraSupermercados)) window.agendaData.compraSupermercados=[]; return window.agendaData.compraSupermercados; }
   function superDe(x){ return x.superId||'general'; }
   function nombreSuper(id){ if(id==='general') return 'General'; var sp=supers().find(function(y){return y.id===id;}); return sp?sp.nombre:'General'; }
-  window.compraAbrirSuper=function(id){ superSel=id; seccionSel=null; tab='pendiente'; renderCompra(); };
-  window.compraVolverSupers=function(){ superSel=null; seccionSel=null; renderCompra(); };
+  // Al navegar dentro de Compra (entrar en super/seccion o volver), arriba
+  // del todo: si no, se hereda el scroll de la vista anterior (p. ej. el
+  // pasillo de abajo que se toco) y el titulo queda tapado bajo la cabecera.
+  var _genArriba=0;
+  function irArriba(){
+    var gen=++_genArriba;
+    function arriba(){
+      if(gen!==_genArriba) return;
+      try{ window.scrollTo({top:0,left:0,behavior:'instant'}); }catch(e){ window.scrollTo(0,0); }
+      if(document.documentElement) document.documentElement.scrollTop=0;
+      if(document.body) document.body.scrollTop=0;
+      var main=document.querySelector('main'); if(main) main.scrollTop=0;
+    }
+    arriba();
+    requestAnimationFrame(function(){ arriba(); requestAnimationFrame(arriba); });
+    [60,150].forEach(function(ms){ setTimeout(arriba,ms); });
+  }
+  ['touchstart','wheel','keydown'].forEach(function(ev){
+    window.addEventListener(ev,function(){ _genArriba++; },{passive:true,capture:true});
+  });
+  window.compraAbrirSuper=function(id){ superSel=id; seccionSel=null; tab='pendiente'; renderCompra(); irArriba(); };
+  window.compraVolverSupers=function(){ superSel=null; seccionSel=null; renderCompra(); irArriba(); };
   window.compraNuevoSuper=function(){ modalSuper(null); };
   window.compraFotoSuper=function(id,input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; var sp=supers().find(function(y){return y.id===id;}); if(!sp)return; procesarFoto(f,function(src){ sp.foto=src; guardar(); renderCompra(); }); };
   window.compraEditarSuper=function(id){
@@ -434,8 +454,8 @@
     cerrarModal(); guardar(); renderCompra();
   };
   window.compraSetTab=function(t){ tab=t; renderCompra(); };
-  window.compraAbrirSeccion=function(id,t){ seccionSel=id; if(t) tab=t; renderCompra(); };
-  window.compraVolverSecciones=function(){ seccionSel=null; renderCompra(); };
+  window.compraAbrirSeccion=function(id,t){ seccionSel=id; if(t) tab=t; renderCompra(); irArriba(); };
+  window.compraVolverSecciones=function(){ seccionSel=null; renderCompra(); irArriba(); };
   window.compraAnadir=function(){
     var nombre=document.getElementById('compra-nombre').value.trim(); if(!nombre) return;
     var precio=parseFloat(String(document.getElementById('compra-precio').value).replace(',','.'))||0;
