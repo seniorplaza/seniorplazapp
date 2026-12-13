@@ -37,8 +37,10 @@
   function procesarFoto(file,cb){
     if(!file){cb('');return;}
     var leer=(typeof window._leerImagenComprimida==='function')?window._leerImagenComprimida(file,600,0.6):Promise.resolve(null);
+    // Solo dataURL comprimida: viaja en la copia al bucket privado
+    // (sbasset) y vuelve igual en web/APK. La URL de Cloudinary que
+    // sobrescribia despues llegaba rota a la web en algunos logos.
     leer.then(function(src){ if(src) cb(src); });
-    if(typeof subirACloudinary==='function'){ subirACloudinary(file).then(function(url){ if(url) cb(url); }).catch(function(){}); }
   }
   window.compraFotoNueva=function(input){ var f=input.files&&input.files[0]; input.value=''; if(!f)return; procesarFoto(f,function(src){ fotoPendiente=src; var img=document.getElementById('compra-foto-preview'),ic=document.getElementById('compra-foto-icono'); if(img){img.src=src;img.style.display='block';} if(ic)ic.style.display='none'; }); };
   window.compraQuitarFotoNueva=function(){ fotoPendiente=''; var img=document.getElementById('compra-foto-preview'),ic=document.getElementById('compra-foto-icono'); if(img){img.src='';img.style.display='none';} if(ic)ic.style.display=''; };
@@ -446,7 +448,7 @@
     tab='pendiente'; compraQuitarFotoNueva(); guardar(); renderCompra();
     document.getElementById('compra-nombre').focus();
   };
-  window.compraToggle=function(id){ var it=datos().find(function(x){return x.id===id;}); if(!it)return; it.comprado=!it.comprado; it.compradoEn=it.comprado?Date.now():null; if(it.comprado){ aprenderPrecio(it.nombre,it.precio,superDe(it),it.compradoEn); it.precioAprox=false; } guardar(); renderCompra(); };
+  window.compraToggle=function(id){ var it=datos().find(function(x){return x.id===id;}); if(!it)return; it.comprado=!it.comprado; if(it.comprado){ if(typeof _playPopSound==='function') _playPopSound(); if(navigator.vibrate) navigator.vibrate([40,30,80]); } it.compradoEn=it.comprado?Date.now():null; if(it.comprado){ aprenderPrecio(it.nombre,it.precio,superDe(it),it.compradoEn); it.precioAprox=false; } guardar(); renderCompra(); };
   window.compraBorrar=function(id){ window.agendaData.compra=datos().filter(function(x){return x.id!==id;}); guardar(); renderCompra(); };
   window.compraEditar=function(id){
     var it=datos().find(function(x){return x.id===id;}); if(!it)return;
@@ -572,12 +574,12 @@
       }).catch(function(){ delete _sbassetEnCurso[ref]; });
     });
   }
-  function fotoPintable(foto){ return foto&&foto.indexOf('sbasset://')!==0?foto:''; }
+  function fotoPintable(foto){ return foto&&(/^(data:image\/|https:\/\/)/i.test(foto))?foto:''; }
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
     precios(); activarBuscador(); resolverFotosSbasset();
-    var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?(movil?'grid':'flex'):'none';
+    var form=document.getElementById('compra-form'); if(form&&cont.contains(form)) cont.parentNode.insertBefore(form,cont); if(form) form.style.display=superSel?(movil?'grid':'flex'):'none';
     if(!superSel) pintarSugerencias([]);
     if(!superSel){
       var todos=datos();
@@ -615,9 +617,9 @@
     h+='<button onclick="compraSetTab(\'pendiente\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='pendiente'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='pendiente'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='pendiente'?'#2dd4bf':'#94a3b8')+';">Cesta · '+pend.length+'</button>';
     h+='<button onclick="compraSetTab(\'comprado\')" style="padding:9px 16px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border:1px solid '+(tab==='comprado'?'rgba(45,212,191,.6)':'rgba(100,116,139,.3)')+';background:'+(tab==='comprado'?'rgba(45,212,191,.18)':'rgba(71,85,105,.12)')+';color:'+(tab==='comprado'?'#2dd4bf':'#94a3b8')+';">Comprado · '+comp.length+'</button>';
     h+='</div>';
-    var totalEst=pend.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-    var sinPrecio=pend.some(function(x){return !x.precio;});
-    var aproxAlguno=pend.some(function(x){return x.precioAprox&&x.precio;});
+    var totalEst=items.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
+    var sinPrecio=items.some(function(x){return !x.precio;});
+    var aproxAlguno=items.some(function(x){return x.precioAprox&&x.precio;});
     if(tab==='pendiente'&&!seccionSel){
       // Ruta por pasillos de esta cadena
       h+='<div style="margin-top:14px;padding:16px;border-radius:20px;background:linear-gradient(150deg,rgba(45,212,191,.16),rgba(15,23,42,.75) 65%);border:1px solid rgba(45,212,191,.3);box-sizing:border-box;">';
@@ -628,6 +630,7 @@
       h+='<input type="text" placeholder="Buscar en tu cesta: ¿en qué pasillo está?" autocomplete="off" oninput="compraBuscarSeccion(this)" style="width:100%;box-sizing:border-box;margin-top:12px;background:rgba(2,6,23,.55);border:1px solid rgba(45,212,191,.35);border-radius:13px;padding:12px 14px;color:#f1f5f9;font-size:15px;font-weight:600;outline:none;">';
       h+='<div id="compra-busca-seccion-resultados" style="display:none;flex-direction:column;gap:6px;margin-top:8px;"></div>';
       h+='</div>';
+      h+='<div id="compra-form-slot" style="margin-top:14px;"></div>';
       var secs=seccionesDe(superSel);
       var idxSiguiente=secs.findIndex(function(sc){return pend.some(function(x){return seccionDeItem(x).id===sc.id;});});
       h+='<style>@keyframes compraPasilloPulso{0%,100%{filter:brightness(1);}50%{filter:brightness(1.28);}}</style>';
@@ -651,6 +654,7 @@
       h+='<button onclick="compraAbrirSeccion(\'todas\')" style="width:100%;margin-top:12px;padding:13px;border-radius:15px;cursor:pointer;background:rgba(71,85,105,.15);border:1px solid rgba(100,116,139,.4);color:#cbd5e1;font-weight:800;font-size:14px;">Ver toda la cesta sin pasillos</button>';
       if(!pend.length) h+='<div style="margin-top:14px;text-align:center;padding:34px 16px;color:#64748b;background:rgba(15,23,42,.55);border:1px solid rgba(100,116,139,.28);border-radius:22px;box-sizing:border-box;"><span class="material-symbols-rounded" style="font-size:44px;display:block;margin:0 auto 10px;opacity:.6;">shopping_cart</span><div style="font-size:14px;">No tienes nada por comprar</div></div>';
     } else {
+      h+='<div id="compra-form-slot" style="margin-top:14px;"></div>';
       var listaVista=lista, tituloSec='';
       if(tab==='pendiente'&&seccionSel&&seccionSel!=='todas'){
         var scSel=seccionesDe(superSel).find(function(sc){return sc.id===seccionSel;});
@@ -670,7 +674,7 @@
         h+='</div>';
       }
     }
-    cont.innerHTML=h; activarLongPressFoto(cont); activarLongPressItem(cont);
+    cont.innerHTML=h; var slotForm=document.getElementById('compra-form-slot'); if(form&&slotForm) slotForm.appendChild(form); activarLongPressFoto(cont); activarLongPressItem(cont);
   };
   document.addEventListener('DOMContentLoaded',function(){ renderCompra(); });
   var _mq=window.matchMedia('(max-width:640px)'); if(_mq.addEventListener) _mq.addEventListener('change',function(){ renderCompra(); });
