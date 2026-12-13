@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261213-precios';
+const VERSION = '20261213-precios2';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -46,8 +46,8 @@ const SHELL = [
     'js/features/nutricion/nutricion-chips-init.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
-    'js/core/app-main-interacciones.js?v=20261213-precios',
-    'js/features/agenda/compra.js?v=20261213-precios',
+    'js/core/app-main-interacciones.js?v=20261213-precios2',
+    'js/features/agenda/compra.js?v=20261213-precios2',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
     'js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto',
     'js/core/hub-fijo.js?v=20261211-viviendagris',
@@ -76,7 +76,7 @@ const SHELL = [
     'js/features/finanzas/mobile-swipe-close-modals-finanzas.js?v=20261210-cache1',
     'js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261210-cache1',
     'js/core/cloudinary-lazy-loading.js?v=20261210-cache1',
-    'js/core/alimentos-local.js?v=20261213-precios',
+    'js/core/alimentos-local.js?v=20261213-precios2',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261210-cache1',
     'js/core/supabase-sync.js?v=20261210-lazy',
