@@ -289,17 +289,65 @@
         try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; }
     }
 
-    function programarNotificacionesAgenda() {
-        var android = _getAndroid();
-        if (!android || !window.agendaData) return;
+    async function _programarConPlugin(notifs, prevIds) {
+        // APK Capacitor nueva: no existe el puente AndroidNotificador de
+        // la app original; se programa con @capacitor/local-notifications.
+        var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+        if (!ln) return;
         try {
-            var prevIds = _getIds();
-            if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
+            var perm = await ln.requestPermissions();
+            if (perm && perm.display && perm.display !== 'granted') return;
+        } catch (e) {}
+        try {
+            if (ln.createChannel) await ln.createChannel({
+                id: 'agenda', name: 'Tareas y recordatorios',
+                description: 'Avisos de tareas, habitos y recordatorios',
+                importance: 5, visibility: 1, vibration: true
+            });
+        } catch (e) {}
+        try {
+            if (ln.checkExactNotificationSetting) {
+                var exact = await ln.checkExactNotificationSetting();
+                if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted' && ln.requestExactNotificationSetting) {
+                    await ln.requestExactNotificationSetting();
+                }
+            }
+        } catch (e) {}
+        if (prevIds.length && ln.cancel) {
+            try { await ln.cancel({ notifications: prevIds.map(function (id) { return { id: id }; }) }); } catch (e) {}
+        }
+        if (!notifs.length) return;
+        var ordenadas = notifs.slice().sort(function (a, b) { return a.timestamp - b.timestamp; }).slice(0, 200);
+        await ln.schedule({
+            notifications: ordenadas.map(function (n) {
+                return {
+                    id: n.id,
+                    title: n.titulo,
+                    body: n.cuerpo,
+                    channelId: 'agenda',
+                    schedule: { at: new Date(n.timestamp), allowWhileIdle: true },
+                    extra: { tipo: n.tipo, itemId: n.itemId }
+                };
+            })
+        });
+        _guardarIds(ordenadas.map(function (n) { return n.id; }));
+    }
 
+    function programarNotificacionesAgenda() {
+        if (!window.agendaData) return;
+        try {
+            var android = _getAndroid();
+            var prevIds = _getIds();
             var notifs = _buildNotifsNative(window.agendaData);
-            _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
-            if (!notifs.length) return;
-            android.agendarNotificaciones(JSON.stringify(notifs));
+            if (android) {
+                if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
+                _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
+                if (notifs.length) android.agendarNotificaciones(JSON.stringify(notifs));
+            } else {
+                _programarConPlugin(notifs, prevIds).catch(function (e) {
+                    console.warn('[NotifAgenda] plugin:', e);
+                });
+            }
         } catch (e) {
             console.warn('[NotifAgenda] programar:', e);
         }
