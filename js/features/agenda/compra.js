@@ -198,7 +198,12 @@
         var s=lista[parseInt(btn.dataset.sug,10)]; if(!s) return;
         var nombre=document.getElementById('compra-nombre'), precio=document.getElementById('compra-precio');
         nombre.value=s.nombre;
-        if(s.precio){ precio.value=fmtPrecio(s.precio); precio.dataset.auto=s.aprox?'aprox':'1'; }
+        // Al seleccionar, el precio se rellena solo en el campo Precio
+        // (aprendido > aprox. de internet); queda editable después.
+        var pSel=s.precio||precioAprendido(s.nombre), apxSel=null;
+        if(!pSel){ apxSel=precioAprox(s.nombre,''); if(apxSel) pSel=apxSel.precio; }
+        if(pSel){ precio.value=fmtPrecio(pSel); precio.dataset.auto=(s.aprox||apxSel)?'aprox':'1'; }
+        else { precio.value=''; delete precio.dataset.auto; }
         caja.style.display='none'; caja.innerHTML='';
         precio.focus(); precio.select();
       });
