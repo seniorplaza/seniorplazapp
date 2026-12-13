@@ -577,12 +577,13 @@
         var cogSec=comp.filter(function(x){return seccionDeItem(x).id===sc.id;});
         var totSec=enSec.length+cogSec.length, pct=totSec?Math.round(cogSec.length/totSec*100):0;
         var subSec=enSec.reduce(function(a,x){return a+(x.precio||0)*(x.cantidad||1);},0);
-        h+='<button onclick="compraAbrirSeccion(\''+sc.id+'\')" style="position:relative;text-align:left;cursor:pointer;border-radius:20px;padding:16px 14px 14px;box-sizing:border-box;background:linear-gradient(160deg,'+sc.color+'2e,rgba(15,23,42,.85) 70%);border:1px solid '+sc.color+'66;color:#f1f5f9;opacity:'+(totSec?'1':'.55')+';">';
+        h+='<button onclick="compraAbrirSeccion(\''+sc.id+'\')" style="position:relative;overflow:hidden;text-align:left;cursor:pointer;border-radius:20px;padding:16px 14px 14px;box-sizing:border-box;background:linear-gradient(160deg,'+sc.color+'2e,rgba(15,23,42,.85) 70%);border:1px solid '+sc.color+'66;color:#f1f5f9;opacity:'+(totSec?'1':'.55')+';">';
+        h+='<span aria-hidden="true" class="material-symbols-rounded" style="position:absolute;right:-10px;bottom:-14px;font-size:82px;line-height:1;color:'+sc.color+';opacity:.13;pointer-events:none;">'+sc.icono+'</span>';
         h+='<span style="position:absolute;top:10px;right:12px;color:'+sc.color+';font-weight:900;font-size:12px;">'+(idx+1)+'</span>';
-        h+='<span class="material-symbols-rounded" style="font-size:34px;color:'+sc.color+';display:block;">'+sc.icono+'</span>';
-        h+='<span style="display:block;font-weight:900;font-size:15px;line-height:1.2;margin-top:8px;">'+esc(sc.nombre)+'</span>';
-        h+='<span style="display:block;color:#cbd5e1;font-size:12px;font-weight:700;margin-top:3px;">'+(enSec.length?enSec.length+' en tu cesta'+(subSec?' · '+eur(subSec):''):(cogSec.length?'Todo cogido':'Nada aquí'))+'</span>';
-        h+='<span style="display:block;height:6px;border-radius:99px;background:rgba(100,116,139,.35);margin-top:10px;overflow:hidden;"><span style="display:block;height:100%;width:'+pct+'%;border-radius:99px;background:'+sc.color+';"></span></span>';
+        h+='<span class="material-symbols-rounded" style="font-size:34px;color:'+sc.color+';display:block;position:relative;z-index:1;">'+sc.icono+'</span>';
+        h+='<span style="display:block;font-weight:900;font-size:15px;line-height:1.2;margin-top:8px;position:relative;z-index:1;">'+esc(sc.nombre)+'</span>';
+        h+='<span style="display:block;color:#cbd5e1;font-size:12px;font-weight:700;margin-top:3px;position:relative;z-index:1;">'+(enSec.length?enSec.length+' en tu cesta'+(subSec?' · '+eur(subSec):''):(cogSec.length?'Todo cogido':'Nada aquí'))+'</span>';
+        h+='<span style="display:block;height:6px;border-radius:99px;background:rgba(100,116,139,.35);margin-top:10px;overflow:hidden;position:relative;z-index:1;"><span style="display:block;height:100%;width:'+pct+'%;border-radius:99px;background:'+sc.color+';"></span></span>';
         h+='</button>';
       });
       h+='</div>';
