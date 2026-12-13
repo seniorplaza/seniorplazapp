@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261213-nav-abajo2';
+const VERSION = '20261213-scroll-seccion1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -47,7 +47,7 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/app-main-interacciones.js?v=20261213-secciones',
-    'js/features/agenda/compra.js?v=20261213-nav-abajo2',
+    'js/features/agenda/compra.js?v=20261213-scroll-seccion1',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
     'js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto',
     'js/core/hub-fijo.js?v=20261211-viviendagris',
@@ -79,9 +79,10 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261213-catalogos3',
-    'js/core/supabase-sync.js?v=20261213-ruta-form3',
+    'js/core/supabase-sync.js?v=20261213-scroll-seccion1',
     'js/features/horario/horario-laboral.js?v=20261212-otros2',
-    'js/features/sockets/tuya-sockets.js?v=20261210-cache1'
+    'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
+    'js/core/scroll-seccion.js?v=20261213-scroll-seccion1'
 ];
 
 self.addEventListener('install', function (event) {
