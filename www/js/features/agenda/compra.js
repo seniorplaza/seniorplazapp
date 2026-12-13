@@ -25,6 +25,10 @@
   };
   window.compraConfirmarBorrarSuper=function(id){
     datos().forEach(function(x){ if(superDe(x)===id) x.superId='general'; });
+    var preciosSuper=precios()[id]||{};
+    if(!precios()['general']) precios()['general']={};
+    Object.keys(preciosSuper).forEach(function(k){ if(!precios()['general'][k]) precios()['general'][k]=preciosSuper[k]; });
+    delete precios()[id];
     window.agendaData.compraSupermercados=supers().filter(function(y){return y.id!==id;});
     if(superSel===id) superSel=null;
     cerrarModal(); guardar(); renderCompra();
@@ -43,6 +47,123 @@
   function guardar(){ if(typeof window.guardarAgendaData==='function') window.guardarAgendaData(); else if(typeof guardarDatos==='function') guardarDatos(); }
   function esc(s){ return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function eur(n){ return n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; }
+  // ── Precios aprendidos por supermercado ────────────────────────────────
+  // agendaData.compraPrecios[superId][nombreNormalizado] =
+  //   {nombre, precio, actualizado}. Viaja en el snapshot (Supabase) igual
+  // que compra/compraSupermercados. Solo se propone el precio del súper
+  // en el que está David, nunca el de otro.
+  // Fuente web: comprobado 2026-12-13 que Open Prices responde con CORS,
+  // pero no filtra por producto/supermercado de forma fiable y apenas hay
+  // datos de La Lupa/Aldi/Día/Mercadona/E.Leclerc/Lidl; no se finge un
+  // precio web. Si aparece una fuente viable, registrarla aquí por súper
+  // (nombre normalizado -> función async (consulta)=>[{nombre,precio}]).
+  var FUENTES_PRECIO_WEB={'la lupa':null,'aldi':null,'dia':null,'mercadona':null,'e leclerc':null,'e.leclerc':null,'lidl':null};
+  function normNombre(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
+  function precios(){
+    datos();
+    if(!window.agendaData.compraPrecios || typeof window.agendaData.compraPrecios!=='object' || Array.isArray(window.agendaData.compraPrecios)){
+      window.agendaData.compraPrecios={};
+      // Semilla única: último precio de lo ya comprado en cada súper.
+      datos().filter(function(x){return x.comprado && x.precio>0;})
+        .sort(function(a,b){return (a.compradoEn||a.creado||0)-(b.compradoEn||b.creado||0);})
+        .forEach(function(x){ aprenderPrecio(x.nombre,x.precio,superDe(x),x.compradoEn||x.creado); });
+    }
+    return window.agendaData.compraPrecios;
+  }
+  function aprenderPrecio(nombre,precio,superId,cuando){
+    precio=parseFloat(precio)||0; var clave=normNombre(nombre);
+    if(!clave || precio<=0) return;
+    var todos=precios(), sid=superId||superSel||'general';
+    if(!todos[sid]) todos[sid]={};
+    todos[sid][clave]={nombre:String(nombre).trim(),precio:precio,actualizado:cuando||Date.now()};
+  }
+  function precioAprendido(nombre,superId){
+    var porSuper=precios()[superId||superSel||'general']||{};
+    var r=porSuper[normNombre(nombre)];
+    return r && r.precio>0 ? r.precio : 0;
+  }
+  function fmtPrecio(n){ return String(Math.round(n*100)/100).replace('.',','); }
+  // Sugerencias del buscador: 1) aprendidos en este súper, 2) catálogo de
+  // Nutrición (con su precio aprendido en este súper si ya se compró).
+  var _sugTimer=null,_sugSeq=0;
+  function cajaSugerencias(){
+    var form=document.getElementById('compra-form'), nombre=document.getElementById('compra-nombre');
+    if(!form||!nombre) return null;
+    var caja=document.getElementById('compra-sugerencias');
+    if(!caja){
+      caja=document.createElement('div'); caja.id='compra-sugerencias';
+      caja.style.cssText='grid-column:1/-1;width:100%;box-sizing:border-box;display:none;flex-direction:column;gap:6px;';
+      nombre.insertAdjacentElement('afterend',caja);
+    }
+    return caja;
+  }
+  function pintarSugerencias(lista){
+    var caja=cajaSugerencias(); if(!caja) return;
+    if(!lista.length){ caja.style.display='none'; caja.innerHTML=''; return; }
+    caja.innerHTML=lista.map(function(s,i){
+      return '<button type="button" data-sug="'+i+'" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;padding:11px 14px;border-radius:13px;cursor:pointer;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.28);color:#f1f5f9;">'
+        +'<span style="flex:1;min-width:0;"><span style="display:block;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(s.nombre)+'</span>'
+        +(s.detalle?'<span style="display:block;color:#94a3b8;font-size:11px;margin-top:1px;">'+esc(s.detalle)+'</span>':'')+'</span>'
+        +(s.precio?'<span style="color:#2dd4bf;font-weight:900;font-size:14px;flex-shrink:0;">'+eur(s.precio)+'</span>':'')
+        +'</button>';
+    }).join('');
+    caja.style.display='flex';
+    caja.querySelectorAll('[data-sug]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var s=lista[parseInt(btn.dataset.sug,10)]; if(!s) return;
+        var nombre=document.getElementById('compra-nombre'), precio=document.getElementById('compra-precio');
+        nombre.value=s.nombre;
+        if(s.precio){ precio.value=fmtPrecio(s.precio); precio.dataset.auto='1'; }
+        caja.style.display='none'; caja.innerHTML='';
+        precio.focus(); precio.select();
+      });
+    });
+  }
+  function buscarSugerencias(){
+    var nombre=document.getElementById('compra-nombre'), precio=document.getElementById('compra-precio');
+    if(!nombre||!superSel) return;
+    var q=nombre.value.trim(), qn=normNombre(q), seq=++_sugSeq;
+    // Precio exacto aprendido en este súper: rellenar sin pisar lo tecleado.
+    var exacto=precioAprendido(q);
+    if(exacto && precio && (!precio.value.trim() || precio.dataset.auto)){ precio.value=fmtPrecio(exacto); precio.dataset.auto='1'; }
+    if(qn.length<2){ pintarSugerencias([]); return; }
+    var porSuper=precios()[superSel]||{}, vistos={}, lista=[];
+    Object.keys(porSuper).forEach(function(clave){
+      var r=porSuper[clave];
+      if(clave.indexOf(qn)>-1 && r.precio>0){ vistos[clave]=1; lista.push({nombre:r.nombre,precio:r.precio,detalle:'Último precio en '+nombreSuper(superSel),_orden:clave.indexOf(qn)===0?0:1,_act:r.actualizado||0}); }
+    });
+    lista.sort(function(a,b){ return a._orden-b._orden || b._act-a._act; });
+    lista=lista.slice(0,6);
+    pintarSugerencias(lista);
+    var fuenteWeb=FUENTES_PRECIO_WEB[normNombre(nombreSuper(superSel))];
+    var promesas=[];
+    if(typeof window._buscarAlimentosLocal==='function') promesas.push(window._buscarAlimentosLocal(q,30).catch(function(){return [];}));
+    if(typeof fuenteWeb==='function') promesas.push(fuenteWeb(q).catch(function(){return [];}));
+    if(!promesas.length) return;
+    Promise.all(promesas).then(function(partes){
+      if(seq!==_sugSeq || !superSel) return;
+      var extra=[];
+      (partes[0]||[]).forEach(function(a){
+        var nom=(a.n||'').trim(), clave=normNombre(nom);
+        if(!nom||vistos[clave]) return; vistos[clave]=1;
+        extra.push({nombre:nom,precio:precioAprendido(nom),detalle:[a.m,a.k?Math.round(a.k)+' kcal':''].filter(Boolean).join(' · '),
+          _orden:clave.indexOf(qn)===0?0:1,_len:nom.length});
+      });
+      extra.sort(function(a,b){ return a._orden-b._orden || a._len-b._len; });
+      var web=(partes[1]||[]).filter(function(s){return s&&s.nombre&&s.precio>0&&!vistos[normNombre(s.nombre)];})
+        .map(function(s){ return {nombre:s.nombre,precio:s.precio,detalle:'Precio web · '+nombreSuper(superSel)}; });
+      pintarSugerencias(lista.concat(web,extra.slice(0,Math.max(0,8-lista.length-web.length))));
+    });
+  }
+  function activarBuscador(){
+    var nombre=document.getElementById('compra-nombre'), precio=document.getElementById('compra-precio');
+    if(!nombre||nombre._compraBuscador) return;
+    nombre._compraBuscador=true;
+    nombre.setAttribute('autocomplete','off');
+    nombre.addEventListener('input',function(){ clearTimeout(_sugTimer); _sugTimer=setTimeout(buscarSugerencias,250); });
+    if(precio) precio.addEventListener('input',function(){ delete precio.dataset.auto; });
+  }
+
 
   // Modal propio de la app (nada de prompt/confirm del navegador)
   var modalFoto='';
@@ -102,11 +223,13 @@
     var precio=parseFloat(String(document.getElementById('compra-precio').value).replace(',','.'))||0;
     var cant=parseInt(document.getElementById('compra-cantidad').value,10)||1; if(cant<1)cant=1;
     datos().unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),nombre:nombre,precio:precio,cantidad:cant,comprado:false,creado:Date.now(),foto:fotoPendiente||'',superId:superSel||'general'});
-    document.getElementById('compra-nombre').value=''; document.getElementById('compra-precio').value=''; document.getElementById('compra-cantidad').value='1';
+    aprenderPrecio(nombre,precio,superSel||'general');
+    pintarSugerencias([]);
+    document.getElementById('compra-nombre').value=''; var _pr=document.getElementById('compra-precio'); _pr.value=''; delete _pr.dataset.auto; document.getElementById('compra-cantidad').value='1';
     tab='pendiente'; compraQuitarFotoNueva(); guardar(); renderCompra();
     document.getElementById('compra-nombre').focus();
   };
-  window.compraToggle=function(id){ var it=datos().find(function(x){return x.id===id;}); if(!it)return; it.comprado=!it.comprado; it.compradoEn=it.comprado?Date.now():null; guardar(); renderCompra(); };
+  window.compraToggle=function(id){ var it=datos().find(function(x){return x.id===id;}); if(!it)return; it.comprado=!it.comprado; it.compradoEn=it.comprado?Date.now():null; if(it.comprado) aprenderPrecio(it.nombre,it.precio,superDe(it),it.compradoEn); guardar(); renderCompra(); };
   window.compraBorrar=function(id){ window.agendaData.compra=datos().filter(function(x){return x.id!==id;}); guardar(); renderCompra(); };
   window.compraEditar=function(id){
     var it=datos().find(function(x){return x.id===id;}); if(!it)return;
@@ -125,6 +248,7 @@
     it.precio=parseFloat(String(document.getElementById('compra-modal-precio').value).replace(',','.'))||0;
     it.cantidad=Math.max(1,parseInt(document.getElementById('compra-modal-cantidad').value,10)||1);
     it.foto=modalFoto;
+    aprenderPrecio(it.nombre,it.precio,superDe(it));
     cerrarModal(); guardar(); renderCompra();
   };
 
@@ -194,7 +318,9 @@
   window.renderCompra=function(){
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
+    precios(); activarBuscador();
     var form=document.getElementById('compra-form'); if(form) form.style.display=superSel?(movil?'grid':'flex'):'none';
+    if(!superSel) pintarSugerencias([]);
     if(!superSel){
       var todos=datos();
       var tarjetas=[{id:'general',nombre:'General',foto:window.agendaData.compraGeneralFoto||''}].concat(supers());
