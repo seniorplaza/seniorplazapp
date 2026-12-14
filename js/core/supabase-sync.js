@@ -537,13 +537,36 @@
         return null;
     }
 
-    // Aviso claro cuando hay fotos sbasset pendientes y no hay sesion en
-    // este dispositivo: en vez de iconos rotos, se pide iniciar sesion.
+    // Aviso claro y accionable cuando alguna foto no carga en este
+    // dispositivo, sea cual sea el motivo: sin sesion (sbasset), enlace
+    // antiguo roto (https de Cloudinary guardado en el snapshot local,
+    // que el resolvedor sbasset ni ve: era lo que pasaba en PC/APK con
+    // iconos rotos visibles y sin aviso) o error de descarga. Nunca se
+    // deja el icono roto en silencio.
     let avisoSesionFotos = null;
-    function mostrarAvisoSesionFotos() {
-        if (avisoSesionFotos || !document.body) return;
+    let avisoFotosCerrado = false;
+    function mostrarAvisoFotos(tipo) {
+        if (avisoFotosCerrado || !document.body) return;
+        const textos = {
+            sesion: ['Tus fotos estan en Supabase. Inicia sesion en este dispositivo para cargarlas.', 'Iniciar sesion'],
+            rota: ['Algunas fotos no cargan en este dispositivo (enlaces antiguos guardados aqui). Baja la copia de Supabase para recuperarlas.', 'Abrir copia de seguridad'],
+            error: ['No pude cargar algunas fotos desde Supabase en este dispositivo. Revisa la sesion en Copia de seguridad.', 'Abrir copia de seguridad']
+        };
+        const t = textos[tipo] || textos.error;
+        if (avisoSesionFotos) {
+            // La falta de sesion manda: es la causa accionable principal.
+            if (tipo === 'sesion' && avisoSesionFotos.dataset.tipo !== 'sesion') {
+                avisoSesionFotos.dataset.tipo = tipo;
+                const txt = avisoSesionFotos.querySelector('[data-aviso-texto]');
+                const btn = avisoSesionFotos.querySelector('[data-aviso-boton]');
+                if (txt) txt.textContent = t[0];
+                if (btn) btn.textContent = t[1];
+            }
+            return;
+        }
         avisoSesionFotos = document.createElement('div');
         avisoSesionFotos.id = 'sbasset-login-aviso';
+        avisoSesionFotos.dataset.tipo = tipo;
         avisoSesionFotos.setAttribute('style',
             'position:fixed;left:12px;right:12px;bottom:96px;z-index:9999;' +
             'background:rgba(15,23,42,0.97);border:1px solid rgba(96,165,250,0.45);' +
@@ -551,17 +574,23 @@
             'box-shadow:0 10px 30px rgba(0,0,0,0.45);font-family:inherit;');
         avisoSesionFotos.innerHTML =
             '<span class="material-symbols-rounded" style="color:#93c5fd;font-size:24px;">photo_library</span>' +
-            '<div style="flex:1;color:#e2e8f0;font-size:13px;line-height:1.35;">' +
-            'Tus fotos estan en Supabase. Inicia sesion en este dispositivo para cargarlas.</div>' +
-            '<button type="button" style="background:#2563eb;color:white;border:none;border-radius:10px;' +
-            'padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer;">Iniciar sesion</button>';
-        avisoSesionFotos.querySelector('button').addEventListener('click', function () {
+            '<div data-aviso-texto style="flex:1;color:#e2e8f0;font-size:13px;line-height:1.35;">' + t[0] + '</div>' +
+            '<button type="button" data-aviso-boton style="background:#2563eb;color:white;border:none;border-radius:10px;' +
+            'padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer;">' + t[1] + '</button>' +
+            '<button type="button" data-aviso-cerrar aria-label="Cerrar aviso" style="background:transparent;color:#94a3b8;border:none;' +
+            'font-size:18px;cursor:pointer;padding:4px;">×</button>';
+        avisoSesionFotos.querySelector('[data-aviso-boton]').addEventListener('click', function () {
             if (typeof window.abrirModalBackup === 'function') window.abrirModalBackup();
             const email = byId('cloudSyncEmail');
             if (email) setTimeout(function () { email.focus(); }, 350);
         });
+        avisoSesionFotos.querySelector('[data-aviso-cerrar]').addEventListener('click', function () {
+            avisoFotosCerrado = true;
+            ocultarAvisoSesionFotos();
+        });
         document.body.appendChild(avisoSesionFotos);
     }
+    function mostrarAvisoSesionFotos() { mostrarAvisoFotos('sesion'); }
     function ocultarAvisoSesionFotos() {
         if (avisoSesionFotos) { avisoSesionFotos.remove(); avisoSesionFotos = null; }
     }
@@ -756,9 +785,12 @@
                     if (el.style) el.style.visibility = visibilidadPrevia || '';
                 }).catch(function (err) {
                     // Sin sesion/red todavia: la foto queda oculta (nunca el
-                    // icono roto) y se reintenta; si falta sesion, aviso claro.
+                    // icono roto) y se reintenta; y siempre aviso accionable,
+                    // tambien si el fallo no es de sesion (antes quedaba en
+                    // silencio reintentando cada 15 s).
                     sbassetEnCurso.delete(el);
                     if (err && err.code === 'SIN_SESION') mostrarAvisoSesionFotos();
+                    else mostrarAvisoFotos('error');
                     setTimeout(function () { resolverElementoSbasset(el); }, 15000);
                 });
                 return;
@@ -775,14 +807,59 @@
             }).catch(function () { sbassetEnCurso.delete(el); });
         }
     }
+    // Fotos rotas que NO son sbasset: enlaces https antiguos (Cloudinary)
+    // o data: corruptos guardados en el snapshot local de este
+    // dispositivo. El resolvedor sbasset no las veia y quedaba el icono
+    // roto visible sin aviso (PC/APK 2026-12-14). Se ocultan igual y se
+    // avisa con la accion que las recupera: bajar la copia de Supabase.
+    function marcarFotoRota(el) {
+        const src = el.getAttribute && el.getAttribute('src');
+        if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
+        if (el.dataset && el.dataset.fotoRota === src) return;
+        if (el.dataset) el.dataset.fotoRota = src;
+        if (el.style) el.style.visibility = 'hidden';
+        mostrarAvisoFotos('rota');
+    }
+    function barrerFotosRotas(ambito) {
+        // El error pudo dispararse antes de que este script (defer, el
+        // ultimo) instalara el listener: complete + naturalWidth 0 lo caza.
+        ambito.querySelectorAll('img').forEach(function (el) {
+            const src = el.getAttribute && el.getAttribute('src');
+            if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
+            if (el.complete && el.naturalWidth === 0) marcarFotoRota(el);
+        });
+    }
+    function reintentarFotosRotas() {
+        document.querySelectorAll('img[data-foto-rota]').forEach(function (el) {
+            const src = el.dataset.fotoRota;
+            const intentos = parseInt(el.dataset.fotoRotaIntentos || '0', 10);
+            if (!src || src.indexOf('https://') !== 0 || intentos >= 3) return;
+            el.dataset.fotoRotaIntentos = String(intentos + 1);
+            delete el.dataset.fotoRota;
+            el.setAttribute('src', src + (src.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now());
+        });
+    }
     function barrerSbassets(raiz) {
         const ambito = raiz && raiz.querySelectorAll ? raiz : document;
         if (ambito !== document) resolverElementoSbasset(ambito);
         ambito.querySelectorAll('img[src^="sbasset://"],video[poster^="sbasset://"],a[href^="sbasset://"],[style*="sbasset://"]')
             .forEach(resolverElementoSbasset);
+        barrerFotosRotas(ambito);
     }
     function iniciarResolutorGlobalSbasset() {
         barrerSbassets(document);
+        document.addEventListener('error', function (e) {
+            const el = e && e.target;
+            if (el && el.tagName === 'IMG') marcarFotoRota(el);
+        }, true);
+        document.addEventListener('load', function (e) {
+            const el = e && e.target;
+            const src = el && el.getAttribute && el.getAttribute('src');
+            if (el && el.tagName === 'IMG' && el.naturalWidth > 0 && src && src.indexOf('https://') === 0) {
+                if (el.dataset) delete el.dataset.fotoRota;
+                if (el.style) el.style.visibility = '';
+            }
+        }, true);
         const observador = new MutationObserver(function (mutaciones) {
             for (const m of mutaciones) {
                 if (m.type === 'attributes') resolverElementoSbasset(m.target);
@@ -795,8 +872,8 @@
             childList: true, subtree: true,
             attributes: true, attributeFilter: ['src', 'poster', 'href', 'style']
         });
-        window.addEventListener('online', function () { barrerSbassets(document); reembeberSbassetsLocales(); });
-        setInterval(function () { barrerSbassets(document); }, 15000);
+        window.addEventListener('online', function () { barrerSbassets(document); reintentarFotosRotas(); reembeberSbassetsLocales(); });
+        setInterval(function () { barrerSbassets(document); reintentarFotosRotas(); }, 15000);
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', iniciarResolutorGlobalSbasset);

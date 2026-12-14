@@ -576,14 +576,14 @@
             const imgActual = elemento.querySelector('img');
             const iconSpan = elemento.querySelector('.material-symbols-rounded, .material-symbols-rounded');
             
-            if (imgActual && imgActual.src && imgActual.src.startsWith('data:')) {
+            if (imgActual && imgActual.getAttribute('src') && /^(data:|sbasset:\/\/|https:\/\/)/.test(imgActual.getAttribute('src'))) {
                 mostrarOpcionImagen();
                 const imgPreview = document.getElementById('imgPreviewMiniatura');
                 const previewContainer = document.getElementById('previewMiniatura');
                 const noPreviewContainer = document.getElementById('noPreviewMiniatura');
                 
                 if (imgPreview) {
-                    imgPreview.src = imgActual.src;
+                    imgPreview.src = imgActual.getAttribute('src');
                 }
                 if (previewContainer) previewContainer.style.display = 'block';
                 if (noPreviewContainer) noPreviewContainer.style.display = 'none';
@@ -678,14 +678,14 @@
             const imgActual = elemento.querySelector('img');
             const iconSpan = elemento.querySelector('.material-symbols-rounded, .material-symbols-rounded');
             
-            if (imgActual && imgActual.src && imgActual.src.startsWith('data:')) {
+            if (imgActual && imgActual.getAttribute('src') && /^(data:|sbasset:\/\/|https:\/\/)/.test(imgActual.getAttribute('src'))) {
                 mostrarOpcionImagen();
                 const imgPreview = document.getElementById('imgPreviewMiniatura');
                 const previewContainer = document.getElementById('previewMiniatura');
                 const noPreviewContainer = document.getElementById('noPreviewMiniatura');
                 
                 if (imgPreview) {
-                    imgPreview.src = imgActual.src;
+                    imgPreview.src = imgActual.getAttribute('src');
                 }
                 if (previewContainer) previewContainer.style.display = 'block';
                 if (noPreviewContainer) noPreviewContainer.style.display = 'none';
@@ -1970,7 +1970,7 @@
             const previewBg  = document.getElementById('iconoPreviewBg');
             const subtitulo  = document.getElementById('nombreIconoPreview');
             const imgPreview = document.getElementById('imgPreviewMiniatura');
-            const tieneImagen = imgPreview && imgPreview.src && imgPreview.src.startsWith('data:');
+            const tieneImagen = imgPreview && imgPreview.getAttribute('src') && /^(data:|sbasset:\/\/|https:\/\/)/.test(imgPreview.getAttribute('src'));
             const iconName  = previewBg._iconName;
             const iconColor = previewBg._iconColor || '#ffffff';
             const bgColor   = previewBg._bgColor   || '#10b981';
@@ -5682,8 +5682,8 @@
                 if (iconContainer) {
                     const img = iconContainer.querySelector('img');
                     const icon = iconContainer.querySelector('.material-symbols-rounded');
-                    if (img && img.src && img.src.startsWith('data:')) {
-                        card.dataset.iconoImagen = img.src;
+                    if (img && img.getAttribute('src') && /^(data:|sbasset:\/\/|https:\/\/)/.test(img.getAttribute('src'))) {
+                        card.dataset.iconoImagen = img.getAttribute('src');
                         card.dataset.icono = '';
                     } else if (icon) {
                         card.dataset.icono = icon.textContent || '';
@@ -5727,7 +5727,7 @@
                     icono: iconElement?.textContent || 'account_balance',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
-                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                     historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
                 };
             }),
@@ -5740,7 +5740,7 @@
                     icono: iconElement?.textContent || 'show_chart',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
-                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    imagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                     historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
                 };
             }),
@@ -5760,7 +5760,7 @@
                         icono: iconElement?.textContent || 'euro',
                         colorIcono: iconElement ? (iconElement.style?.color || '#10b981') : '#10b981',
                         ..._fondoIconoDeCard(card),
-                        iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
+                        iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })()
                     };
                 } else {
                     return {
@@ -5771,7 +5771,7 @@
                         icono: iconElement?.textContent || 'euro',
                         colorIcono: iconElement ? (iconElement.style?.color || '#10b981') : '#10b981',
                         ..._fondoIconoDeCard(card),
-                        iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                        iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                         pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf'))
                     };
                 }
@@ -5785,7 +5785,7 @@
                     icono: iconElement?.textContent || 'euro',
                     colorIcono: iconElement ? (iconElement.style?.color || '#ef4444') : '#ef4444',
                     ..._fondoIconoDeCard(card),
-                    iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
+                    iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })()
                 };
             }),
             hipoteca: {
@@ -5808,7 +5808,7 @@
                     seleccionada: card.querySelector('.simulacion-check-icon')?.dataset?.checked === 'true',
                     icono: card.querySelector('.icon-container-banco .material-symbols-rounded')?.textContent || '',
                     colorFondo: iconContainer ? (iconContainer.style?.background || '') : '',
-                    iconoImagen: (function(){ const s = card.querySelector('.icon-container-banco img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    iconoImagen: (function(){ const s = card.querySelector('.icon-container-banco img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                     pdf: pdfData,
                     bonos: {
                         nomina: card.querySelector('.bono-nomina')?.checked || false,
@@ -5832,7 +5832,7 @@
                     tipoReforma: card.dataset.tipoReforma || (card.closest('#listaMobiliario') ? 'mobiliario' : 'reforma'),
                     icono: isPreview ? (card.dataset.icono || (card.dataset.tipoReforma === 'mobiliario' ? 'weekend' : 'construction')) : (iconElement?.textContent || (card.dataset.tipoReforma === 'mobiliario' ? 'weekend' : 'construction')),
                     colorIcono: isPreview ? (card.dataset.colorIcono || '') : (iconElement ? (iconElement.style?.color || '') : ''),
-                    iconoImagen: isPreview ? (card.dataset.iconoImagen || '') : (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                    iconoImagen: isPreview ? (card.dataset.iconoImagen || '') : (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                     miniatura: card.dataset.miniatura || '',
                     liked: card.dataset.liked === 'true'
                 };
@@ -5860,7 +5860,7 @@
                                 seleccionada: card.querySelector('.simulacion-check-icon')?.dataset?.checked === 'true',
                                 icono: card.querySelector('.icon-container-banco .material-symbols-rounded')?.textContent || '',
                                 colorFondo: iconContainer ? (iconContainer.style?.background || '') : '',
-                                iconoImagen: (function(){ const s = card.querySelector('.icon-container-banco img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                                iconoImagen: (function(){ const s = card.querySelector('.icon-container-banco img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                                 pdf: pdfData,
                                 bonos: {
                                     nomina: card.querySelector('.bono-nomina')?.checked || false,
@@ -5885,7 +5885,7 @@
                                 tipoReforma: card.dataset.tipoReforma || (listaId === 'listaMobiliario' ? 'mobiliario' : 'reforma'),
                                 icono: isPreview ? (card.dataset.icono || (card.dataset.tipoReforma === 'mobiliario' ? 'weekend' : 'construction')) : (iconElement?.textContent || (card.dataset.tipoReforma === 'mobiliario' ? 'weekend' : 'construction')),
                                 colorIcono: isPreview ? (card.dataset.colorIcono || '') : (iconElement ? (iconElement.style?.color || '') : ''),
-                                iconoImagen: isPreview ? (card.dataset.iconoImagen || '') : (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+                                iconoImagen: isPreview ? (card.dataset.iconoImagen || '') : (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                                 miniatura: card.dataset.miniatura || '',
                                 liked: card.dataset.liked === 'true'
                             });
@@ -5894,14 +5894,14 @@
                             const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                             const esSimple = card.querySelector('.ingreso-simple-neto') !== null;
                             if (esSimple) {
-                                return _addPos({ tipo: 'ingreso-simple', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.ingreso-simple-neto')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
+                                return _addPos({ tipo: 'ingreso-simple', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.ingreso-simple-neto')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })() });
                             } else {
-                                return _addPos({ tipo: 'ingreso-nomina', nombre: card.querySelector('input[type="text"]')?.value || '', bruto: parseMoneyInput(card.querySelector('.ingreso-bruto-mes')?.value || '0'), neto: parseMoneyInput(card.querySelector('.ingreso-neto-mes')?.value || '0'), icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(), pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf')) });
+                                return _addPos({ tipo: 'ingreso-nomina', nombre: card.querySelector('input[type="text"]')?.value || '', bruto: parseMoneyInput(card.querySelector('.ingreso-bruto-mes')?.value || '0'), neto: parseMoneyInput(card.querySelector('.ingreso-neto-mes')?.value || '0'), icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#10b981', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(), pdfNominas: Array.from(card.querySelectorAll('.pdf-item')).map(r => _crearRegistroPdfDesdeFila(r, 'nomina.pdf')) });
                             }
                         }
                         if (listaId === 'listaGastos') {
                             const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
-                            return _addPos({ tipo: 'gasto', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.gasto-cantidad')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#ef4444', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })() });
+                            return _addPos({ tipo: 'gasto', nombre: card.querySelector('input[type="text"]')?.value || '', cantidad: parseMoneyInput(card.querySelector('.gasto-cantidad')?.value || '0'), frecuencia: card.dataset.frecuencia || 'mensual', icono: iconElement?.textContent || 'euro', colorIcono: iconElement?.style?.color || '#ef4444', ..._fondoIconoDeCard(card), iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })() });
                         }
                         const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                         return _addPos({
@@ -5912,8 +5912,8 @@
                             icono: iconElement?.textContent || 'account_balance',
                             colorIcono: iconElement?.style?.color || '#10b981',
                             ..._fondoIconoDeCard(card),
-                            imagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
-                            iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.src||''; return s.startsWith('data:') ? s : ''; })()
+                            imagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
+                            iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })()
                         });
                     });
                 });
@@ -5922,9 +5922,9 @@
             titulo: document.getElementById('tituloApp')?.value || 'seniorplazapp',
             subtitulo: document.getElementById('subtituloApp')?.value || '',
             iconoPrincipal: document.querySelector('#iconoPrincipalContainer .material-symbols-rounded')?.textContent || '',
-            iconoPrincipalImagen: (function(){ const s = document.querySelector('#iconoPrincipalContainer img')?.src||''; return s.startsWith('data:') ? s : ''; })(),
+            iconoPrincipalImagen: (function(){ const s = document.querySelector('#iconoPrincipalContainer img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
             vivienda: {
-                plano: (function(){ const s = document.getElementById('planoImagen')?.src || ''; return s.startsWith('data:') ? s : ''; })(),
+                plano: (function(){ const s = document.getElementById('planoImagen')?.getAttribute('src') || ''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
                 iconoPlano: document.getElementById('iconoPlano')?.textContent || 'floor_plan',
                 rooms360: window.rooms360 ? window.rooms360.map(room => ({
                     textureData: room.textureData,
@@ -5944,7 +5944,7 @@
                 superficieParcela: document.getElementById('catSuperficieParcela')?.value || 0,
                 participacion: document.getElementById('catParticipacion')?.value || 100,
                 valor: getDonValue('catValor'),
-                fotoVivienda: (function(){ const s = document.getElementById('imagenVivienda')?.src || ''; return s.startsWith('data:') ? s : ''; })()
+                fotoVivienda: (function(){ const s = document.getElementById('imagenVivienda')?.getAttribute('src') || ''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })()
             },
             iconosTitulos: {
                 cuentas: obtenerIconoTitulo('Cuentas Bancarias'),
@@ -11439,7 +11439,7 @@
                 };
                 const getCardThumb = (card, isPreview) => {
                     if (isPreview) {
-                        if (card.dataset.iconoImagen && card.dataset.iconoImagen.startsWith('data:')) return { type: 'img', src: card.dataset.iconoImagen };
+                        if (card.dataset.iconoImagen && /^(data:|sbasset:\/\/|https:\/\/)/.test(card.dataset.iconoImagen)) return { type: 'img', src: card.dataset.iconoImagen };
                         const th = card.querySelector('.card-thumbnail');
                         if (th && th.src && (th.src.startsWith('data:') || th.src.startsWith('blob:') || th.src.startsWith('http'))) return { type: 'img', src: th.src };
                         const placeholder = card.querySelector('.card-thumbnail-placeholder span');
@@ -11450,7 +11450,7 @@
                         return null;
                     } else {
                         const iconImg = card.querySelector('.icon-container img');
-                        if (iconImg && iconImg.src && (iconImg.src.startsWith('data:') || iconImg.src.startsWith('blob:'))) return { type: 'img', src: iconImg.src };
+                        if (iconImg && iconImg.getAttribute('src') && /^(data:|blob:|sbasset:\/\/|https:\/\/)/.test(iconImg.getAttribute('src'))) return { type: 'img', src: iconImg.getAttribute('src') };
                         const iconSpan = card.querySelector('.icon-container .material-symbols-rounded, .icon-container .material-symbols-rounded');
                         if (iconSpan) return { type: 'icon', name: iconSpan.textContent.trim() };
                         return null;
