@@ -537,62 +537,13 @@
         return null;
     }
 
-    // Aviso claro y accionable cuando alguna foto no carga en este
-    // dispositivo, sea cual sea el motivo: sin sesion (sbasset), enlace
-    // antiguo roto (https de Cloudinary guardado en el snapshot local,
-    // que el resolvedor sbasset ni ve: era lo que pasaba en PC/APK con
-    // iconos rotos visibles y sin aviso) o error de descarga. Nunca se
-    // deja el icono roto en silencio.
-    let avisoSesionFotos = null;
-    let avisoFotosCerrado = false;
-    function mostrarAvisoFotos(tipo) {
-        if (avisoFotosCerrado || !document.body) return;
-        const textos = {
-            sesion: ['Tus fotos estan en Supabase. Inicia sesion en este dispositivo para cargarlas.', 'Iniciar sesion'],
-            rota: ['Algunas fotos no cargan en este dispositivo (enlaces antiguos guardados aqui). Baja la copia de Supabase para recuperarlas.', 'Abrir copia de seguridad'],
-            error: ['No pude cargar algunas fotos desde Supabase en este dispositivo. Revisa la sesion en Copia de seguridad.', 'Abrir copia de seguridad']
-        };
-        const t = textos[tipo] || textos.error;
-        if (avisoSesionFotos) {
-            // La falta de sesion manda: es la causa accionable principal.
-            if (tipo === 'sesion' && avisoSesionFotos.dataset.tipo !== 'sesion') {
-                avisoSesionFotos.dataset.tipo = tipo;
-                const txt = avisoSesionFotos.querySelector('[data-aviso-texto]');
-                const btn = avisoSesionFotos.querySelector('[data-aviso-boton]');
-                if (txt) txt.textContent = t[0];
-                if (btn) btn.textContent = t[1];
-            }
-            return;
-        }
-        avisoSesionFotos = document.createElement('div');
-        avisoSesionFotos.id = 'sbasset-login-aviso';
-        avisoSesionFotos.dataset.tipo = tipo;
-        avisoSesionFotos.setAttribute('style',
-            'position:fixed;left:12px;right:12px;bottom:96px;z-index:9999;' +
-            'background:rgba(15,23,42,0.97);border:1px solid rgba(96,165,250,0.45);' +
-            'border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;' +
-            'box-shadow:0 10px 30px rgba(0,0,0,0.45);font-family:inherit;');
-        avisoSesionFotos.innerHTML =
-            '<span class="material-symbols-rounded" style="color:#93c5fd;font-size:24px;">photo_library</span>' +
-            '<div data-aviso-texto style="flex:1;color:#e2e8f0;font-size:13px;line-height:1.35;">' + t[0] + '</div>' +
-            '<button type="button" data-aviso-boton style="background:#2563eb;color:white;border:none;border-radius:10px;' +
-            'padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer;">' + t[1] + '</button>' +
-            '<button type="button" data-aviso-cerrar aria-label="Cerrar aviso" style="background:transparent;color:#94a3b8;border:none;' +
-            'font-size:18px;cursor:pointer;padding:4px;">×</button>';
-        avisoSesionFotos.querySelector('[data-aviso-boton]').addEventListener('click', function () {
-            if (typeof window.abrirModalBackup === 'function') window.abrirModalBackup();
-            const email = byId('cloudSyncEmail');
-            if (email) setTimeout(function () { email.focus(); }, 350);
-        });
-        avisoSesionFotos.querySelector('[data-aviso-cerrar]').addEventListener('click', function () {
-            avisoFotosCerrado = true;
-            ocultarAvisoSesionFotos();
-        });
-        document.body.appendChild(avisoSesionFotos);
-    }
-    function mostrarAvisoSesionFotos() { mostrarAvisoFotos('sesion'); }
+    // Sin aviso visible de fotos/copia (pedido por David 2026-12-14):
+    // las fotos rotas se ocultan y el resolvedor sigue reintentando.
+    function mostrarAvisoFotos() {}
+    function mostrarAvisoSesionFotos() {}
     function ocultarAvisoSesionFotos() {
-        if (avisoSesionFotos) { avisoSesionFotos.remove(); avisoSesionFotos = null; }
+        const aviso = document.getElementById('sbasset-login-aviso');
+        if (aviso) aviso.remove();
     }
 
     async function walkAsync(value, mapper) {
@@ -785,7 +736,7 @@
                     if (el.style) el.style.visibility = visibilidadPrevia || '';
                 }).catch(function (err) {
                     // Sin sesion/red todavia: la foto queda oculta (nunca el
-                    // icono roto) y se reintenta; y siempre aviso accionable,
+                    // icono roto) y se reintenta; sin aviso visible,
                     // tambien si el fallo no es de sesion (antes quedaba en
                     // silencio reintentando cada 15 s).
                     sbassetEnCurso.delete(el);
