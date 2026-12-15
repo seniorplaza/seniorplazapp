@@ -526,11 +526,61 @@
         });
         return sesionEnCurso;
     }
+    // Sesion guardada por supabase-js en localStorage, leida sin pasar
+    // por client.auth: getSession()/refreshSession() se serializan con
+    // un lock (Web Locks entre pestanas) y si ese lock queda retenido
+    // por otra pestana o por el propio callback de login, toda foto
+    // sbasset espera en cola y queda oculta aunque David ya inicio
+    // sesion (web PC 2026-12-15, APK bien porque trae data: embebido).
+    // El token guardado basta para descargar del bucket por REST.
+    function sesionGuardada() {
+        try {
+            for (let i = 0; i < localStorage.length; i += 1) {
+                const k = localStorage.key(i);
+                if (!k || !/^sb-.*-auth-token$/.test(k)) continue;
+                const raw = JSON.parse(localStorage.getItem(k) || 'null');
+                const ses = raw && (raw.access_token ? raw : (raw.currentSession || raw.session));
+                if (ses && ses.access_token) return { clave: k, sesion: ses };
+            }
+        } catch (e) {}
+        return null;
+    }
+    async function refrescarPorRest(guardada) {
+        const rt = guardada && guardada.sesion && guardada.sesion.refresh_token;
+        if (!rt) return null;
+        const resp = await fetchConTimeout(CONFIG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
+            method: 'POST',
+            headers: { apikey: CONFIG.publishableKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: rt })
+        }, 10000);
+        if (!resp.ok) return null;
+        const ses = await resp.json();
+        if (!sesionValida(ses)) return null;
+        try { localStorage.setItem(guardada.clave, JSON.stringify(ses)); } catch (e) {}
+        return ses;
+    }
     async function sesionListaInterna(forzarRefresco) {
+        if (!forzarRefresco && sesionValida(activeSession)) { sesionComprobada = true; return activeSession; }
+        const guardada = sesionGuardada();
+        if (!forzarRefresco && guardada && sesionValida(guardada.sesion)) {
+            activeSession = guardada.sesion;
+            activeUser = guardada.sesion.user || activeUser;
+            sesionComprobada = true; ocultarAvisoSesionFotos();
+            return activeSession;
+        }
+        if (guardada && guardada.sesion.refresh_token) {
+            try {
+                const ses = await refrescarPorRest(guardada);
+                if (ses) {
+                    activeSession = ses; activeUser = ses.user || activeUser;
+                    sesionComprobada = true; ocultarAvisoSesionFotos();
+                    return activeSession;
+                }
+            } catch (e) { /* se intenta con el cliente */ }
+        }
         await ensureSupabaseLibrary();
         const client = getSupabaseClient();
         if (!client) throw new Error('Supabase no disponible');
-        if (!forzarRefresco && sesionValida(activeSession)) { sesionComprobada = true; return activeSession; }
         const conTimeout = function (promesa, ms) {
             return Promise.race([promesa, new Promise(function (_, rej) {
                 setTimeout(function () { rej(new Error('timeout sesion')); }, ms);
@@ -682,7 +732,28 @@
                     } catch (e2) { ultimoError = e2; }
                 }
             }
-            // Respaldo: cliente supabase-js con timeout (si su lock se
+            // Respaldo 1: URL firmada por REST con el mismo token.
+            try {
+                const ruta = asset.path.split('/').map(encodeURIComponent).join('/');
+                const r = await fetchConTimeout(CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
+                    method: 'POST',
+                    headers: { apikey: CONFIG.publishableKey, Authorization: 'Bearer ' + sesion.access_token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ expiresIn: 3600 })
+                }, 10000);
+                if (r.ok) {
+                    const j = await r.json();
+                    const firmada = j && (j.signedURL || j.signedUrl);
+                    if (firmada) {
+                        const r2 = await fetchConTimeout(CONFIG.supabaseUrl + '/storage/v1' + (firmada.charAt(0) === '/' ? firmada : '/' + firmada), {}, 12000);
+                        if (r2.ok) {
+                            const url = arrayBufferToDataUrl(await r2.arrayBuffer(), asset.mime);
+                            downloadCache.set(ref, url);
+                            return url;
+                        }
+                    }
+                }
+            } catch (e) { ultimoError = e; }
+            // Respaldo 2: cliente supabase-js con timeout (si su lock se
             // cuelga en el WebView, no bloquea el resto de fotos).
             try {
                 const client = getSupabaseClient();
@@ -852,7 +923,10 @@
             attributes: true, attributeFilter: ['src', 'poster', 'href', 'style']
         });
         window.addEventListener('online', function () { barrerSbassets(document); reintentarFotosRotas(); reembeberSbassetsLocales(); });
-        setInterval(function () { barrerSbassets(document); reintentarFotosRotas(); }, 15000);
+        setInterval(function () {
+            barrerSbassets(document); reintentarFotosRotas();
+            if (activeUser && document.querySelector('img[src^="sbasset://"]')) reembeberSbassetsLocales();
+        }, 15000);
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', iniciarResolutorGlobalSbasset);
@@ -1204,6 +1278,12 @@
 
         ocultarAvisoSesionFotos();
         setStatus('syncing', 'Sesion iniciada', 'Conectando el dispositivo con Supabase...');
+        // Fotos primero: no esperar a realtime ni a la sync inicial,
+        // que pueden tardar o colgarse y dejaban los huecos vacios
+        // tras el login. Se repite al terminar por si la sync aplico
+        // un snapshot con referencias nuevas.
+        barrerSbassets(document);
+        reembeberSbassetsLocales();
         await subscribeToRealtime();
         await runInitialSync();
         reembeberSbassetsLocales();
@@ -1285,7 +1365,10 @@
 
             if (result.error) throw result.error;
             if (byId('cloudSyncOtp')) byId('cloudSyncOtp').value = '';
-            await handleAuthState('SIGNED_IN', result.data ? result.data.session : null);
+            const sesionOtp = result.data ? result.data.session : null;
+            // Fuera del lock de auth: llamar a Supabase dentro de
+            // verifyOtp/onAuthStateChange puede bloquearse en cola.
+            setTimeout(function () { handleAuthState('SIGNED_IN', sesionOtp); }, 0);
         } catch (error) {
             setStatus('error', 'No pude iniciar sesion', friendlyErrorMessage(error));
         } finally {
