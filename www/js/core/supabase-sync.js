@@ -35,6 +35,22 @@
     let lastLocalSnapshotHash = '';
     const uploadCache = new Map();
     const downloadCache = new Map();
+    // Diagnostico discreto de fotos (Copia de seguridad): ultimo error
+    // real del bucket/sesion, para no seguir a ciegas con huecos vacios.
+    let ultimoErrorFotos = '';
+    function registrarErrorFotos(contexto, error) {
+        const detalle = error
+            ? ((error.status ? error.status + ' ' : '') + String(error.message || error))
+            : '';
+        ultimoErrorFotos = contexto + (detalle ? ': ' + detalle.slice(0, 140) : '');
+        const nodo = byId('cloudSyncFotosDiag');
+        if (nodo) nodo.textContent = ultimoErrorFotos;
+    }
+    function registrarFotosOk() {
+        ultimoErrorFotos = '';
+        const nodo = byId('cloudSyncFotosDiag');
+        if (nodo) nodo.textContent = 'Fotos: OK';
+    }
 
     function byId(id) {
         return document.getElementById(id);
@@ -653,7 +669,6 @@
 
         const path = userId + '/' + assetHash + '.' + parts.extension;
         const ref = makeAssetRef(path, parts.mime);
-        uploadCache.set(cacheKey, ref);
 
         const client = getSupabaseClient();
         const result = await client.storage.from(CONFIG.assetBucket).upload(path, parts.bytes, {
@@ -663,10 +678,19 @@
         });
 
         if (result.error && !/duplicate|already exists|exists/i.test(String(result.error.message || ''))) {
-            uploadCache.delete(cacheKey);
             throw result.error;
         }
-
+        // Verificar que el objeto existe de verdad antes de dejar la
+        // referencia en la nube: una ref a un asset no subido deja las
+        // fotos vacias en el resto de superficies (APK -> web).
+        const listado = await client.storage.from(CONFIG.assetBucket)
+            .list(userId, { search: assetHash });
+        const existe = !listado.error && Array.isArray(listado.data) &&
+            listado.data.some(function (o) { return o && o.name === assetHash + '.' + parts.extension; });
+        if (!existe) {
+            throw new Error('Asset no verificado en bucket ' + CONFIG.assetBucket);
+        }
+        uploadCache.set(cacheKey, ref);
         return ref;
     }
 
@@ -690,7 +714,9 @@
                 }
             }, 12000);
         if (!resp.ok) {
-            const err = new Error('Storage ' + resp.status);
+            let cuerpo = '';
+            try { cuerpo = (await resp.text()).slice(0, 120); } catch (e) {}
+            const err = new Error('Storage ' + resp.status + (cuerpo ? ' ' + cuerpo : ''));
             err.status = resp.status;
             throw err;
         }
@@ -714,6 +740,7 @@
             try {
                 const url = await descargarPorRest(asset, sesion.access_token);
                 downloadCache.set(ref, url);
+                registrarFotosOk();
                 return url;
             } catch (e) {
                 ultimoError = e;
@@ -766,7 +793,9 @@
                 downloadCache.set(ref, dataUrl);
                 return dataUrl;
             } catch (e) { ultimoError = e; }
-            throw ultimoError || new Error('No pude descargar la foto de Supabase');
+            const errorFinal = ultimoError || new Error('No pude descargar la foto de Supabase');
+            registrarErrorFotos('Descarga foto', errorFinal);
+            throw errorFinal;
         })();
         descargasEnCurso.set(ref, promesa);
         try { return await promesa; }
@@ -776,25 +805,44 @@
     async function serializeSnapshotForCloud(snapshot, userId) {
         return walkAsync(snapshot, async function (value) {
             if (isDataUrl(value)) {
-                return uploadDataUrlAndGetRef(value, userId);
+                // Fotos/iconos pequenos viajan embebidos en el snapshot:
+                // no dependen del bucket ni de la sesion para verse en
+                // otra superficie. Solo lo grande (PDF, fotos pesadas)
+                // se extrae al bucket, y solo si la subida se verifica;
+                // si algo falla se conserva el data: tal cual, nunca se
+                // deja una referencia sbasset:// a un asset inexistente.
+                if (value.length <= 300000) return value;
+                try {
+                    return await uploadDataUrlAndGetRef(value, userId);
+                } catch (error) {
+                    registrarErrorFotos('Subida foto', error);
+                    return value;
+                }
             }
             return NO_CHANGE;
         });
     }
 
     async function restoreSnapshotFromCloud(snapshot) {
-        return walkAsync(snapshot, async function (value) {
+        let fallos = 0;
+        let total = 0;
+        const restaurado = await walkAsync(snapshot, async function (value) {
             if (typeof value === 'string' && value.indexOf(CONFIG.assetPrefix) === 0) {
+                total += 1;
                 try {
                     return await downloadRefAsDataUrl(value);
                 } catch (error) {
                     // Un asset que falle no debe tumbar todo el snapshot:
                     // se deja la referencia y la UI la resuelve al pintar.
+                    fallos += 1;
+                    registrarErrorFotos('Fotos sin resolver ' + fallos + '/' + total, error);
                     return value;
                 }
             }
             return NO_CHANGE;
         });
+        if (total > 0 && fallos === 0) registrarFotosOk();
+        return restaurado;
     }
 
     // Resuelve una referencia sbasset:// a data: URL (para fotos que
