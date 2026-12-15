@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261215-fotos-diagfuera1';
+const VERSION = '20261216-fecha-local1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -54,14 +54,14 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261213-catalogos3',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20261211-viviendagris',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20261216-fecha-local1',
     'css/core/modal-importes-inputs.css?v=20261210-cache1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
     'js/core/operaciones-filtro-accordion.js?v=20261210-cache1',
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261210-cache1',
-    'js/features/nutricion/nutricion-core-modales-registros.js?v=20261210-sin-copias-internas',
+    'js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local1',
     'js/features/agenda/agenda-core-flujos.js?v=20261210-lazy',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
     'js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1',

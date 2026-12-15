@@ -1,3 +1,10 @@
+    // Fecha local YYYY-MM-DD (toISOString es UTC y resta un día de madrugada en España)
+    function _fechaLocalISO(d) {
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    function _fechaHoraLocalISO(d) {
+        return _fechaLocalISO(d) + 'T' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+    }
 
     function _undoActualizarBtn() {
         if (typeof _undoActualizarBtnSnapshots === 'function') _undoActualizarBtnSnapshots();
@@ -4655,10 +4662,10 @@
         const dt = new Date(sel.getFullYear(), sel.getMonth(), sel.getDate(), h, m);
         const dateIn = document.getElementById('eop-fecha-date');
         const timeIn = document.getElementById('eop-fecha-time');
-        if (dateIn) dateIn.value = dt.toISOString().slice(0,10);
+        if (dateIn) dateIn.value = _fechaLocalISO(dt);
         if (timeIn) timeIn.value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
         const hidden = document.getElementById('eop-fecha');
-        if (hidden) hidden.value = dt.toISOString().slice(0,16);
+        if (hidden) hidden.value = _fechaHoraLocalISO(dt);
         actualizarFechaDisplay();
     }
 
@@ -4818,7 +4825,7 @@
         document.getElementById('prog-importe').value = '';
         document.getElementById('prog-nota').value = '';
         const manana = new Date(); manana.setDate(manana.getDate() + 1);
-        const mananaIso = manana.toISOString().slice(0,10);
+        const mananaIso = _fechaLocalISO(manana);
         document.getElementById('prog-fecha').value = mananaIso;
         const dispEl = document.getElementById('prog-fecha-disp');
         if (dispEl) dispEl.textContent = _progCalFmtDate(mananaIso);
@@ -5127,7 +5134,7 @@
             btn.onmouseover = () => { if (!esSel) btn.style.background='rgba(59,130,246,0.15)'; };
             btn.onmouseout  = () => { if (!esSel) btn.style.background=esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'; };
             btn.onclick = () => {
-                const isoVal = thisDate.toISOString().slice(0,10);
+                const isoVal = _fechaLocalISO(thisDate);
                 onSelect(isoVal);
                 document.getElementById(panelId).style.display = 'none';
             };

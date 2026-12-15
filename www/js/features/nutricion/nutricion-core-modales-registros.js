@@ -1,3 +1,10 @@
+    // Fecha local YYYY-MM-DD (toISOString es UTC y resta un día de madrugada en España)
+    function _fechaLocalISO(d) {
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    function _fechaHoraLocalISO(d) {
+        return _fechaLocalISO(d) + 'T' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+    }
 
 function exportarCSV() {
     try {
@@ -242,7 +249,7 @@ function cerrarModalComida() {
         var lbl=document.getElementById('edit-peso-fecha-label');
         if(!lbl) return;
         var d=key?new Date(key+'T12:00:00'):new Date();
-        var hoyKey=new Date().toISOString().slice(0,10);
+        var hoyKey=_fechaLocalISO(new Date());
         lbl.textContent = key===hoyKey
             ? 'Hoy, '+d.getDate()+' '+MESES_C[d.getMonth()]
             : DIAS_S[d.getDay()]+' '+d.getDate()+' '+MESES_C[d.getMonth()]+' '+d.getFullYear();
@@ -347,7 +354,7 @@ function cerrarModalComida() {
         var label = document.getElementById('nutri-peso-fecha-label');
         if (!label) return;
         var d = key ? new Date(key+'T12:00:00') : new Date();
-        var hoyKey = new Date().toISOString().slice(0,10);
+        var hoyKey = _fechaLocalISO(new Date());
         if (key === hoyKey) {
             label.textContent = 'Hoy, ' + d.getDate() + ' ' + MESES_CORTOS[d.getMonth()];
         } else {
@@ -396,7 +403,7 @@ function abrirModalPeso() {
     const offset = window._nutriNavOffset || 0;
     const fechaActual = new Date();
     fechaActual.setDate(fechaActual.getDate() + offset);
-    const fechaStr = fechaActual.toISOString().split('T')[0];
+    const fechaStr = _fechaLocalISO(fechaActual);
     document.getElementById('nutri-input-peso-fecha').value = fechaStr;
     window._nutriPesoCalInit(document.getElementById('nutri-peso-cal'), document.getElementById('nutri-input-peso-fecha'));
     m.style.display = 'flex';
@@ -629,7 +636,7 @@ function confirmarPeso() {
         if (wrap) { wrap.style.borderColor = '#ef4444'; setTimeout(() => wrap.style.borderColor = 'rgba(96,165,250,0.25)', 1500); }
         return;
     }
-    const fecha = document.getElementById('nutri-input-peso-fecha').value || new Date().toISOString().split('T')[0];
+    const fecha = document.getElementById('nutri-input-peso-fecha').value || _fechaLocalISO(new Date());
     if (!window.nutricionData) window.nutricionData = { comidas: [], registrosPeso: [] };
     const nota = (document.getElementById('nutri-input-peso-nota')?.value || '').trim();
     const idx = window.nutricionData.registrosPeso.findIndex(r => r.fecha === fecha);
@@ -1056,7 +1063,7 @@ function _nutriEditDuplicar(){
     if((window._nutriFiltro||'dia')==='dia'){
         const offset=window._nutriNavOffset||0;
         const d=new Date(); d.setDate(d.getDate()+offset);
-        fechaCopia=d.toISOString().split('T')[0];
+        fechaCopia=_fechaLocalISO(d);
     }
     const copia=Object.assign({},c,{id:'comida_'+Date.now(),nombre:c.nombre+' (copia)',liked:'false',fecha:fechaCopia});
     window.nutricionData.comidas.push(copia);
@@ -1546,7 +1553,7 @@ function renderNutricion() {
 
         const _DIAS_ES  = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
         const _MESES_FULL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-        const hoyStr = new Date().toISOString().slice(0,10);
+        const hoyStr = _fechaLocalISO(new Date());
 
         // Agrupar comidas por fecha
         const porFecha = {};
@@ -2399,7 +2406,7 @@ function _importarActividades(lineas, parseCSVRow, input) {
         if (!nombre) return;
         const tipo = (c[iTipo]||'').trim().toLowerCase();
         const frec = (c[iFrq]||'').trim();
-        const fechaIni = _parseFechaCSV(c[iIni]) || new Date().toISOString().split('T')[0];
+        const fechaIni = _parseFechaCSV(c[iIni]) || _fechaLocalISO(new Date());
         const fechaFinRaw = _parseFechaCSV(c[iFin]);
         const categoriaRaw = (c[iCat]||'').trim();
         const desc = iDesc >= 0 ? (c[iDesc]||'').trim() : '';
@@ -2441,7 +2448,7 @@ function _importarActividades(lineas, parseCSVRow, input) {
             };
             nuevosR.push(r); recurrentes++;
         } else {
-            const _hoy = new Date().toISOString().split('T')[0];
+            const _hoy = _fechaLocalISO(new Date());
             const _fechaTareaFin = fechaFinRaw || fechaIni;
             const t = {
                 id: 'tarea_csv_' + id_csv + '_' + i,
