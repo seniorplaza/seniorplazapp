@@ -504,7 +504,29 @@
             (!sesion.expires_at || sesion.expires_at * 1000 > Date.now() + 30000));
     }
     let sesionComprobada = false;
-    async function sesionLista(forzarRefresco) {
+    // Single-flight: todas las fotos piden sesion a la vez al pintar.
+    // Sin esto, con el access_token caducado cada foto lanzaba su propio
+    // refreshSession() concurrente con el mismo refresh token; Supabase
+    // lo trata como reutilizacion y puede revocar la sesion entera, y
+    // entonces ninguna foto sbasset vuelve a cargar (huecos vacios).
+    let sesionEnCurso = null;
+    let sesionForzadaEnCurso = null;
+    function sesionLista(forzarRefresco) {
+        if (sesionEnCurso) {
+            if (!forzarRefresco) return sesionEnCurso;
+            if (!sesionForzadaEnCurso) {
+                sesionForzadaEnCurso = sesionEnCurso
+                    .then(function () { return sesionLista(true); })
+                    .finally(function () { sesionForzadaEnCurso = null; });
+            }
+            return sesionForzadaEnCurso;
+        }
+        sesionEnCurso = sesionListaInterna(forzarRefresco).finally(function () {
+            sesionEnCurso = null;
+        });
+        return sesionEnCurso;
+    }
+    async function sesionListaInterna(forzarRefresco) {
         await ensureSupabaseLibrary();
         const client = getSupabaseClient();
         if (!client) throw new Error('Supabase no disponible');
