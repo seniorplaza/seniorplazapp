@@ -733,7 +733,8 @@
                 if (el.style) el.style.visibility = 'hidden';
                 window._resolverSbasset(valor).then(function (dataUrl) {
                     if (el.getAttribute(attr) === valor) el.setAttribute(attr, dataUrl);
-                    if (el.style) el.style.visibility = visibilidadPrevia || '';
+                    if (el.dataset) delete el.dataset.fotoRota;
+                    if (el.style) el.style.visibility = '';
                 }).catch(function (err) {
                     // Sin sesion/red todavia: la foto queda oculta (nunca el
                     // icono roto) y se reintenta; sin aviso visible,
@@ -777,7 +778,12 @@
         ambito.querySelectorAll('img').forEach(function (el) {
             const src = el.getAttribute && el.getAttribute('src');
             if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
-            if (el.complete && el.naturalWidth === 0) marcarFotoRota(el);
+            if (el.complete && el.naturalWidth > 0) {
+                // Foto ya cargada pero oculta por un fallo anterior con
+                // otro src: mostrarla (quedaba invisible para siempre).
+                if (el.dataset) delete el.dataset.fotoRota;
+                if (el.style && el.style.visibility === 'hidden') el.style.visibility = '';
+            } else if (el.complete && el.naturalWidth === 0) marcarFotoRota(el);
         });
     }
     function reintentarFotosRotas() {
@@ -806,7 +812,7 @@
         document.addEventListener('load', function (e) {
             const el = e && e.target;
             const src = el && el.getAttribute && el.getAttribute('src');
-            if (el && el.tagName === 'IMG' && el.naturalWidth > 0 && src && src.indexOf('https://') === 0) {
+            if (el && el.tagName === 'IMG' && el.naturalWidth > 0 && src) {
                 if (el.dataset) delete el.dataset.fotoRota;
                 if (el.style) el.style.visibility = '';
             }
