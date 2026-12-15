@@ -132,9 +132,9 @@
         st.textContent =
         '.otp-fila{position:relative;display:flex;gap:8px;align-items:center;}' +
         '.otp-celda{position:relative;width:48px;height:48px;}' +
-        '.otp-slot{width:48px;height:48px;border-radius:12px;border:0;background:#262626;color:transparent;caret-color:transparent;text-align:center;font-size:18px;font-weight:600;outline:none;box-shadow:none;transition:box-shadow .25s ease;box-sizing:border-box;padding:0;font-family:inherit;}' +
+        '.otp-slot{width:48px;height:48px;border-radius:12px;border:0;background:rgba(38,38,38,.55);color:transparent;caret-color:transparent;text-align:center;font-size:18px;font-weight:600;outline:none;box-shadow:none;transition:box-shadow .25s ease;box-sizing:border-box;padding:0;font-family:inherit;}' +
         '.otp-slot:focus-visible{box-shadow:0 0 0 2px rgba(134,133,147,.5);}' +
-        '.otp-fila.error .otp-slot{box-shadow:0 0 0 2px rgba(255,59,48,.7);}' +
+        '.otp-fila.error .otp-slot,.otp-fila.error .otp-slot:focus-visible{box-shadow:0 0 0 2px rgba(255,59,48,.7);}' +
         '.otp-punto{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none;color:#fff;font-size:18px;font-weight:600;}' +
         '.otp-punto span{display:block;animation:otp-entra .45s cubic-bezier(.34,1.56,.64,1);}' +
         '.otp-punto span.sale{animation:otp-sale .3s ease-in forwards;}' +
@@ -142,8 +142,9 @@
         '@keyframes otp-sale{to{transform:translateY(110%);opacity:0;}}' +
         '.otp-cursor{position:absolute;top:50%;left:0;width:2px;height:24px;border-radius:999px;background:#fff;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.4,.64,1);animation:otp-parpadeo 1.1s linear infinite;}' +
         '@keyframes otp-parpadeo{0%,49%{opacity:1;}50%,100%{opacity:0;}}' +
-        '.otp-anillo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
+        '.otp-anillo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;}' +
         '.otp-anillo rect{fill:none;stroke:#00e68a;stroke-width:2;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;filter:drop-shadow(0 0 4px rgba(0,230,138,.75));will-change:stroke-dashoffset;}' +
+        '.otp-fila.exito .otp-anillo{opacity:1;}' +
         '.otp-fila.exito .otp-anillo rect{animation:otp-dibuja .65s cubic-bezier(.4,0,.2,1) forwards;}' +
         '@keyframes otp-dibuja{to{stroke-dashoffset:0;}}' +
         '.otp-fila.sacude{animation:otp-shake .32s ease-out;}' +
