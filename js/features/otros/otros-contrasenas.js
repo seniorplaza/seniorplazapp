@@ -36,8 +36,9 @@
             var foto = it.foto
                 ? '<img src="' + esc(it.foto) + '" alt="" style="width:52px;height:52px;border-radius:14px;object-fit:cover;flex-shrink:0;">'
                 : '<div style="width:52px;height:52px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.25);"><span class="material-symbols-rounded" style="font-size:26px;color:#94a3b8;">key</span></div>';
-            return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(51,65,85,0.6);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
-                '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + foto +
+            return '<div data-contra-id="' + esc(it.id) + '" style="background:rgba(15,23,42,0.6);border:1px solid rgba(51,65,85,0.6);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+                '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' +
+                '<span class="contra-drag material-symbols-rounded" title="Arrastra para reordenar" style="color:#64748b;font-size:20px;flex-shrink:0;cursor:grab;touch-action:none;margin-left:-6px;">drag_indicator</span>' + foto +
                 '<div style="flex:1;min-width:0;font-weight:800;color:#fff;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.nombre) + '</div>' +
                 '<div style="display:flex;gap:2px;margin-left:auto;flex-shrink:0;">' +
                 '<button onclick="abrirModalContrasena(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;padding:6px;">' +
@@ -53,7 +54,26 @@
                 '<span class="material-symbols-rounded" style="font-size:20px;">content_copy</span></button></div>' +
                 '</div>';
         }).join('');
+        activarDrag(grid);
     };
+
+    function activarDrag(grid) {
+        if (grid._contraSortable) { grid._contraSortable.destroy(); grid._contraSortable = null; }
+        var init = function () {
+            if (!window.Sortable || !grid.isConnected) return;
+            grid._contraSortable = new Sortable(grid, {
+                handle: '.contra-drag', animation: 150, forceFallback: true,
+                onEnd: function () {
+                    var orden = Array.from(grid.querySelectorAll('[data-contra-id]')).map(function (el) { return el.getAttribute('data-contra-id'); });
+                    var items = lista();
+                    items.sort(function (a, b) { return orden.indexOf(a.id) - orden.indexOf(b.id); });
+                    guardar();
+                }
+            });
+        };
+        if (window.Sortable) init();
+        else if (typeof window._conLibreria === 'function') window._conLibreria('sortable', init);
+    }
 
     window.toggleVerContrasena = function (id) {
         _visibles[id] = !_visibles[id];
