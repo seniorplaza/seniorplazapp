@@ -116,6 +116,7 @@
             '<button onclick="copiarCartera(\'' + it.id + '\',\'' + c[0] + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
             '<span class="material-symbols-rounded" style="font-size:13px;">' + (cop ? 'check' : 'content_copy') + '</span>' + (cop ? 'Copiado' : 'Copiar') + '</button></div>';
     }
+    function esMovil() { return window.innerWidth <= 640; }
     function tarjetaHTML(it, i) {
         var t = tipo(it), d = i - _pos;
         var nivel = Math.abs(d);
@@ -125,7 +126,7 @@
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
         var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:418px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + (esMovil() ? 472 : 418) + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
@@ -138,10 +139,10 @@
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
-            '<div style="font-size:11px;color:' + acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
             (it.foto ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
-            '<div style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
+            '<div data-cartera-campos style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
             '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button></div>' +
@@ -150,6 +151,7 @@
     window.renderCartera = function () {
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
+        pila.style.height = (esMovil() ? 484 : 430) + 'px';
         var items = lista();
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
@@ -171,19 +173,35 @@
         var total = document.getElementById('totalCartera');
         if (total) total.textContent = items.length;
     };
+    // Solo transform/opacidad sobre las tarjetas ya pintadas: nada de innerHTML
+    // por frame (eso re-decodificaba fotos y repintaba sombras -> tirones en APK).
+    function pintarPosicion() {
+        var pila = document.getElementById('cartera-pila');
+        if (!pila) return;
+        var tarjetas = pila.querySelectorAll('[data-cartera-i]');
+        for (var k = 0; k < tarjetas.length; k++) {
+            var el = tarjetas[k], i = parseInt(el.getAttribute('data-cartera-i'), 10), d = i - _pos, nivel = Math.abs(d);
+            el.style.transform = 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
+            el.style.opacity = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
+            el.style.zIndex = 100 - Math.round(nivel * 10);
+            var campos = el.querySelector('[data-cartera-campos]');
+            if (campos) { campos.style.opacity = Math.max(0, 1 - 1.7 * nivel); campos.style.pointerEvents = nivel < 0.4 ? 'auto' : 'none'; }
+        }
+    }
+    var _animId = null;
     function animarA(destino) {
         var items = lista();
         destino = Math.max(0, Math.min(Math.max(0, items.length - 1), destino));
         var desde = _pos, t0 = null;
+        if (_animId) cancelAnimationFrame(_animId);
         function paso(ts) {
             if (!t0) t0 = ts;
             var p = Math.min(1, (ts - t0) / 420);
             _pos = desde + (destino - desde) * (1 - Math.pow(1 - p, 3));
-            if (p < 1) requestAnimationFrame(paso);
-            else { _pos = destino; _revelado = false; _copiado = ''; _accionesId = null; }
-            window.renderCartera();
+            if (p < 1) { pintarPosicion(); _animId = requestAnimationFrame(paso); }
+            else { _animId = null; _pos = destino; _revelado = false; _copiado = ''; _accionesId = null; window.renderCartera(); }
         }
-        requestAnimationFrame(paso);
+        _animId = requestAnimationFrame(paso);
     }
     window.irCartera = function (i) { animarA(i); };
     window.toggleRevelarCartera = function () { _revelado = !_revelado; window.renderCartera(); };
@@ -375,24 +393,28 @@
         var pila = document.getElementById('cartera-pila');
         if (!pila || pila._carteraGesto) return;
         pila._carteraGesto = true;
-        var inicio = null, posInicio = 0, movido = false, vel = 0, ultimoT = 0, ultimaPos = 0, ruedaTimer = null;
+        var inicio = null, posInicio = 0, movido = false, vel = 0, ultimoT = 0, ultimaPos = 0, ruedaTimer = null, rafPendiente = false;
         pila.addEventListener('pointerdown', function (e) {
             if (e.target.closest('button') || e.target.closest('[data-cartera-foto]') || e.target.closest('[data-cartera-logo]')) return;
+            if (_animId) { cancelAnimationFrame(_animId); _animId = null; }
             inicio = { x: e.clientX, y: e.clientY }; posInicio = _pos; movido = false; vel = 0; ultimoT = e.timeStamp; ultimaPos = _pos;
             pila.setPointerCapture && pila.setPointerCapture(e.pointerId);
         });
         pila.addEventListener('pointermove', function (e) {
             if (!inicio) return;
-            var dx = inicio.x - e.clientX;
-            if (Math.abs(dx) < 7 && !movido) return;
+            var dx = inicio.x - e.clientX, dy = inicio.y - e.clientY;
+            if (!movido) {
+                if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) { inicio = null; return; } // scroll vertical de la página
+                if (Math.abs(dx) < 7) return;
+            }
             movido = true;
-            var delta = dx / 220;
-            var destino = posInicio + delta, max = Math.max(0, lista().length - 1);
+            var destino = posInicio + dx / 220, max = Math.max(0, lista().length - 1);
             if (destino < 0) destino = Math.max(-0.45, destino * 0.35);
             if (destino > max) destino = max + Math.min(0.45, (destino - max) * 0.35);
             var dt = Math.max(1, e.timeStamp - ultimoT);
-            vel = (destino - ultimaPos) / dt * 16; ultimoT = e.timeStamp; ultimaPos = destino;
-            _pos = destino; window.renderCartera();
+            vel = vel * 0.7 + ((destino - ultimaPos) / dt * 16) * 0.3; ultimoT = e.timeStamp; ultimaPos = destino;
+            _pos = destino;
+            if (!rafPendiente) { rafPendiente = true; requestAnimationFrame(function () { rafPendiente = false; pintarPosicion(); }); }
         });
         function soltar(e) {
             if (!inicio) return;
@@ -413,7 +435,7 @@
             _pos += e.deltaX / 260;
             var max = Math.max(0, lista().length - 1);
             _pos = Math.max(-0.45, Math.min(max + 0.45, _pos));
-            window.renderCartera();
+            pintarPosicion();
             clearTimeout(ruedaTimer);
             ruedaTimer = setTimeout(function () { animarA(Math.round(_pos)); }, 140);
         }, { passive: false });
