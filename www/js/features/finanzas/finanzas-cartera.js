@@ -4,13 +4,13 @@
     'use strict';
     var TIPOS = {
         debito: { sub: 'Débito', grad: 'linear-gradient(135deg,#1d4ed8,#6d28d9)', acento: '#bfdbfe', icono: 'credit_card', chip: 'linear-gradient(135deg,#fde68a,#f59e0b)',
-            campos: [['numero', 'Número de tarjeta', 1], ['caducidad', 'Caducidad', 0], ['cvv', 'CVV', 2]] },
+            mostrar: 'Mostrar número y CVV', campos: [['numero', 'Número de tarjeta', 1], ['caducidad', 'Caducidad', 0], ['cvv', 'CVV', 2]] },
         salud: { sub: 'Seguro de salud', grad: 'linear-gradient(135deg,#0f766e,#059669)', acento: '#a7f3d0', icono: 'ecg_heart', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
-            campos: [['numero', 'Nº de tarjeta', 1], ['afiliacion', 'Nº de afiliación', 0], ['caducidad', 'Caducidad', 0]] },
+            mostrar: 'Mostrar número', campos: [['numero', 'Nº de tarjeta', 1], ['afiliacion', 'Nº de afiliación', 0], ['caducidad', 'Caducidad', 0]] },
         dni: { sub: 'Documento de identidad', grad: 'linear-gradient(135deg,#155e75,#0e7490)', acento: '#a5f3fc', icono: 'badge', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
-            campos: [['numero', 'Número de DNI', 1], ['caducidad', 'Caducidad', 0], ['expedicion', 'Expedición', 0]] },
+            mostrar: 'Mostrar número', campos: [['numero', 'Número de DNI', 1], ['caducidad', 'Caducidad', 0], ['expedicion', 'Expedición', 0]] },
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
-            campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
+            mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
     var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function lista() {
@@ -140,8 +140,8 @@
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
             '<div style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
-            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
-            '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : 'Mostrar número y CVV') + '</button></div>' +
+            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:40px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+            '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button></div>' +
             '</div>';
     }
     window.renderCartera = function () {
