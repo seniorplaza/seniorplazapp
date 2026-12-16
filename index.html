@@ -52,7 +52,7 @@
             if (_bp && _bp.hash) document.documentElement.classList.add('app-bloqueada');
         } catch (e) {}
     </script>
-    <script src="js/core/app-bootstrap-globals.js?v=20261212-inicio-scroll2"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261216-otros2"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -89,7 +89,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261212-inicio-scroll3">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261216-otros2">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -387,12 +387,14 @@
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
                         <div style="position:relative;">
-                            <button onclick="showTab('otros', this)"
+                            <button onclick="toggleOtrosDropdown(this)"
                                 class="tab-button flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap"
                                 title="Otros">
-                                <span class="material-symbols-rounded opacity-70"
+                                <span id="otrosBtnIcon" class="material-symbols-rounded opacity-70"
                                     style="font-size: 16px;">identity_platform</span>
-                                <span class="tab-text">Otros</span>
+                                <span id="otrosBtnText" class="tab-text">Otros</span>
+                                <span class="material-symbols-rounded opacity-70"
+                                    style="font-size: 14px;">expand_more</span>
                             </button>
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
@@ -1986,24 +1988,9 @@
                             </div>
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Otros</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Categorías y contraseñas</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Contraseñas</p>
                             </div>
                         </div>
-                    </div>
-
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
-                        <button onclick="showTab('finanzas-categorias',null)"
-                            style="text-align:left;background:rgba(15,23,42,0.6);border:1px solid rgba(96,165,250,0.3);border-radius:18px;padding:18px;cursor:pointer;">
-                            <span class="material-symbols-rounded" style="font-size:30px;color:#60a5fa;display:block;margin-bottom:8px;">category</span>
-                            <span style="display:block;font-weight:800;color:#fff;font-size:16px;">Categorías</span>
-                            <span style="display:block;color:#64748b;font-size:12px;margin-top:3px;">Gestiona las categorías de tus operaciones</span>
-                        </button>
-                        <button onclick="document.getElementById('otros-contrasenas').scrollIntoView({behavior:'smooth'});renderContrasenas()"
-                            style="text-align:left;background:rgba(15,23,42,0.6);border:1px solid rgba(52,211,153,0.3);border-radius:18px;padding:18px;cursor:pointer;">
-                            <span class="material-symbols-rounded" style="font-size:30px;color:#34d399;display:block;margin-bottom:8px;">key</span>
-                            <span style="display:block;font-weight:800;color:#fff;font-size:16px;">Contraseñas</span>
-                            <span style="display:block;color:#64748b;font-size:12px;margin-top:3px;">Tus contraseñas guardadas</span>
-                        </button>
                     </div>
 
                     <div id="otros-contrasenas">
@@ -5032,11 +5019,11 @@
                 <span id="mobileAgendaBtnIcon" class="material-symbols-rounded" style="font-size: 24px;">book</span>
             </button>
             <!-- Otros (centro) -->
-            <button onclick="showTab('otros',null)"
+            <button onclick="toggleMobileOtrosMenu(event)"
                 class="mobile-tab-btn flex-1 flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all"
-                id="mobileCategoriasBtn" data-tab="otros"
+                id="mobileCategoriasBtn" data-tab="otros-group"
                 style="background: none; border: none; height: 100%;">
-                <span class="material-symbols-rounded" style="font-size: 24px;">identity_platform</span>
+                <span id="mobileOtrosBtnIcon" class="material-symbols-rounded" style="font-size: 24px;">identity_platform</span>
             </button>
             <!-- Vivienda -->
             <button onclick="showTab('reformas',null)"
@@ -5132,6 +5119,19 @@
         </button>
     </div>
     <div id="mobileFitnessBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileFitnessMenu()"></div>
+
+    <!-- MENÚ OTROS MÓVIL -->
+    <div id="mobileOtrosMenu" class="central-menu-dropdown" style="display:none;">
+        <button onclick="showTab('finanzas-categorias',null);cerrarMobileOtrosMenu()" class="central-menu-item">
+            <span class="material-symbols-rounded" style="font-size:24px;">category</span>
+            <span>Categorías</span>
+        </button>
+        <button onclick="showTab('otros',null);cerrarMobileOtrosMenu();renderContrasenas()" class="central-menu-item">
+            <span class="material-symbols-rounded" style="font-size:24px;">key</span>
+            <span>Contraseñas</span>
+        </button>
+    </div>
+    <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto"></script>
     <script defer src="js/core/hub-fijo.js?v=20261216-otros1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
@@ -5296,7 +5296,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261216-fecha-local2"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261216-otros2"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -6828,6 +6828,17 @@
         <button class="fitness-dropdown-item" onclick="showTab('fitness-progreso', this); cerrarFitnessDropdown()">
             <span class="material-symbols-rounded">elevation</span>
             <span>Progreso</span>
+        </button>
+    </div>
+
+    <div id="otrosDropdown">
+        <button class="otros-dropdown-item" onclick="showTab('finanzas-categorias', this); cerrarOtrosDropdown()">
+            <span class="material-symbols-rounded">category</span>
+            <span>Categorías</span>
+        </button>
+        <button class="otros-dropdown-item" onclick="showTab('otros', this); cerrarOtrosDropdown(); renderContrasenas()">
+            <span class="material-symbols-rounded">key</span>
+            <span>Contraseñas</span>
         </button>
     </div>
 

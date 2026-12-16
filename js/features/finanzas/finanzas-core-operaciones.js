@@ -2642,6 +2642,21 @@
             const maic = document.getElementById('mobileAgendaBtnIcon');
             if (maic) maic.textContent = 'book';
         };
+        const _grupoOtros = (activo, icon, label) => {
+            const btn = document.querySelector('[onclick*="toggleOtrosDropdown"]');
+            if (btn) {
+                btn.classList.toggle('active', !!activo);
+                const ic = document.getElementById('otrosBtnIcon'), tx = document.getElementById('otrosBtnText');
+                if (ic) ic.textContent = icon;
+                if (tx) tx.textContent = label;
+            }
+            const mb = document.getElementById('mobileCategoriasBtn');
+            if (mb) {
+                mb.classList.toggle('active', !!activo);
+                const mic = document.getElementById('mobileOtrosBtnIcon');
+                if (mic) mic.textContent = icon;
+            }
+        };
         if (id === 'finanzas-categorias') {
             document.querySelectorAll('.tab-button, .mobile-tab-btn').forEach(b => b.classList.remove('active'));
             _resetGrupoFinanzas();
@@ -2651,10 +2666,7 @@
             if (btnFit) { btnFit.classList.remove('active'); const ic = btnFit.querySelector('.material-symbols-rounded'); if (ic) ic.textContent = 'heart_check'; const tx = btnFit.querySelector('.tab-text'); if (tx) tx.textContent = 'Fitness'; }
             const mfitb = document.getElementById('mobileFitnessBtn');
             if (mfitb) { mfitb.classList.remove('active'); const mic = mfitb.querySelector('.material-symbols-rounded'); if (mic) mic.textContent = 'heart_check'; }
-            const btnCat = document.querySelector('.tab-button[onclick*="finanzas-categorias"]');
-            if (btnCat) btnCat.classList.add('active');
-            const mbCat = document.getElementById('mobileCategoriasBtn');
-            if (mbCat) mbCat.classList.add('active');
+            _grupoOtros(true, 'category', 'Categorías');
             cargarFinanzasData();
             const tipoActivo = window._catTipoActivo || 'ALL';
             filtrarCategorias(tipoActivo);
@@ -2764,13 +2776,12 @@
             }
         })();
         (function() {
-            var mcb = document.getElementById('mobileCategoriasBtn');
-            if (!mcb) return;
-            if (id === 'finanzas-categorias') {
-                document.querySelectorAll('.mobile-tab-btn').forEach(function(b){b.classList.remove('active');});
-                mcb.classList.add('active');
+            if (id === 'otros') {
+                document.querySelectorAll('.tab-button, .mobile-tab-btn').forEach(function(b){b.classList.remove('active');});
+                _grupoOtros(true, 'key', 'Contraseñas');
+                if (typeof renderContrasenas === 'function') renderContrasenas();
             } else {
-                mcb.classList.remove('active');
+                _grupoOtros(false, 'identity_platform', 'Otros');
             }
         })();
         const fitnessTabs = ['fitness-gimnasio','fitness-nutricion','fitness-progreso'];
@@ -2807,12 +2818,6 @@
                 mfitb.classList.remove('active');
                 if (iconEl) iconEl.textContent = 'heart_check';
             }
-        })();
-        (function() {
-            if (id !== 'finanzas-categorias') return;
-            document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
-            const btnCat = document.querySelector('.tab-button[onclick*="finanzas-categorias"]');
-            if (btnCat) btnCat.classList.add('active');
         })();
 
         if (id === 'finanzas-operaciones') {
@@ -5235,6 +5240,7 @@
             cerrarMobileViviendaMenu();
             cerrarMobileAgendaMenu();
             cerrarMobileFitnessMenu();
+            cerrarMobileOtrosMenu();
             menu.style.display = 'block';
             const btn = document.getElementById('mobileFinanzasBtn');
             const nav = document.getElementById('mobileBottomNav');
@@ -5268,6 +5274,7 @@
             cerrarMobileFinanzasMenu();
             cerrarMobileAgendaMenu();
             cerrarMobileFitnessMenu();
+            cerrarMobileOtrosMenu();
             menu.style.display = 'block';
             const btn = document.getElementById('mobileViviendaBtn');
             if (btn) {
@@ -5300,6 +5307,7 @@
             cerrarMobileFinanzasMenu();
             cerrarMobileViviendaMenu();
             cerrarMobileFitnessMenu();
+            cerrarMobileOtrosMenu();
             menu.style.display = 'block';
             const btn = document.getElementById('mobileAgendaBtn');
             if (btn) {
@@ -5354,6 +5362,40 @@
     function cerrarMobileFitnessMenu() {
         const menu = document.getElementById('mobileFitnessMenu');
         const backdrop = document.getElementById('mobileFitnessBackdrop');
+        if (menu) menu.style.display = 'none';
+        if (backdrop) { backdrop.style.display = 'none'; backdrop.classList.remove('active'); }
+    }
+    function toggleMobileOtrosMenu(e) {
+        if (e) e.stopPropagation();
+        const menu = document.getElementById('mobileOtrosMenu');
+        const backdrop = document.getElementById('mobileOtrosBackdrop');
+        if (!menu) return;
+        if (menu.style.display === 'none' || menu.style.display === '') {
+            cerrarMobileFinanzasMenu();
+            cerrarMobileViviendaMenu();
+            cerrarMobileAgendaMenu();
+            cerrarMobileFitnessMenu();
+            menu.style.display = 'block';
+            const btn = document.getElementById('mobileCategoriasBtn');
+            if (btn) {
+                const rect = btn.getBoundingClientRect();
+                menu.style.setProperty('position', 'fixed', 'important');
+                menu.style.setProperty('left', (rect.left + rect.width / 2) + 'px', 'important');
+                menu.style.setProperty('transform', 'translateX(-50%)', 'important');
+                menu.style.setProperty('bottom', '100px', 'important');
+                menu.style.setProperty('top', 'auto', 'important');
+                menu.style.setProperty('right', 'auto', 'important');
+            }
+            if (backdrop) { backdrop.style.display = 'block'; backdrop.classList.add('active'); }
+            document.querySelectorAll('.mobile-tab-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        } else {
+            cerrarMobileOtrosMenu();
+        }
+    }
+    function cerrarMobileOtrosMenu() {
+        const menu = document.getElementById('mobileOtrosMenu');
+        const backdrop = document.getElementById('mobileOtrosBackdrop');
         if (menu) menu.style.display = 'none';
         if (backdrop) { backdrop.style.display = 'none'; backdrop.classList.remove('active'); }
     }
