@@ -7014,7 +7014,7 @@
                                         style="color:#93c5fd;font-size:12px;margin-top:2px;"></div>
                                 </div>
                                 <span id="cloudSyncLivePill"
-                                    style="padding:4px 8px;border-radius:999px;background:rgba(30,64,175,0.14);border:1px solid rgba(96,165,250,0.24);color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;">MANUAL</span>
+                                    style="padding:4px 8px;border-radius:999px;background:rgba(30,64,175,0.14);border:1px solid rgba(96,165,250,0.24);color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;">AUTO</span>
                             </div>
 
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -7024,6 +7024,10 @@
                                 <button onclick="cloudSyncForcePull(this)"
                                     style="padding:10px 12px;border-radius:10px;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:#a7f3d0;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;">Traer
                                     nube</button>
+                                <button onclick="cloudSyncVerVersiones()"
+                                    style="grid-column:span 2;padding:10px 12px;border-radius:10px;border:1px solid rgba(167,139,250,0.35);background:rgba(139,92,246,0.12);color:#ddd6fe;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;">Versiones
+                                    anteriores</button>
+                                <div id="cloudSyncVersiones" style="grid-column:span 2;display:none;"></div>
                                 <button onclick="cloudSyncCerrarSesion()"
                                     style="grid-column:span 2;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.2);background:rgba(15,23,42,0.5);color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;">Cerrar
                                     sesion cloud</button>
@@ -7659,7 +7663,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261216-datos-vacios1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261216-sync-versiones1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
