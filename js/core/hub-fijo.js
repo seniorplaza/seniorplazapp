@@ -18,6 +18,9 @@
         if (!window._hubConfig || typeof window._hubConfig !== 'object') window._hubConfig = {};
         if (!Array.isArray(window._hubConfig.orden)) window._hubConfig.orden = [];
         if (!Array.isArray(window._hubConfig.ocultas)) window._hubConfig.ocultas = [];
+        // Migración: la tarjeta Categorías del hub ahora es Otros (misma posición).
+        window._hubConfig.orden = window._hubConfig.orden.map(function (id) { return id === 'finanzas-categorias' ? 'otros' : id; });
+        window._hubConfig.ocultas = window._hubConfig.ocultas.map(function (id) { return id === 'finanzas-categorias' ? 'otros' : id; });
         return window._hubConfig;
     }
     function _guardar() {

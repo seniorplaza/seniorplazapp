@@ -276,15 +276,15 @@
                         <div class="wc-sub">Métricas y evolución</div>
                     </div>
                 </button>
-                <!-- Categorías -->
-                <button class="welcome-nav-card" onclick="_welcomeGo('finanzas-categorias', this)"
+                <!-- Otros -->
+                <button class="welcome-nav-card" onclick="_welcomeGo('otros', this)"
                     style="border-color:rgba(148,163,184,0.15);--card-hover-bg:rgba(148,163,184,0.12);--card-hover-border:rgba(148,163,184,0.5);">
                     <div class="wc-icon" style="background:rgba(148,163,184,0.1);"><span
-                            class="material-symbols-rounded" style="color:#94a3b8;font-size:22px;">category</span></div>
+                            class="material-symbols-rounded" style="color:#94a3b8;font-size:22px;">identity_platform</span></div>
                     <div class="wc-text">
                         <div class="wc-section" style="color:#64748b;">General</div>
-                        <div class="wc-label">Categorías</div>
-                        <div class="wc-sub">Gestión de categorías</div>
+                        <div class="wc-label">Otros</div>
+                        <div class="wc-sub">Categorías y contraseñas</div>
                     </div>
                 </button>
             </div>
@@ -387,12 +387,12 @@
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
                         <div style="position:relative;">
-                            <button onclick="showTab('finanzas-categorias', this)"
+                            <button onclick="showTab('otros', this)"
                                 class="tab-button flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap"
-                                title="Categorías">
+                                title="Otros">
                                 <span class="material-symbols-rounded opacity-70"
-                                    style="font-size: 16px;">category</span>
-                                <span class="tab-text">Categorías</span>
+                                    style="font-size: 16px;">identity_platform</span>
+                                <span class="tab-text">Otros</span>
                             </button>
                         </div>
                         <div class="tab-separator mobile-menu-separator"></div>
@@ -1969,6 +1969,97 @@
             </section>
 
             <!-- PESTAÑA: ANÁLISIS FINAL -->
+
+
+            <!-- ══════════════════════════════════════════════════════
+             SECCIÓN: OTROS (Categorías + Contraseñas)
+             ══════════════════════════════════════════════════════ -->
+            <section id="otros" class="tab-content">
+                <div class="space-y-6 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
+                    <div class="section-header-box"
+                        style="background:rgba(148,163,184,0.07);border:2px solid rgba(148,163,184,0.2);">
+                        <div class="flex flex-row items-center gap-3">
+                            <div class="flex items-center justify-center shrink-0 rounded-xl"
+                                style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);">
+                                <span class="material-symbols-rounded"
+                                    style="font-size:24px;color:#94a3b8;">identity_platform</span>
+                            </div>
+                            <div class="flex flex-col justify-center flex-1 min-w-0">
+                                <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Otros</h2>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Categorías y contraseñas</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                        <button onclick="showTab('finanzas-categorias',null)"
+                            style="text-align:left;background:rgba(15,23,42,0.6);border:1px solid rgba(96,165,250,0.3);border-radius:18px;padding:18px;cursor:pointer;">
+                            <span class="material-symbols-rounded" style="font-size:30px;color:#60a5fa;display:block;margin-bottom:8px;">category</span>
+                            <span style="display:block;font-weight:800;color:#fff;font-size:16px;">Categorías</span>
+                            <span style="display:block;color:#64748b;font-size:12px;margin-top:3px;">Gestiona las categorías de tus operaciones</span>
+                        </button>
+                        <button onclick="document.getElementById('otros-contrasenas').scrollIntoView({behavior:'smooth'});renderContrasenas()"
+                            style="text-align:left;background:rgba(15,23,42,0.6);border:1px solid rgba(52,211,153,0.3);border-radius:18px;padding:18px;cursor:pointer;">
+                            <span class="material-symbols-rounded" style="font-size:30px;color:#34d399;display:block;margin-bottom:8px;">key</span>
+                            <span style="display:block;font-weight:800;color:#fff;font-size:16px;">Contraseñas</span>
+                            <span style="display:block;color:#64748b;font-size:12px;margin-top:3px;">Tus contraseñas guardadas</span>
+                        </button>
+                    </div>
+
+                    <div id="otros-contrasenas">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+                            <h3 style="font-weight:800;color:#fff;font-size:17px;margin:0;">Contraseñas</h3>
+                            <button onclick="abrirModalContrasena()" class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                style="height:36px;padding:0 14px;">
+                                <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
+                            </button>
+                        </div>
+                        <div id="contrasenas-grid"
+                            style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Modal: nueva/editar contraseña -->
+            <div id="modalContrasena" style="display:none;position:fixed;inset:0;z-index:12000;background:rgba(2,6,23,0.75);align-items:center;justify-content:center;padding:16px;">
+                <div style="background:#0f172a;border:1px solid rgba(51,65,85,0.8);border-radius:22px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                        <h3 id="contraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva contraseña</h3>
+                        <button onclick="cerrarModalContrasena()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;">
+                            <span class="material-symbols-rounded" style="font-size:22px;">close</span>
+                        </button>
+                    </div>
+                    <label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Foto</label>
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+                        <img id="contraFotoPreview" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover;">
+                        <div id="contraFotoVacia" style="width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.25);">
+                            <span class="material-symbols-rounded" style="font-size:26px;color:#94a3b8;">key</span>
+                        </div>
+                        <label style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:10px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;color:#94a3b8;font-size:13px;font-weight:700;">
+                            <span class="material-symbols-rounded" style="font-size:18px;">photo_camera</span>Elegir foto
+                            <input type="file" accept="image/*" style="display:none;" onchange="fotoContrasenaSeleccionada(this)">
+                        </label>
+                        <button onclick="quitarFotoContrasena()" title="Quitar foto" style="background:none;border:none;cursor:pointer;color:#64748b;display:flex;">
+                            <span class="material-symbols-rounded" style="font-size:20px;">delete</span>
+                        </button>
+                    </div>
+                    <label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Nombre de la app</label>
+                    <input id="contraNombre" type="text" placeholder="Ej. Gmail"
+                        style="width:100%;box-sizing:border-box;background:rgba(2,6,23,0.6);border:1px solid rgba(51,65,85,0.7);border-radius:12px;padding:12px;color:#fff;font-size:14px;margin-bottom:16px;outline:none;">
+                    <label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Contraseña</label>
+                    <div style="display:flex;align-items:center;gap:6px;background:rgba(2,6,23,0.6);border:1px solid rgba(51,65,85,0.7);border-radius:12px;padding:2px 6px 2px 12px;margin-bottom:20px;">
+                        <input id="contraValor" type="password" placeholder="••••••••"
+                            style="flex:1;min-width:0;background:none;border:none;color:#fff;font-size:14px;padding:10px 0;outline:none;">
+                        <button onclick="toggleVerContraModal()" title="Ver" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;padding:4px;">
+                            <span class="material-symbols-rounded" style="font-size:20px;">visibility</span>
+                        </button>
+                    </div>
+                    <button onclick="guardarContrasena()"
+                        style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:rgba(52,211,153,0.15);color:#34d399;cursor:pointer;border:1.5px solid rgba(52,211,153,0.4);">
+                        Guardar
+                    </button>
+                </div>
+            </div>
 
             <!-- ══════════════════════════════════════════════════════
              SECCIÓN: FINANZAS - CATEGORÍAS
@@ -4916,9 +5007,10 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261216-datos-vacios1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261216-otros1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
+        <script defer src="js/features/otros/otros-contrasenas.js?v=20261216-otros1"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
     </div><!-- Fin #main-app -->
@@ -4939,12 +5031,12 @@
                 id="mobileAgendaBtn" data-tab="agenda-group" style="background: none; border: none; height: 100%;">
                 <span id="mobileAgendaBtnIcon" class="material-symbols-rounded" style="font-size: 24px;">book</span>
             </button>
-            <!-- Categorías (centro) -->
-            <button onclick="showTab('finanzas-categorias',null)"
+            <!-- Otros (centro) -->
+            <button onclick="showTab('otros',null)"
                 class="mobile-tab-btn flex-1 flex flex-col items-center justify-center gap-1 px-1 rounded-xl transition-all"
-                id="mobileCategoriasBtn" data-tab="finanzas-categorias"
+                id="mobileCategoriasBtn" data-tab="otros"
                 style="background: none; border: none; height: 100%;">
-                <span class="material-symbols-rounded" style="font-size: 24px;">category</span>
+                <span class="material-symbols-rounded" style="font-size: 24px;">identity_platform</span>
             </button>
             <!-- Vivienda -->
             <button onclick="showTab('reformas',null)"
@@ -5041,7 +5133,7 @@
     </div>
     <div id="mobileFitnessBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileFitnessMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261211-viviendagris"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261216-otros1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261216-pin-puntos1"></script>
 
