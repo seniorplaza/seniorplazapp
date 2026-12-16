@@ -4118,6 +4118,12 @@
         .total-box-animated.gold-variant::before {
             background: linear-gradient(to left, transparent 0%, rgba(245,197,66,0.55) 50%, transparent 100%) !important;
         }
+        .total-box-animated.purple-variant {
+            border-color: rgba(167, 139, 250, 0.45);
+        }
+        .total-box-animated.purple-variant::before {
+            background: linear-gradient(to left, transparent 0%, rgba(139,92,246,0.55) 50%, transparent 100%);
+        }
         
         @keyframes sweepBorder {
             0% { 
