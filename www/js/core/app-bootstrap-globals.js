@@ -199,6 +199,7 @@
         } else {
             cerrarFinanzasDropdown && cerrarFinanzasDropdown();
             cerrarViviendaDropdown && cerrarViviendaDropdown();
+            if (typeof cerrarOtrosDropdown === 'function') cerrarOtrosDropdown();
             const rect = button.getBoundingClientRect();
             dropdown.style.position = 'fixed';
             dropdown.style.top = (rect.bottom + 8) + 'px';
@@ -239,6 +240,7 @@
             cerrarFinanzasDropdown && cerrarFinanzasDropdown();
             cerrarViviendaDropdown && cerrarViviendaDropdown();
             cerrarAgendaDropdown && cerrarAgendaDropdown();
+            if (typeof cerrarOtrosDropdown === 'function') cerrarOtrosDropdown();
             const rect = button.getBoundingClientRect();
             dropdown.style.position = 'fixed';
             dropdown.style.top = (rect.bottom + 8) + 'px';
@@ -269,6 +271,39 @@
         if (!dropdown.contains(e.target) && !button) {
             cerrarFitnessDropdown();
         }
+    }
+
+    function toggleOtrosDropdown(button) {
+        const dropdown = document.getElementById('otrosDropdown');
+        if (!dropdown) return;
+        if (dropdown.classList.contains('show')) { cerrarOtrosDropdown(); return; }
+        cerrarFinanzasDropdown && cerrarFinanzasDropdown();
+        cerrarViviendaDropdown && cerrarViviendaDropdown();
+        cerrarAgendaDropdown && cerrarAgendaDropdown();
+        cerrarFitnessDropdown && cerrarFitnessDropdown();
+        const rect = button.getBoundingClientRect();
+        dropdown.style.position = 'fixed';
+        dropdown.style.top = (rect.bottom + 8) + 'px';
+        dropdown.style.left = (rect.left + rect.width / 2) + 'px';
+        dropdown.style.transform = 'translateX(-50%)';
+        dropdown.style.zIndex = '10002';
+        dropdown.classList.add('show');
+        const backdrop = document.getElementById('mobileBackdrop');
+        if (backdrop) backdrop.classList.add('active');
+        setTimeout(() => { document.addEventListener('click', cerrarOtrosDropdownOutside); }, 0);
+    }
+    function cerrarOtrosDropdown() {
+        const dropdown = document.getElementById('otrosDropdown');
+        if (!dropdown) return;
+        dropdown.classList.remove('show');
+        document.removeEventListener('click', cerrarOtrosDropdownOutside);
+        const backdrop = document.getElementById('mobileBackdrop');
+        if (backdrop) backdrop.classList.remove('active');
+    }
+    function cerrarOtrosDropdownOutside(e) {
+        const dropdown = document.getElementById('otrosDropdown');
+        const button = e.target.closest('[onclick*="toggleOtrosDropdown"]');
+        if (dropdown && !dropdown.contains(e.target) && !button) cerrarOtrosDropdown();
     }
     
     if (!window.nutricionData) {
