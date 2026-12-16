@@ -137,10 +137,11 @@
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            (it.foto ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
             '<div style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
-            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:40px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button></div>' +
             '</div>';
     }
@@ -203,6 +204,19 @@
         _fotoTimer = setTimeout(function () { _fotoTimer = null, _logoTimer = null; subirFotoCartera(id); }, 550);
     };
     window.soltarFotoCartera = function () { if (_fotoTimer) { clearTimeout(_fotoTimer); _fotoTimer = null, _logoTimer = null; } };
+    window.verFotoCartera = function (id) {
+        var it = lista().filter(function (x) { return x.id === id; })[0];
+        if (!it || !it.foto) return;
+        var viejo = document.getElementById('carteraFotoGrande');
+        if (viejo) viejo.remove();
+        var fondo = document.createElement('div');
+        fondo.id = 'carteraFotoGrande';
+        fondo.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.92);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;cursor:zoom-out;';
+        fondo.innerHTML = '<img src="' + esc(it.foto) + '" alt="Fotocopia de la tarjeta" style="display:block;max-width:94vw;max-height:88vh;width:auto;height:auto;object-fit:contain;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.65);">' +
+            '<button aria-label="Cerrar" title="Cerrar" style="position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.85);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded">close</span></button>';
+        fondo.onclick = function () { fondo.remove(); };
+        document.body.appendChild(fondo);
+    };
     function subirFotoCartera(id) {
         var input = document.getElementById('carteraFotoDirecta');
         if (!input) {
