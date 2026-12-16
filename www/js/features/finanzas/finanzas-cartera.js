@@ -130,7 +130,7 @@
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
-            '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' +
+            (it.tipo !== 'dni' ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
             (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
             '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>' +
