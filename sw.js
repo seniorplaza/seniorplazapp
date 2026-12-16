@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261216-huella-margen1';
+const VERSION = '20261216-teclado1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -53,7 +53,7 @@ const SHELL = [
     'js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto',
     'js/core/hub-fijo.js?v=20261216-otros1',
     'js/core/kira-hub.js?v=20261211-kirarig',
-    'js/core/bloqueo-pin.js?v=20261216-huella-margen1',
+    'js/core/bloqueo-pin.js?v=20261216-teclado1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
     'js/features/finanzas/finanzas-core-operaciones.js?v=20261216-otros2',
     'css/core/modal-importes-inputs.css?v=20261210-cache1',
