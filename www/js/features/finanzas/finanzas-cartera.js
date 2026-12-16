@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    var _pos = 0, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -130,9 +130,11 @@
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
-            '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);">contactless</span>' +
-            (frente ? '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
-            '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button>' : '') +
+            '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' +
+            (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
+            '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
+            '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>' +
+            '<button onclick="toggleAccionesCartera(\'' + it.id + '\',this)" title="' + (_accionesId === it.id ? 'Cerrar' : 'Más acciones') + '" aria-label="' + (_accionesId === it.id ? 'Cerrar acciones' : 'Mostrar acciones') + '" aria-expanded="' + (_accionesId === it.id ? 'true' : 'false') + '" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:21px;">' + (_accionesId === it.id ? 'close' : 'more_vert') + '</span></button>' : '') +
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
@@ -178,13 +180,30 @@
             var p = Math.min(1, (ts - t0) / 420);
             _pos = desde + (destino - desde) * (1 - Math.pow(1 - p, 3));
             if (p < 1) requestAnimationFrame(paso);
-            else { _pos = destino; _revelado = false; _copiado = ''; }
+            else { _pos = destino; _revelado = false; _copiado = ''; _accionesId = null; }
             window.renderCartera();
         }
         requestAnimationFrame(paso);
     }
     window.irCartera = function (i) { animarA(i); };
     window.toggleRevelarCartera = function () { _revelado = !_revelado; window.renderCartera(); };
+    window.toggleAccionesCartera = function (id, btn) {
+        var abrir = _accionesId !== id;
+        _accionesId = abrir ? id : null;
+        var caja = document.querySelector('[data-cartera-acciones="' + id + '"]');
+        if (caja) {
+            caja.style.maxWidth = abrir ? '64px' : '0px';
+            caja.style.opacity = abrir ? '1' : '0';
+            caja.style.transform = abrir ? 'translateX(0)' : 'translateX(12px)';
+        }
+        if (btn) {
+            btn.title = abrir ? 'Cerrar' : 'Más acciones';
+            btn.setAttribute('aria-label', abrir ? 'Cerrar acciones' : 'Mostrar acciones');
+            btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+            var icono = btn.querySelector('.material-symbols-rounded');
+            if (icono) icono.textContent = abrir ? 'close' : 'more_vert';
+        }
+    };
     window.copiarCartera = function (id, campo) {
         var it = lista().filter(function (x) { return x.id === id; })[0];
         if (!it) return;
