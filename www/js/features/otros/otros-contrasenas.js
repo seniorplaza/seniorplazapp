@@ -6,13 +6,13 @@
     var _fotoTmp = '';
     var _visibles = {};
     var _filtro = 'todos';
-    try { var _f = localStorage.getItem('contraGrupoFiltro'); if (_f === 'trabajo' || _f === 'general') _filtro = _f; } catch (e) {}
-    function grupoDe(it) { return it && it.grupo === 'trabajo' ? 'trabajo' : 'general'; }
+    try { var _f = localStorage.getItem('contraGrupoFiltro'); if (_f === 'trabajo' || _f === 'otras' || _f === 'general') _filtro = _f === 'general' ? 'otras' : _f; } catch (e) {}
+    function grupoDe(it) { return it && it.grupo === 'trabajo' ? 'trabajo' : 'otras'; }
 
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.contrasenas)) window.agendaData.contrasenas = [];
-        window.agendaData.contrasenas.forEach(function (it) { if (it && it.grupo !== 'trabajo' && it.grupo !== 'general') it.grupo = 'general'; });
+        window.agendaData.contrasenas.forEach(function (it) { if (it && it.grupo !== 'trabajo') it.grupo = 'otras'; });
         return window.agendaData.contrasenas;
     }
     function esc(s) {
@@ -26,7 +26,7 @@
         var grid = document.getElementById('contrasenas-grid');
         if (!grid) return;
         var todos = lista();
-        ['todos', 'trabajo', 'general'].forEach(function (g) {
+        ['todos', 'trabajo', 'otras'].forEach(function (g) {
             var tab = document.getElementById('tab-contra-' + g);
             if (!tab) return;
             var activo = _filtro === g;
@@ -95,7 +95,7 @@
     }
 
     window.filtrarContrasenas = function (g) {
-        _filtro = (g === 'trabajo' || g === 'general') ? g : 'todos';
+        _filtro = (g === 'trabajo' || g === 'otras') ? g : 'todos';
         try { localStorage.setItem('contraGrupoFiltro', _filtro); } catch (e) {}
         window.renderContrasenas();
     };
@@ -134,7 +134,7 @@
         campo.value = it ? (it.contrasena || '') : '';
         campo.type = 'password';
         var selGrupo = document.getElementById('contraGrupo');
-        if (selGrupo) selGrupo.value = it ? grupoDe(it) : (_filtro === 'trabajo' ? 'trabajo' : 'general');
+        if (selGrupo) selGrupo.value = it ? grupoDe(it) : (_filtro === 'trabajo' ? 'trabajo' : 'otras');
         pintarFotoTmp();
         document.getElementById('modalContrasena').style.display = 'flex';
     };
@@ -162,7 +162,7 @@
         var valor = document.getElementById('contraValor').value;
         if (!nombre || !valor) return;
         var selGrupo = document.getElementById('contraGrupo');
-        var grupo = selGrupo && selGrupo.value === 'trabajo' ? 'trabajo' : 'general';
+        var grupo = selGrupo && selGrupo.value === 'trabajo' ? 'trabajo' : 'otras';
         if (_editId) {
             var it = lista().find(function (x) { return x.id === _editId; });
             if (it) { it.nombre = nombre; it.contrasena = valor; it.foto = _fotoTmp; it.grupo = grupo; }
