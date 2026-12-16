@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _colorTmp = '', _fotoTimer = null, _buscandoBanco = {};
+    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -95,9 +95,10 @@
     function logoBancoHTML(it) {
         var b = bancoConocido(it);
         var contenido;
-        if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
+        if (it && it.logoBanco) contenido = '<img src="' + esc(it.logoBanco) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">';
+        else if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
         else contenido = '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
-        return '<div style="width:52px;height:52px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,255,255,0.35);">' + contenido + '</div>';
+        return '<div data-cartera-logo="' + it.id + '" title="Mantén pulsado para cambiar la foto o el logo del banco" style="width:52px;height:52px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,255,255,0.35);cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarLogoCartera(event,\'' + it.id + '\')" onpointerup="soltarLogoCartera()" onpointerleave="soltarLogoCartera()" onpointercancel="soltarLogoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
     }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
@@ -199,9 +200,9 @@
     window.pulsarFotoCartera = function (e, id) {
         e.preventDefault(); e.stopPropagation();
         soltarFotoCartera();
-        _fotoTimer = setTimeout(function () { _fotoTimer = null; subirFotoCartera(id); }, 550);
+        _fotoTimer = setTimeout(function () { _fotoTimer = null, _logoTimer = null; subirFotoCartera(id); }, 550);
     };
-    window.soltarFotoCartera = function () { if (_fotoTimer) { clearTimeout(_fotoTimer); _fotoTimer = null; } };
+    window.soltarFotoCartera = function () { if (_fotoTimer) { clearTimeout(_fotoTimer); _fotoTimer = null, _logoTimer = null; } };
     function subirFotoCartera(id) {
         var input = document.getElementById('carteraFotoDirecta');
         if (!input) {
@@ -225,6 +226,8 @@
     }
     window.quitarFotoCartera = function () {
         _fotoTmp = '';
+        var prevLogo = document.getElementById('carteraLogoPreview');
+        if (prevLogo) prevLogo.innerHTML = _logoTmp ? '<img src="' + esc(_logoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">account_balance</span>';
         var prev = document.getElementById('carteraFotoPreview');
         if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
     };
@@ -239,7 +242,8 @@
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><h3 id="carteraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva tarjeta</h3>' +
             '<button type="button" onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
              '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
-            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar foto y usar el logo automático</button>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraLogoPreview" style="width:44px;height:44px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;"><span class="material-symbols-rounded">account_balance</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto o logo del banco</span><input type="file" accept="image/*" style="display:none;" onchange="logoCarteraSeleccionado(this)"></label><button type="button" onclick="quitarLogoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar y usar el logo automático</button>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar fotocopia</button>' +
             '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<div id="carteraCampos"></div>' +
             '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
@@ -294,11 +298,23 @@
             if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
         }).catch(function () {});
     };
+    window.logoCarteraSeleccionado = function (input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 400, 0.72) : Promise.resolve(null);
+        leer.then(function (src) {
+            if (!src) return;
+            _logoTmp = src;
+            var prev = document.getElementById('carteraLogoPreview');
+            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
+        }).catch(function () {});
+    };
     window.abrirModalCartera = function (id) {
         var it = id ? lista().filter(function (x) { return x.id === id; })[0] : null;
         _editId = it ? it.id : null;
         _tipoTmp = it && TIPOS[it.tipo] ? it.tipo : 'debito';
         _fotoTmp = it && it.foto ? it.foto : '';
+        _logoTmp = it && it.logoBanco ? it.logoBanco : '';
         _colorTmp = it && it.color ? it.color : '';
         modal().style.display = 'flex';
         document.getElementById('carteraModalTitulo').textContent = it ? 'Editar tarjeta' : 'Nueva tarjeta';
@@ -309,7 +325,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, logoBanco: _logoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
@@ -328,7 +344,7 @@
         pila._carteraGesto = true;
         var inicio = null, posInicio = 0, movido = false, vel = 0, ultimoT = 0, ultimaPos = 0, ruedaTimer = null;
         pila.addEventListener('pointerdown', function (e) {
-            if (e.target.closest('button') || e.target.closest('[data-cartera-foto]')) return;
+            if (e.target.closest('button') || e.target.closest('[data-cartera-foto]') || e.target.closest('[data-cartera-logo]')) return;
             inicio = { x: e.clientX, y: e.clientY }; posInicio = _pos; movido = false; vel = 0; ultimoT = e.timeStamp; ultimaPos = _pos;
             pila.setPointerCapture && pila.setPointerCapture(e.pointerId);
         });
