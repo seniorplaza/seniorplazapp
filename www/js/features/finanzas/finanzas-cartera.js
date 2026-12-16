@@ -1,4 +1,4 @@
-// Finanzas > Cartera: tarjetas tipo Google Wallet, pila rollout deslizable.
+// Finanzas > Cartera: tarjetas tipo Google Wallet, carrusel horizontal deslizable.
 // Datos en agendaData.cartera (snapshot local + Supabase, como Contraseñas).
 (function () {
     'use strict';
@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '';
+    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '';
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -39,18 +39,16 @@
     }
     function tarjetaHTML(it, i) {
         var t = tipo(it), d = i - _pos;
-        var nivel = Math.max(0, d);
-        var transform, opacidad = 1;
-        if (d < 0) { var p = Math.min(1, -d); transform = 'translateY(' + (-170 * p) + 'px) scale(' + (1 - 0.07 * p) + ') rotateX(' + (-24 * p) + 'deg)'; opacidad = 1 - p; }
-        else transform = 'translateY(' + (30 * nivel) + 'px) scale(' + (1 - 0.045 * nivel) + ') rotateX(' + (3 * nivel) + 'deg)';
-        if (nivel > 3) opacidad = 0;
+        var nivel = Math.abs(d);
+        var transform = 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
+        var opacidad = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
         var frente = Math.abs(d) < 0.4;
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:0;right:0;top:0;height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + t.grad + ';padding:20px;overflow:hidden;transform-origin:top center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - i) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:0;width:min(560px,88%);height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + t.grad + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;">' +
-            '<div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:22px;color:#fff;">' + t.icono + '</span></div>' +
+            (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.35);">' : '<div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:22px;color:#fff;">' + t.icono + '</span></div>') +
             '<div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + t.acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + '</div></div>' +
             '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);">contactless</span>' +
@@ -62,8 +60,7 @@
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
             '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : 'Mostrar número y CVV') + '</button></div>' +
-            '<div style="position:absolute;left:20px;right:20px;bottom:14px;display:flex;justify-content:space-between;gap:10px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.titular || it.nombre || '') + '</span>' +
-            '<span style="font-size:11px;font-weight:800;color:rgba(255,255,255,0.75);">' + esc(mascara(it.numero, 1)) + '</span></div></div>';
+            '</div>';
     }
     window.renderCartera = function () {
         var pila = document.getElementById('cartera-pila');
@@ -123,25 +120,32 @@
         m = document.createElement('div');
         m.id = 'modalCartera';
         m.style.cssText = 'display:none;position:fixed;inset:0;z-index:12000;background:rgba(2,6,23,0.75);align-items:center;justify-content:center;padding:16px;';
-        m.innerHTML = '<div style="background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(167,139,250,0.45);border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;max-height:92vh;overflow:auto;">' +
+        m.innerHTML = '<form id="carteraForm" autocomplete="on" onsubmit="guardarCartera();return false;" style="background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(167,139,250,0.45);border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;max-height:92vh;overflow:auto;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><h3 id="carteraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva tarjeta</h3>' +
-            '<button onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
-            '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
+            '<button type="button" onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
+             '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label>' +
             '<div id="carteraCampos"></div>' +
-            '<button onclick="guardarCartera()" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></div>';
+            '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
         document.body.appendChild(m);
         return m;
     }
     function pintarFormulario(it) {
+        var prev = document.getElementById('carteraFotoPreview');
+        if (prev) prev.innerHTML = _fotoTmp ? '<img src="' + esc(_fotoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">add_photo_alternate</span>';
         var chips = document.getElementById('carteraTipos');
         chips.innerHTML = Object.keys(TIPOS).map(function (k) {
             var activo = _tipoTmp === k;
-            return '<button onclick="elegirTipoCartera(\'' + k + '\')" style="padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid ' + (activo ? '#a78bfa' : 'rgba(255,255,255,0.12)') + ';background:' + (activo ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.04)') + ';color:' + (activo ? '#fff' : '#94a3b8') + ';">' + TIPOS[k].sub + '</button>';
+            return '<button type="button" onclick="elegirTipoCartera(\'' + k + '\')" style="padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid ' + (activo ? '#a78bfa' : 'rgba(255,255,255,0.12)') + ';background:' + (activo ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.04)') + ';color:' + (activo ? '#fff' : '#94a3b8') + ';">' + TIPOS[k].sub + '</button>';
         }).join('');
         var campos = [['nombre', 'Nombre', 'Ej.: tarjeta del gimnasio'], ['titular', 'Titular', 'Tu nombre']].concat(TIPOS[_tipoTmp].campos.map(function (c) { return [c[0], c[1], '']; }));
+        var auto = _tipoTmp === 'debito' ? { titular: 'cc-name', numero: 'cc-number', caducidad: 'cc-exp', cvv: 'cc-csc' } : {};
         document.getElementById('carteraCampos').innerHTML = campos.map(function (c) {
-            return '<label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">' + c[1] + '</label>' +
-                '<input id="cartera-' + c[0] + '" type="text" placeholder="' + esc(c[2]) + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;margin-bottom:14px;outline:none;">';
+            var ac = auto[c[0]] || 'off';
+            var numerico = ['numero', 'cvv', 'codigo', 'afiliacion'].indexOf(c[0]) >= 0;
+            var ph = c[0] === 'caducidad' && _tipoTmp === 'debito' ? 'MM/AA' : c[2];
+            return '<label for="cartera-' + c[0] + '" style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">' + c[1] + '</label>' +
+                '<input id="cartera-' + c[0] + '" name="' + ac + '" type="text" autocomplete="' + ac + '"' + (numerico ? ' inputmode="numeric"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;margin-bottom:14px;outline:none;">';
         }).join('');
     }
     window.elegirTipoCartera = function (k) {
@@ -151,10 +155,22 @@
         });
         _tipoTmp = k; pintarFormulario(previos);
     };
+    window.fotoCarteraSeleccionada = function (input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 400, 0.6) : Promise.resolve(null);
+        leer.then(function (src) {
+            if (!src) return;
+            _fotoTmp = src;
+            var prev = document.getElementById('carteraFotoPreview');
+            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
+        }).catch(function () {});
+    };
     window.abrirModalCartera = function (id) {
         var it = id ? lista().filter(function (x) { return x.id === id; })[0] : null;
         _editId = it ? it.id : null;
         _tipoTmp = it && TIPOS[it.tipo] ? it.tipo : 'debito';
+        _fotoTmp = it && it.foto ? it.foto : '';
         modal().style.display = 'flex';
         document.getElementById('carteraModalTitulo').textContent = it ? 'Editar tarjeta' : 'Nueva tarjeta';
         pintarFormulario(it);
@@ -164,7 +180,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
@@ -176,7 +192,7 @@
         }
         _revelado = false; guardar(); window.cerrarModalCartera(); window.renderCartera();
     };
-    // Gesto rollout: arrastrar (ratón/dedo) + rueda, con inercia y encaje.
+    // Gesto horizontal: arrastrar (ratón/dedo) + rueda horizontal, con inercia y encaje.
     function conectarGesto() {
         var pila = document.getElementById('cartera-pila');
         if (!pila || pila._carteraGesto) return;
@@ -189,10 +205,10 @@
         });
         pila.addEventListener('pointermove', function (e) {
             if (!inicio) return;
-            var dy = inicio.y - e.clientY, dx = inicio.x - e.clientX;
-            if (Math.abs(dy) + Math.abs(dx) < 7 && !movido) return;
+            var dx = inicio.x - e.clientX;
+            if (Math.abs(dx) < 7 && !movido) return;
             movido = true;
-            var delta = (Math.abs(dy) > Math.abs(dx) ? dy : dx) / 170;
+            var delta = dx / 220;
             var destino = posInicio + delta, max = Math.max(0, lista().length - 1);
             if (destino < 0) destino = Math.max(-0.45, destino * 0.35);
             if (destino > max) destino = max + Math.min(0.45, (destino - max) * 0.35);
@@ -214,8 +230,9 @@
         pila.addEventListener('pointerup', soltar);
         pila.addEventListener('pointercancel', soltar);
         pila.addEventListener('wheel', function (e) {
+            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
             e.preventDefault();
-            _pos += e.deltaY / 260;
+            _pos += e.deltaX / 260;
             var max = Math.max(0, lista().length - 1);
             _pos = Math.max(-0.45, Math.min(max + 0.45, _pos));
             window.renderCartera();
