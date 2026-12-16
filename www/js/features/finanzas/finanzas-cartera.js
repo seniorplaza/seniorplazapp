@@ -38,8 +38,8 @@
     }
     function marcaSVG(it) {
         var m = marca(it);
-        if (m === 'visa') return '<svg viewBox="0 0 64 22" width="58" height="20" role="img" aria-label="Visa" style="flex-shrink:0;"><rect width="64" height="22" rx="4" fill="#fff"/><text x="32" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="900" font-style="italic" letter-spacing="1" fill="#1a1f71">VISA</text></svg>';
-        if (m === 'mastercard') return '<svg viewBox="0 0 64 22" width="58" height="20" role="img" aria-label="Mastercard" style="flex-shrink:0;"><rect width="64" height="22" rx="4" fill="#fff"/><circle cx="27" cy="11" r="8" fill="#eb001b"/><circle cx="37" cy="11" r="8" fill="#f79e1b" fill-opacity="0.9"/></svg>';
+        if (m === 'visa') return '<span style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:58px;height:22px;border-radius:4px;background:#fff;padding:3px 6px;box-sizing:border-box;"><img src="https://upload.wikimedia.org/wikipedia/commons/5/57/Visa_Inc._logo_%282014%E2%80%932021%29.svg" alt="Visa" style="display:block;width:100%;height:100%;object-fit:contain;"></span>';
+        if (m === 'mastercard') return '<span style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:58px;height:22px;border-radius:4px;background:#fff;padding:2px 6px;box-sizing:border-box;"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/960px-Mastercard-logo.svg.png" alt="Mastercard" style="display:block;width:100%;height:100%;object-fit:contain;"></span>';
         return '';
     }
     function mascara(v, secreto) {
