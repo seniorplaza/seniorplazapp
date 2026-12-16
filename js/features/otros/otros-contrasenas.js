@@ -22,6 +22,8 @@
         var grid = document.getElementById('contrasenas-grid');
         if (!grid) return;
         var items = lista();
+        var total = document.getElementById('totalContrasenas');
+        if (total) total.textContent = items.length;
         if (!items.length) {
             grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:36px 16px;color:#64748b;">' +
                 '<span class="material-symbols-rounded" style="font-size:40px;display:block;margin-bottom:8px;">key</span>' +
