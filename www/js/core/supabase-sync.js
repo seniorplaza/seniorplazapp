@@ -6,7 +6,7 @@
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
         defaultEmail: 'seniorplazaml@gmail.com',
-        syncDelayMs: 2800,
+        syncDelayMs: 1200,
         deviceKey: 'sp_sync_device_id_v1',
         emailKey: 'sp_sync_email_v1',
         metaKey: 'sp_sync_meta_v1',
@@ -33,6 +33,8 @@
     let lastSyncedHash = '';
     let lastSeenRemoteHash = '';
     let lastLocalSnapshotHash = '';
+    let pendingLocalSync = false;
+    let comprobandoNube = false;
     const uploadCache = new Map();
     const downloadCache = new Map();
     // Diagnostico discreto de fotos (Copia de seguridad): ultimo error
@@ -1043,6 +1045,20 @@
         return result.data || null;
     }
 
+    // Lectura ligera (sin el snapshot entero) para comprobar si la
+    // nube cambio al abrir/volver a la app sin descargar ~10 MB.
+    async function fetchRemoteMetaRow() {
+        if (!activeUser) return null;
+        const client = getSupabaseClient();
+        const result = await client
+            .from(CONFIG.snapshotTable)
+            .select('snapshot_hash, updated_at, updated_by')
+            .eq('user_id', activeUser.id)
+            .maybeSingle();
+        if (result.error) throw result.error;
+        return result.data || null;
+    }
+
 
     // ===== Historial de versiones (bucket privado app-assets) =====
     // Antes de sobrescribir la nube se archiva la version anterior en
@@ -1198,6 +1214,18 @@
         }
 
         clearTimeout(syncTimer);
+        if (pendingLocalSync) {
+            // Cambio local aun sin subir y llega uno remoto: el local
+            // queda en el historial de versiones antes de aplicar.
+            try {
+                var localPendiente = await readCurrentLocalSnapshot();
+                if (hasUsableSnapshot(localPendiente)) {
+                    await archivarVersion(localPendiente,
+                        await computeLocalSnapshotHash(localPendiente), true);
+                }
+            } catch (e) {}
+        }
+        pendingLocalSync = false;
         applyingRemote = true;
         setStatus('syncing', 'Aplicando datos remotos...', 'Descargando cambios desde Supabase.');
 
@@ -1215,6 +1243,7 @@
                 lastSyncedAt: row.updated_at || new Date().toISOString(),
                 lastDevice: row.updated_by || 'cloud',
                 lastSyncedHash: lastSyncedHash,
+                lastLocalHash: lastLocalSnapshotHash,
                 lastPullReason: reason || 'remote'
             });
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
@@ -1244,6 +1273,13 @@
         setStatus('syncing', 'Subiendo cambios...', 'Guardando la ultima version en Supabase.');
 
         try {
+            if (typeof window._flushGuardadoPendiente === 'function') {
+                try {
+                    if (window._flushGuardadoPendiente()) {
+                        await new Promise(function (r) { setTimeout(r, 400); });
+                    }
+                } catch (e) {}
+            }
             const localSnapshot = await readCurrentLocalSnapshot();
             if (!hasUsableSnapshot(localSnapshot)) {
                 setStatus('auth', 'Sesion lista', 'Todavia no hay datos locales que subir.');
@@ -1255,6 +1291,7 @@
             const isForce = reason === 'manual-push';
             
             if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
+                pendingLocalSync = false;
                 initialSyncDone = true;
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios reales para subir.');
                 return;
@@ -1285,6 +1322,7 @@
                     lastSyncedAt: remoteRow && remoteRow.updated_at ? remoteRow.updated_at : new Date().toISOString(),
                     lastDevice: remoteRow && remoteRow.updated_by ? remoteRow.updated_by : getDeviceId(),
                     lastSyncedHash: remoteHash,
+                    lastLocalHash: localHash,
                     lastPushReason: reason || 'noop'
                 });
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
@@ -1325,6 +1363,7 @@
 
             if (result.error) throw result.error;
 
+            pendingLocalSync = false;
             lastSyncedHash = result.data && result.data.snapshot_hash ? result.data.snapshot_hash : cloudHash;
             lastSeenRemoteHash = lastSyncedHash;
             lastLocalSnapshotHash = localHash;
@@ -1333,6 +1372,7 @@
                 lastSyncedAt: result.data && result.data.updated_at ? result.data.updated_at : nowIso,
                 lastDevice: payload.updated_by,
                 lastSyncedHash: lastSyncedHash,
+                lastLocalHash: localHash,
                 lastPushReason: reason || 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
@@ -1351,8 +1391,15 @@
     }
 
     function scheduleSync(reason, delayMs) {
-        if (!activeUser || applyingRemote || !initialSyncDone) return;
+        if (applyingRemote) return;
+        if (!activeUser || !initialSyncDone) {
+            // Cambio hecho antes de que la sync inicial termine (o sin
+            // sesion aun): no se pierde, sube en cuanto este lista.
+            pendingLocalSync = true;
+            return;
+        }
         if (!isOnline()) {
+            pendingLocalSync = true;
             setStatus('offline', 'Sin internet', 'Los cambios se quedan en este dispositivo hasta volver a conectarte.');
             return;
         }
@@ -1403,35 +1450,99 @@
                 return;
             }
 
-            // AL INICIAR: SIEMPRE descargar de la nube primero (NO subir automáticamente)
-            // Esto evita perder cambios que hiciste en la web
-            const localStamp = getSnapshotStamp(localSnapshot);
-            const remoteStamp = getSnapshotStamp(remoteRow.snapshot, remoteRow.updated_at);
-
-            if (!hasUsableSnapshot(localSnapshot) || remoteStamp >= localStamp) {
-                // Local está vacio o es más viejo: descargar de la nube
+            if (!hasUsableSnapshot(localSnapshot)) {
                 await applyRemoteRow(remoteRow, 'initial-remote-wins');
                 return;
             }
 
-            // Local mas nuevo: subir automaticamente (la version de la
-            // nube queda archivada antes de sobrescribirla).
-            lastSyncedHash = remoteRow.snapshot_hash || '';
-            lastSeenRemoteHash = lastSyncedHash;
-            if (hasUsableSnapshot(localSnapshot)) {
-                try {
-                    lastLocalSnapshotHash = await computeLocalSnapshotHash(localSnapshot);
-                } catch (error) {
-                }
+            // Decision por hashes contra la ultima sincronizacion de
+            // ESTE dispositivo, no solo por la fecha del snapshot: un
+            // guardado local sin cambios reales (al abrir la app) ponia
+            // fecha=ahora y parecia mas nuevo que un cambio hecho en la
+            // web, asi que la APK no bajaba nada.
+            const meta = loadMeta();
+            const remoteHash = remoteRow.snapshot_hash ||
+                await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+            let localHash = '';
+            try { localHash = await computeLocalSnapshotHash(localSnapshot); } catch (e) {}
+            const nubeCambio = !!(meta.lastSyncedHash && remoteHash !== meta.lastSyncedHash);
+            const localCambio = meta.lastLocalHash
+                ? !!(localHash && localHash !== meta.lastLocalHash)
+                : null;
+
+            const bajar = async function (motivo) {
+                await applyRemoteRow(remoteRow, motivo);
+            };
+            const subir = async function (motivo) {
+                lastSyncedHash = remoteHash;
+                lastSeenRemoteHash = remoteHash;
+                initialSyncDone = true;
+                saveMeta({
+                    lastSyncedAt: remoteRow.updated_at || new Date().toISOString(),
+                    lastDevice: remoteRow.updated_by || 'cloud',
+                    lastSyncedHash: remoteHash,
+                    lastSyncMode: 'auto'
+                });
+                // OJO: no preseleccionar lastLocalSnapshotHash aqui o
+                // pushLocalSnapshot cree que no hay cambios y no sube.
+                await pushLocalSnapshot(motivo);
+            };
+
+            if (localCambio === false && nubeCambio) {
+                await bajar('initial-remote-newer');
+                return;
             }
+            if (localCambio === true && !nubeCambio) {
+                await subir('initial-local-newer');
+                return;
+            }
+            if (localCambio === true && nubeCambio) {
+                // Cambios en los dos sitios: gana el mas reciente y el
+                // perdedor queda archivado en el historial de versiones.
+                const remoteStamp = getSnapshotStamp(remoteRow.snapshot, remoteRow.updated_at);
+                const localStamp = getSnapshotStamp(localSnapshot);
+                if (remoteStamp >= localStamp) {
+                    try { await archivarVersion(localSnapshot, localHash, true); } catch (e) {}
+                    await bajar('initial-conflict-remote');
+                } else {
+                    await subir('initial-conflict-local');
+                }
+                return;
+            }
+            if (localCambio === null) {
+                // Primera sync con esta logica (sin hash local guardado):
+                // si la nube se actualizo despues de la ultima sync de
+                // este dispositivo y desde otro, bajarla al abrir.
+                const metaStamp = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).getTime() : 0;
+                const remoteStamp = remoteRow.updated_at ? new Date(remoteRow.updated_at).getTime() : 0;
+                if (remoteRow.updated_by && remoteRow.updated_by !== getDeviceId() &&
+                    remoteStamp > metaStamp + 1000) {
+                    await bajar('initial-remote-after-last-sync');
+                    return;
+                }
+                const localStamp = getSnapshotStamp(localSnapshot);
+                if (getSnapshotStamp(remoteRow.snapshot, remoteRow.updated_at) >= localStamp) {
+                    await bajar('initial-remote-wins');
+                } else {
+                    await subir('initial-local-newer');
+                }
+                return;
+            }
+
+            // Sin cambios en ningun sitio.
+            lastSyncedHash = remoteHash;
+            lastSeenRemoteHash = remoteHash;
+            lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
             saveMeta({
                 lastSyncedAt: remoteRow.updated_at || new Date().toISOString(),
                 lastDevice: remoteRow.updated_by || 'cloud',
-                lastSyncedHash: lastSyncedHash,
+                lastSyncedHash: remoteHash,
+                lastLocalHash: localHash,
                 lastSyncMode: 'auto'
             });
-            await pushLocalSnapshot('initial-local-newer');
+            setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
+            if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
         } catch (error) {
             setStatus('error', 'No pude arrancar la sincronizacion', friendlyErrorMessage(error));
         } finally {
@@ -1667,7 +1778,7 @@
             }, 0);
         });
 
-        setTimeout(async function () {
+        (async function () {
             hookSavePipeline();
             try {
                 const result = await client.auth.getSession();
@@ -1676,7 +1787,7 @@
             } catch (error) {
                 setStatus('error', 'No pude recuperar la sesion', friendlyErrorMessage(error));
             }
-        }, 1200);
+        })();
 
         window.addEventListener('online', function () {
             if (activeUser) {
@@ -1699,21 +1810,44 @@
             if (!document.hidden && activeUser) {
                 hookSavePipeline();
                 if (initialSyncDone) comprobarNube('visibility-return');
+                else runInitialSync();
+            } else if (document.hidden && activeUser && initialSyncDone && pendingLocalSync) {
+                // Cambio hecho y app/pestana cerrada enseguida: subir ya.
+                pushLocalSnapshot('visibility-hide');
             }
         });
+        window.addEventListener('focus', function () {
+            if (activeUser && initialSyncDone) comprobarNube('focus-return');
+        });
+        window.addEventListener('pageshow', function () {
+            if (activeUser && initialSyncDone) comprobarNube('pageshow-return');
+        });
+        // Red de seguridad si realtime no entrega el cambio: lectura
+        // ligera cada 15 s con la app visible.
+        setInterval(function () {
+            if (!document.hidden && activeUser && initialSyncDone) {
+                comprobarNube('poll');
+            }
+        }, 15000);
     }
 
     async function comprobarNube(reason) {
-        if (!activeUser || applyingRemote || syncInFlight) return;
+        if (!activeUser || applyingRemote || syncInFlight || comprobandoNube) return;
+        comprobandoNube = true;
         try {
-            var row = await fetchRemoteSnapshotRow();
-            if (row && row.snapshot && row.snapshot_hash &&
-                row.snapshot_hash !== lastSyncedHash && row.updated_by !== getDeviceId()) {
-                await applyRemoteRow(row, reason || 'auto-check');
-                return;
+            var metaRow = await fetchRemoteMetaRow();
+            if (metaRow && metaRow.snapshot_hash &&
+                metaRow.snapshot_hash !== lastSyncedHash &&
+                metaRow.updated_by !== getDeviceId()) {
+                var row = await fetchRemoteSnapshotRow();
+                if (row && row.snapshot) {
+                    await applyRemoteRow(row, reason || 'auto-check');
+                    return;
+                }
             }
-            scheduleSync(reason || 'auto-check', 600);
+            if (pendingLocalSync) scheduleSync(reason || 'auto-check', 0);
         } catch (e) { /* reintentara al guardar o al volver */ }
+        finally { comprobandoNube = false; }
     }
 
     window.cloudSyncVerVersiones = function () { pintarVersiones(); };
@@ -1744,22 +1878,10 @@
         });
     };
 
-    /* Fase lazy: la sincronizacion inicial (descargar la libreria de
-       Supabase, recuperar la sesion, realtime y runInitialSync con su guard
-       anti-duplicacion) ya no compite con el arranque: se programa para
-       tiempo idle tras el primer pintado. Que se sincroniza y como no
-       cambia; solo cuando empieza. Los botones cloudSync* ya existen desde
-       el parseo y piden la libreria por su cuenta si se pulsan antes. */
-    function _arrancarSupabaseEnIdle() {
-        if (typeof window._enIdle === 'function') {
-            window._enIdle(initSupabaseSync, 3000);
-        } else {
-            setTimeout(initSupabaseSync, 300);
-        }
-    }
-    if (document.readyState === 'complete') {
-        _arrancarSupabaseEnIdle();
-    } else {
-        window.addEventListener('load', _arrancarSupabaseEnIdle);
-    }
+    /* Sync al abrir, sin esperar a idle ni a entrar en Copia de
+       seguridad: el hook de guardado se instala ya (los cambios hechos
+       mientras carga Supabase quedan en cola) y la sync inicial arranca
+       en cuanto el script se ejecuta. */
+    hookSavePipeline();
+    initSupabaseSync();
 })();
