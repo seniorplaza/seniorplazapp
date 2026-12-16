@@ -47,6 +47,9 @@
     function recargar() {
         if (refrescando) return;
         refrescando = true;
+        // Marca para que el service worker no encadene otra recarga al
+        // activarse justo después de este refresco manual.
+        try { sessionStorage.setItem('sp_refresco_manual_at', String(Date.now())); } catch (e) {}
         indicador.classList.add('girando');
         indicador.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
         indicador.style.transform = 'translateY(18px)';
