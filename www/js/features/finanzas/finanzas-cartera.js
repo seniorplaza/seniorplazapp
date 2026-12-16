@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '';
+    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _colorTmp = '';
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -21,6 +21,14 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function guardar() { if (typeof window.guardarDatos === 'function') window.guardarDatos(); }
     function tipo(it) { return TIPOS[it && it.tipo] || TIPOS.otra; }
+    function gradiente(it) {
+        var c = it && /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : '';
+        if (!c) return tipo(it).grad;
+        var n = parseInt(c.slice(1), 16);
+        function canal(v) { return Math.max(0, Math.round(v * 0.55)); }
+        var oscuro = '#' + [canal(n >> 16 & 255), canal(n >> 8 & 255), canal(n & 255)].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('');
+        return 'linear-gradient(135deg,' + oscuro + ',' + c + ')';
+    }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
         if (!s) return '••••';
@@ -44,7 +52,7 @@
         var opacidad = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
         var frente = Math.abs(d) < 0.4;
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:0;width:min(560px,88%);height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + t.grad + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:0;width:min(560px,88%);height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;">' +
@@ -125,6 +133,7 @@
             '<button type="button" onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
              '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label>' +
+            '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<div id="carteraCampos"></div>' +
             '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
         document.body.appendChild(m);
@@ -138,6 +147,10 @@
             var activo = _tipoTmp === k;
             return '<button type="button" onclick="elegirTipoCartera(\'' + k + '\')" style="padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid ' + (activo ? '#a78bfa' : 'rgba(255,255,255,0.12)') + ';background:' + (activo ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.04)') + ';color:' + (activo ? '#fff' : '#94a3b8') + ';">' + TIPOS[k].sub + '</button>';
         }).join('');
+        var colores = ['#1d4ed8', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#d97706', '#059669', '#0f766e', '#0891b2', '#334155', '#111827'];
+        document.getElementById('carteraColores').innerHTML = '<span style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-right:2px;">Color</span>' + colores.map(function (c) {
+            return '<button type="button" onclick="elegirColorCartera(\'' + c + '\')" aria-label="Color ' + c + '" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:' + c + ';border:3px solid ' + (_colorTmp === c ? '#fff' : 'rgba(255,255,255,0.18)') + ';"></button>';
+        }).join('') + '<label title="Color personalizado" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:3px solid rgba(255,255,255,0.18);display:inline-flex;overflow:hidden;"><input type="color" value="' + esc(_colorTmp || '#7c3aed') + '" oninput="elegirColorCartera(this.value)" style="opacity:0;width:100%;height:100%;cursor:pointer;border:none;padding:0;"></label>';
         var campos = [['nombre', 'Nombre', 'Ej.: tarjeta del gimnasio'], ['titular', 'Titular', 'Tu nombre']].concat(TIPOS[_tipoTmp].campos.map(function (c) { return [c[0], c[1], '']; }));
         var auto = _tipoTmp === 'debito' ? { titular: 'cc-name', numero: 'cc-number', caducidad: 'cc-exp', cvv: 'cc-csc' } : {};
         document.getElementById('carteraCampos').innerHTML = campos.map(function (c) {
@@ -155,6 +168,14 @@
         });
         _tipoTmp = k; pintarFormulario(previos);
     };
+    window.elegirColorCartera = function (c) {
+        _colorTmp = c;
+        var previos = {};
+        ['nombre', 'titular', 'numero', 'caducidad', 'cvv', 'afiliacion', 'expedicion', 'codigo'].forEach(function (f) {
+            var el = document.getElementById('cartera-' + f); if (el) previos[f] = el.value;
+        });
+        pintarFormulario(previos);
+    };
     window.fotoCarteraSeleccionada = function (input) {
         var file = input && input.files && input.files[0];
         if (!file) return;
@@ -171,6 +192,7 @@
         _editId = it ? it.id : null;
         _tipoTmp = it && TIPOS[it.tipo] ? it.tipo : 'debito';
         _fotoTmp = it && it.foto ? it.foto : '';
+        _colorTmp = it && it.color ? it.color : '';
         modal().style.display = 'flex';
         document.getElementById('carteraModalTitulo').textContent = it ? 'Editar tarjeta' : 'Nueva tarjeta';
         pintarFormulario(it);
@@ -180,7 +202,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, color: _colorTmp };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
