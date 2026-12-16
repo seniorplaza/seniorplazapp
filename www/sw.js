@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261216-teclado1';
+const VERSION = '20261216-contrasenas-drag1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -47,7 +47,7 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/app-main-interacciones.js?v=20261216-otros1',
-    'js/features/otros/otros-contrasenas.js?v=20261216-otros9',
+    'js/features/otros/otros-contrasenas.js?v=20261216-contrasenas-drag1',
     'js/features/agenda/compra.js?v=20261214-fotos-sbasset1',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
     'js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto',
