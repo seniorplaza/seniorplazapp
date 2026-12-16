@@ -195,6 +195,13 @@
         pintar();
         function desbloquear() {
             desbloqueado = true;
+            // Soltar el foco ANTES de quitar el overlay: en el WebView de
+            // Android, eliminar el input enfocado (readonly en la APK)
+            // deja el IME atascado y luego no abre el teclado en ningún
+            // campo de la app.
+            if (document.activeElement && overlay.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
             document.documentElement.classList.remove('app-bloqueada');
             overlay.remove();
         }
@@ -238,7 +245,11 @@
                     var celda = document.createElement('div'); celda.className = 'otp-celda';
                     var input = document.createElement('input');
                     input.className = 'otp-slot'; input.type = 'password';
-                    input.inputMode = 'numeric'; if (_esNativo()) input.readOnly = true; input.autocomplete = idx === 0 ? 'one-time-code' : 'off';
+                    // En la APK manda el teclado propio: las casillas no
+                    // deben recibir foco ni abrir el IME del sistema.
+                    if (_esNativo()) { input.readOnly = true; input.inputMode = 'none'; input.tabIndex = -1; }
+                    else input.inputMode = 'numeric';
+                    input.autocomplete = idx === 0 ? 'one-time-code' : 'off';
                     input.setAttribute('aria-label', 'Dígito ' + (idx + 1) + ' de ' + longitud);
                     var anillo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     anillo.setAttribute('class', 'otp-anillo'); anillo.setAttribute('viewBox', '0 0 48 48');
@@ -254,7 +265,11 @@
 
             function valores() { return slots.map(function (x) { return x.value; }); }
             function primerHueco() { var v = valores(); for (var j = 0; j < longitud; j++) if (!v[j]) return j; return -1; }
-            function enfocar(idx) { idx = Math.min(Math.max(idx, 0), longitud - 1); slots[idx].focus(); slots[idx].select(); moverCursor(idx); }
+            function enfocar(idx) {
+                idx = Math.min(Math.max(idx, 0), longitud - 1);
+                if (!_esNativo()) { slots[idx].focus(); slots[idx].select(); }
+                moverCursor(idx);
+            }
             function moverCursor(idx) {
                 var celda = slots[idx].parentNode;
                 cursor.style.display = slots[idx].value ? 'none' : 'block';
@@ -270,6 +285,7 @@
                     }
                 });
                 var activo = slots.indexOf(document.activeElement);
+                if (activo < 0) activo = primerHueco();
                 if (activo >= 0) moverCursor(activo);
             }
             function sincronizar() {
@@ -288,6 +304,7 @@
             slots.forEach(function (input, idx) {
                 input.addEventListener('focus', function () { moverCursor(idx); });
                 input.addEventListener('pointerdown', function (e) {
+                    if (_esNativo()) { e.preventDefault(); enfocar(Math.max(primerHueco(), 0)); return; }
                     var hueco = primerHueco();
                     if (hueco !== -1 && idx > hueco) { e.preventDefault(); enfocar(hueco); }
                 });
@@ -491,7 +508,63 @@
         _pintarAjustes();
     }
 
+    // --- Rescate de teclado/foco ---
+    // Si una capa queda atascada (backdrop de menú sin menú, welcome
+    // oculto pero presente, app-bloqueada sin overlay) o un campo
+    // editable hereda readonly/inputmode=none, el teclado no abre.
+    // Se limpia sin tocar los campos que son readonly a propósito
+    // (casillas OTP del bloqueo y stats de gym en móvil).
+    function _limpiarCapasAtascadas() {
+        if (!_activo() && !document.getElementById('bloqueoOverlay')) {
+            document.documentElement.classList.remove('app-bloqueada');
+        }
+        var welcome = document.getElementById('welcome-screen');
+        if (welcome && welcome.classList.contains('hidden')) {
+            welcome.style.display = 'none';
+            welcome.style.pointerEvents = 'none';
+        }
+        [['mobileFinanzasMenu', 'mobileFinanzasBackdrop'],
+         ['mobileAgendaMenu', 'mobileAgendaBackdrop'],
+         ['mobileViviendaMenu', 'mobileViviendaBackdrop'],
+         ['mobileFitnessMenu', 'mobileFitnessBackdrop'],
+         ['mobileOtrosMenu', 'mobileOtrosBackdrop'],
+         ['mobileDropdown', 'mobileBackdrop']].forEach(function (par) {
+            var menu = document.getElementById(par[0]);
+            var fondo = document.getElementById(par[1]);
+            if (fondo && (!menu || menu.style.display === 'none')) {
+                fondo.classList.remove('active');
+            }
+        });
+    }
+    function _campoEditable(el) {
+        if (!el || !el.closest) return null;
+        var campo = el.closest('input, textarea, [contenteditable="true"]');
+        if (!campo) return null;
+        if (campo.classList && (campo.classList.contains('otp-slot') ||
+            campo.classList.contains('gym-stat-inp'))) return null;
+        var tipo = (campo.type || '').toLowerCase();
+        if (['hidden', 'file', 'checkbox', 'radio', 'range', 'button', 'submit'].indexOf(tipo) !== -1) return null;
+        return campo;
+    }
+    function _rescatarCampo(campo) {
+        if (!campo) return;
+        if (campo.readOnly) campo.readOnly = false;
+        if (campo.getAttribute && campo.getAttribute('inputmode') === 'none') {
+            campo.removeAttribute('inputmode');
+        }
+        var activo = document.activeElement;
+        if (activo && activo !== campo && activo.classList &&
+            activo.classList.contains('otp-slot')) activo.blur();
+    }
+    document.addEventListener('pointerdown', function (e) {
+        _rescatarCampo(_campoEditable(e.target));
+    }, true);
+    document.addEventListener('focusin', function (e) {
+        _rescatarCampo(_campoEditable(e.target));
+    }, true);
+
     function _iniciar() {
+        _limpiarCapasAtascadas();
         _iniciarAjustes();
         if (_activo() && !desbloqueado) _mostrarBloqueo();
     }
