@@ -204,7 +204,18 @@
     }
 
     function hasUsableSnapshot(snapshot) {
-        return !!(snapshot && typeof snapshot === 'object' && Object.keys(snapshot).length > 0);
+        if (!snapshot || typeof snapshot !== 'object') return false;
+        // Un snapshot serializado con el DOM aun sin cargar tiene claves
+        // pero ningun contenido: no debe ganar a la nube ni subirse.
+        var listas = ['cuentas','inversiones','ingresos','gastos','reformas','mobiliario','simulaciones','deudas'];
+        for (var i = 0; i < listas.length; i++) {
+            if (Array.isArray(snapshot[listas[i]]) && snapshot[listas[i]].length > 0) return true;
+        }
+        var agenda = snapshot.agendaData || {};
+        if ((agenda.tareas && agenda.tareas.length) || (agenda.habitos && agenda.habitos.length) || (agenda.compra && agenda.compra.length)) return true;
+        var finanzas = snapshot.finanzasData || {};
+        if ((finanzas.operaciones && finanzas.operaciones.length) || (finanzas.categorias && finanzas.categorias.length)) return true;
+        return false;
     }
 
     function getSnapshotStamp(snapshot, fallbackDate) {
@@ -355,13 +366,18 @@
     }
 
     async function readCurrentLocalSnapshot() {
+        // El snapshot guardado, no el DOM: serializar pone fecha=ahora y
+        // un DOM aun sin cargar parecia mas nuevo que la nube, asi que
+        // la sync inicial no descargaba y la web quedaba vacia.
+        var guardado = await readLocalSnapshotFromDb();
+        if (guardado) return guardado;
         if (typeof window._serializarDatos === 'function') {
             try {
                 return window._serializarDatos();
             } catch (error) {
             }
         }
-        return readLocalSnapshotFromDb();
+        return guardado;
     }
 
     async function applySnapshotLocally(snapshot) {
