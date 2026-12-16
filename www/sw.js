@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261216-sync-instant1';
+const VERSION = '20261216-pull-refresh1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -85,7 +85,8 @@ const SHELL = [
     'js/core/supabase-sync.js?v=20261216-sync-instant1',
     'js/features/horario/horario-laboral.js?v=20261212-otros2',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
-    'js/core/scroll-seccion.js?v=20261213-scroll-seccion1'
+    'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',
+    'js/core/pull-refresh.js?v=20261216-pull-refresh1'
 ];
 
 self.addEventListener('install', function (event) {
