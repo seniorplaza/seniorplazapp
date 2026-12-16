@@ -95,10 +95,9 @@
     function logoBancoHTML(it) {
         var b = bancoConocido(it);
         var contenido;
-        if (it.foto) contenido = '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">';
-        else if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
+        if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
         else contenido = '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
-        return '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:72px;height:46px;border-radius:12px;background:' + (it.foto ? 'rgba(255,255,255,0.18)' : '#fff') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,255,255,0.35);cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
+        return '<div style="width:52px;height:52px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,255,255,0.35);">' + contenido + '</div>';
     }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
@@ -137,7 +136,7 @@
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
-            '<div style="width:44px;height:32px;border-radius:6px;border:1px solid rgba(15,23,42,0.35);background:' + t.chip + ';flex-shrink:0;"></div></div>' +
+            '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:44px;height:32px;border-radius:6px;border:1px solid rgba(15,23,42,0.35);background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
             '<div style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
             '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
