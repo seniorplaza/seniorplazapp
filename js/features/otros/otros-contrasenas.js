@@ -38,7 +38,12 @@
                 : '<div style="width:52px;height:52px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.25);"><span class="material-symbols-rounded" style="font-size:26px;color:#94a3b8;">key</span></div>';
             return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(51,65,85,0.6);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
                 '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + foto +
-                '<div style="font-weight:800;color:#fff;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.nombre) + '</div></div>' +
+                '<div style="flex:1;min-width:0;font-weight:800;color:#fff;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.nombre) + '</div>' +
+                '<div style="display:flex;gap:2px;margin-left:auto;flex-shrink:0;">' +
+                '<button onclick="abrirModalContrasena(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;padding:6px;">' +
+                '<span class="material-symbols-rounded" style="font-size:20px;">edit</span></button>' +
+                '<button onclick="borrarContrasena(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;padding:6px;">' +
+                '<span class="material-symbols-rounded" style="font-size:20px;">delete</span></button></div></div>' +
                 '<div style="display:flex;align-items:center;gap:6px;background:rgba(2,6,23,0.55);border:1px solid rgba(51,65,85,0.5);border-radius:12px;padding:8px 6px 8px 12px;">' +
                 '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5e1;font-family:monospace;font-size:14px;letter-spacing:1px;">' +
                 (visible ? esc(it.contrasena) : '••••••••') + '</span>' +
@@ -46,10 +51,7 @@
                 '<span class="material-symbols-rounded" style="font-size:20px;">' + (visible ? 'visibility_off' : 'visibility') + '</span></button>' +
                 '<button onclick="copiarContrasena(\'' + it.id + '\')" title="Copiar" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;padding:4px;">' +
                 '<span class="material-symbols-rounded" style="font-size:20px;">content_copy</span></button></div>' +
-                '<div style="display:flex;gap:8px;">' +
-                '<button onclick="abrirModalContrasena(\'' + it.id + '\')" style="flex:1;padding:8px;border-radius:10px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);color:#60a5fa;font-weight:700;font-size:12px;cursor:pointer;">Editar</button>' +
-                '<button onclick="borrarContrasena(\'' + it.id + '\')" style="flex:1;padding:8px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);color:#f87171;font-weight:700;font-size:12px;cursor:pointer;">Borrar</button>' +
-                '</div></div>';
+                '</div>';
         }).join('');
     };
 
