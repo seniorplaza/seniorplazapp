@@ -192,7 +192,7 @@
             icon.style.animation = mode === 'syncing' ? 'cloudSyncSpin 1.1s linear infinite' : '';
         }
         if (pill) {
-            pill.textContent = mode === 'syncing' ? 'SYNC' : 'MANUAL';
+            pill.textContent = mode === 'syncing' ? 'SYNC' : 'AUTO';
             pill.style.color = mode === 'error' ? '#fca5a5' : '#93c5fd';
             pill.style.borderColor = mode === 'error' ? 'rgba(248,113,113,0.28)' : 'rgba(96,165,250,0.24)';
             pill.style.background = mode === 'error' ? 'rgba(127,29,29,0.24)' : 'rgba(30,64,175,0.14)';
@@ -1043,8 +1043,159 @@
         return result.data || null;
     }
 
+
+    // ===== Historial de versiones (bucket privado app-assets) =====
+    // Antes de sobrescribir la nube se archiva la version anterior en
+    // <userId>/versiones/<fecha>-<hash>.json.gz . Poda: 12 recientes +
+    // 1 por dia hasta 30 dias (max 40), comprimidas: no ocupan apenas.
+    function contarContenido(snapshot) {
+        if (!snapshot || typeof snapshot !== 'object') return 0;
+        var total = 0;
+        ['cuentas','inversiones','ingresos','gastos','reformas','mobiliario','simulaciones','deudas'].forEach(function (k) {
+            if (Array.isArray(snapshot[k])) total += snapshot[k].length;
+        });
+        var agenda = snapshot.agendaData || {};
+        ['tareas','habitos','compra','contrasenas','cartera','compraSupermercados'].forEach(function (k) {
+            if (Array.isArray(agenda[k])) total += agenda[k].length;
+        });
+        var fin = snapshot.finanzasData || {};
+        ['operaciones','categorias'].forEach(function (k) {
+            if (Array.isArray(fin[k])) total += fin[k].length;
+        });
+        return total;
+    }
+    function esVaciadoDrastico(localSnapshot, remoteSnapshot) {
+        var remoto = contarContenido(remoteSnapshot);
+        var local = contarContenido(localSnapshot);
+        return remoto >= 20 && local < remoto * 0.5;
+    }
+    async function comprimirTexto(texto) {
+        if (typeof CompressionStream === 'undefined') return null;
+        var stream = new Blob([texto]).stream().pipeThrough(new CompressionStream('gzip'));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    async function descomprimirBytes(bytes) {
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(stream).text();
+    }
+    function carpetaVersiones() { return activeUser.id + '/versiones'; }
+    async function listarVersiones() {
+        var client = getSupabaseClient();
+        var r = await client.storage.from(CONFIG.assetBucket)
+            .list(carpetaVersiones(), { limit: 200, sortBy: { column: 'name', order: 'desc' } });
+        if (r.error) throw r.error;
+        return (r.data || []).filter(function (o) { return o && /\.json(\.gz)?$/.test(o.name); });
+    }
+    async function podarVersiones() {
+        try {
+            var lista = await listarVersiones(); // desc por nombre=fecha
+            var conservar = {}, dias = {};
+            lista.forEach(function (o, i) {
+                var dia = o.name.slice(0, 10);
+                if (i < 12 || !dias[dia]) conservar[o.name] = true;
+                dias[dia] = true;
+            });
+            var sobran = lista.filter(function (o) { return !conservar[o.name]; })
+                .slice(0, Math.max(0, lista.length - 40) + 100)
+                .map(function (o) { return carpetaVersiones() + '/' + o.name; });
+            // nunca mas de 40 en total
+            var quedan = lista.filter(function (o) { return conservar[o.name]; });
+            if (quedan.length > 40) {
+                sobran = sobran.concat(quedan.slice(40).map(function (o) { return carpetaVersiones() + '/' + o.name; }));
+            }
+            if (sobran.length) await getSupabaseClient().storage.from(CONFIG.assetBucket).remove(sobran);
+        } catch (e) { /* poda best-effort */ }
+    }
+    async function archivarVersion(snapshot, hash, forzar) {
+        if (!activeUser || !snapshot || !hasUsableSnapshot(snapshot)) return false;
+        var meta = loadMeta();
+        if (hash && meta.lastArchivedHash === hash) return true;
+        if (!forzar && meta.lastVersionAt && Date.now() - meta.lastVersionAt < 10 * 60 * 1000) return true;
+        var texto = JSON.stringify(snapshot);
+        var gz = await comprimirTexto(texto);
+        var fecha = new Date().toISOString().replace(/[:.]/g, '-');
+        var nombre = fecha + '-' + String(hash || 'sin-hash').slice(0, 8) + (gz ? '.json.gz' : '.json');
+        var bytes = gz || new TextEncoder().encode(texto);
+        var r = await getSupabaseClient().storage.from(CONFIG.assetBucket)
+            .upload(carpetaVersiones() + '/' + nombre, bytes, {
+                contentType: gz ? 'application/gzip' : 'application/json', upsert: false
+            });
+        if (r.error) throw r.error;
+        saveMeta({ lastVersionAt: Date.now(), lastArchivedHash: hash || '' });
+        podarVersiones();
+        return true;
+    }
+    async function restaurarVersion(nombre) {
+        if (!activeUser) return;
+        setStatus('syncing', 'Restaurando version...', 'Guardando primero la version actual.');
+        try {
+            var actual = await fetchRemoteSnapshotRow();
+            if (actual && actual.snapshot) {
+                await archivarVersion(actual.snapshot, actual.snapshot_hash, true);
+            }
+            var r = await getSupabaseClient().storage.from(CONFIG.assetBucket)
+                .download(carpetaVersiones() + '/' + nombre);
+            if (r.error) throw r.error;
+            var bytes = new Uint8Array(await r.data.arrayBuffer());
+            var texto = /\.gz$/.test(nombre) ? await descomprimirBytes(bytes)
+                : new TextDecoder().decode(bytes);
+            var snapshot = JSON.parse(texto);
+            if (!hasUsableSnapshot(snapshot)) throw new Error('Esa version esta vacia, no la aplico.');
+            var hash = await sha256HexFromText(JSON.stringify(snapshot));
+            var up = await getSupabaseClient().from(CONFIG.snapshotTable).upsert({
+                user_id: activeUser.id, snapshot: snapshot, snapshot_hash: hash,
+                updated_by: getDeviceId(), app_version: snapshot.version || '1.0',
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+            if (up.error) throw up.error;
+            lastSyncedHash = ''; lastSeenRemoteHash = '';
+            await applyRemoteRow({ snapshot: snapshot, snapshot_hash: hash,
+                updated_at: new Date().toISOString(), updated_by: getDeviceId() }, 'restore-version');
+            setStatus('synced', 'Version restaurada', 'La version anterior ya es la actual en todos tus dispositivos.');
+        } catch (e) {
+            setStatus('error', 'No pude restaurar', friendlyErrorMessage(e));
+        }
+    }
+    async function pintarVersiones() {
+        var caja = byId('cloudSyncVersiones');
+        if (!caja) return;
+        caja.style.display = '';
+        caja.innerHTML = '<div style="color:#94a3b8;font-size:11px;">Cargando versiones...</div>';
+        try {
+            var lista = await listarVersiones();
+            if (!lista.length) {
+                caja.innerHTML = '<div style="color:#94a3b8;font-size:11px;">Todavia no hay versiones guardadas. Se crea una al sincronizar cambios.</div>';
+                return;
+            }
+            caja.innerHTML = '';
+            lista.slice(0, 20).forEach(function (o) {
+                var fila = document.createElement('div');
+                fila.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,0.06);';
+                var fecha = o.name.slice(0, 10) + ' ' + o.name.slice(11, 16).replace('-', ':');
+                var kb = o.metadata && o.metadata.size ? Math.round(o.metadata.size / 1024) + ' KB' : '';
+                var txt = document.createElement('span');
+                txt.style.cssText = 'color:#cbd5e1;font-size:11px;';
+                txt.textContent = fecha + (kb ? ' · ' + kb : '');
+                var btn = document.createElement('button');
+                btn.textContent = 'Restaurar';
+                btn.style.cssText = 'padding:5px 10px;border-radius:8px;border:1px solid rgba(167,139,250,0.4);background:rgba(139,92,246,0.14);color:#ddd6fe;font-size:11px;font-weight:700;cursor:pointer;';
+                btn.onclick = function () { restaurarVersion(o.name); };
+                fila.appendChild(txt); fila.appendChild(btn); caja.appendChild(fila);
+            });
+        } catch (e) {
+            caja.innerHTML = '<div style="color:#fca5a5;font-size:11px;">No pude listar versiones: ' + friendlyErrorMessage(e) + '</div>';
+        }
+    }
+
     async function applyRemoteRow(row, reason) {
         if (!row || !row.snapshot) return;
+        if (!hasUsableSnapshot(row.snapshot)) {
+            var localActual = await readCurrentLocalSnapshot().catch(function () { return null; });
+            if (hasUsableSnapshot(localActual)) {
+                setStatus('synced', 'Sincronizacion activa', 'La nube venia vacia y no ha tocado tus datos.');
+                return;
+            }
+        }
 
         clearTimeout(syncTimer);
         applyingRemote = true;
@@ -1140,6 +1291,21 @@
                 return;
             }
 
+            const drastico = remoteRow && remoteRow.snapshot &&
+                esVaciadoDrastico(localSnapshot, remoteRow.snapshot);
+            if (drastico && !isForce) {
+                setStatus('error', 'Subida bloqueada por seguridad',
+                    'Este dispositivo tiene muchos menos datos que la nube; no sobrescribo la copia buena. Trae la nube o usa Subir ahora si es intencionado.');
+                initialSyncDone = true;
+                return;
+            }
+            if (remoteRow && remoteRow.snapshot && remoteHash !== cloudHash) {
+                try {
+                    await archivarVersion(remoteRow.snapshot, remoteHash, drastico || isForce);
+                } catch (archError) {
+                    if (drastico || isForce) throw archError;
+                }
+            }
             const nowIso = new Date().toISOString();
             const payload = {
                 user_id: activeUser.id,
@@ -1230,7 +1396,7 @@
             if (!remoteRow || !remoteRow.snapshot) {
                 initialSyncDone = true;
                 if (hasUsableSnapshot(localSnapshot)) {
-                    setStatus('synced', 'Sesion lista', 'La nube esta preparada.');
+                    await pushLocalSnapshot('initial-cloud-empty');
                 } else {
                     setStatus('auth', 'Sesion lista', 'La nube esta preparada.');
                 }
@@ -1248,8 +1414,8 @@
                 return;
             }
 
-            // Si local es más nuevo, solo sincronizar hashes pero NO subir
-            // (el usuario manualmente puede usar el boton SUBIR si lo desea)
+            // Local mas nuevo: subir automaticamente (la version de la
+            // nube queda archivada antes de sobrescribirla).
             lastSyncedHash = remoteRow.snapshot_hash || '';
             lastSeenRemoteHash = lastSyncedHash;
             if (hasUsableSnapshot(localSnapshot)) {
@@ -1263,9 +1429,9 @@
                 lastSyncedAt: remoteRow.updated_at || new Date().toISOString(),
                 lastDevice: remoteRow.updated_by || 'cloud',
                 lastSyncedHash: lastSyncedHash,
-                lastSyncMode: 'ready-for-manual-sync'
+                lastSyncMode: 'auto'
             });
-            setStatus('synced', 'Listo para sincronizar', 'La nube esta preparada.');
+            await pushLocalSnapshot('initial-local-newer');
         } catch (error) {
             setStatus('error', 'No pude arrancar la sincronizacion', friendlyErrorMessage(error));
         } finally {
@@ -1465,10 +1631,8 @@
         const originalSave = window.guardarDatos;
         const wrappedSave = function () {
             const result = originalSave.apply(this, arguments);
-            // SYNC AUTOMÁTICA DESACTIVADA - Solo se sincroniza con botones manuales
-            // Los cambios se guardan en local pero no suben automáticamente
             if (!applyingRemote) {
-                // scheduleSync('auto-local', CONFIG.syncDelayMs);
+                scheduleSync('auto-local', CONFIG.syncDelayMs);
             }
             return result;
         };
@@ -1517,11 +1681,10 @@
         window.addEventListener('online', function () {
             if (activeUser) {
                 setStatus('syncing', 'Conexion recuperada', 'Conectando con la nube...');
-                // Permite sync inicial cuando vuelve conexión - necesario para auth
                 if (initialSyncDone) {
-                    // Ya inicializado, no re-sincronizar automáticamente
+                    comprobarNube('online');
                 } else {
-                    scheduleSync('online', 600);
+                    runInitialSync();
                 }
             } else {
                 setStatus('auth', 'Login requerido', 'La conexion ha vuelto. Inicia sesion para sincronizar.');
@@ -1535,11 +1698,25 @@
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden && activeUser) {
                 hookSavePipeline();
-                // No sincronizar automáticamente - solo manual
-                // scheduleSync('visibility-return', 900);
+                if (initialSyncDone) comprobarNube('visibility-return');
             }
         });
     }
+
+    async function comprobarNube(reason) {
+        if (!activeUser || applyingRemote || syncInFlight) return;
+        try {
+            var row = await fetchRemoteSnapshotRow();
+            if (row && row.snapshot && row.snapshot_hash &&
+                row.snapshot_hash !== lastSyncedHash && row.updated_by !== getDeviceId()) {
+                await applyRemoteRow(row, reason || 'auto-check');
+                return;
+            }
+            scheduleSync(reason || 'auto-check', 600);
+        } catch (e) { /* reintentara al guardar o al volver */ }
+    }
+
+    window.cloudSyncVerVersiones = function () { pintarVersiones(); };
 
     window.cloudSyncEnviarCodigo = function (button) {
         sendOtp(button);
