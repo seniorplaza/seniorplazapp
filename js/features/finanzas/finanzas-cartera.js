@@ -1,0 +1,229 @@
+// Finanzas > Cartera: tarjetas tipo Google Wallet, pila rollout deslizable.
+// Datos en agendaData.cartera (snapshot local + Supabase, como Contraseñas).
+(function () {
+    'use strict';
+    var TIPOS = {
+        debito: { sub: 'Débito', grad: 'linear-gradient(135deg,#1d4ed8,#6d28d9)', acento: '#bfdbfe', icono: 'credit_card', chip: 'linear-gradient(135deg,#fde68a,#f59e0b)',
+            campos: [['numero', 'Número de tarjeta', 1], ['caducidad', 'Caducidad', 0], ['cvv', 'CVV', 2]] },
+        salud: { sub: 'Seguro de salud', grad: 'linear-gradient(135deg,#0f766e,#059669)', acento: '#a7f3d0', icono: 'ecg_heart', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
+            campos: [['numero', 'Nº de tarjeta', 1], ['afiliacion', 'Nº de afiliación', 0], ['caducidad', 'Caducidad', 0]] },
+        dni: { sub: 'Documento de identidad', grad: 'linear-gradient(135deg,#155e75,#0e7490)', acento: '#a5f3fc', icono: 'badge', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
+            campos: [['numero', 'Número de DNI', 1], ['caducidad', 'Caducidad', 0], ['expedicion', 'Expedición', 0]] },
+        otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
+            campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
+    };
+    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '';
+    function lista() {
+        if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
+        if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
+        return window.agendaData.cartera;
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function guardar() { if (typeof window.guardarDatos === 'function') window.guardarDatos(); }
+    function tipo(it) { return TIPOS[it && it.tipo] || TIPOS.otra; }
+    function mascara(v, secreto) {
+        var s = String(v || '').replace(/\s+/g, '');
+        if (!s) return '••••';
+        if (secreto === 2) return '•••';
+        return '•••• ' + s.slice(-4);
+    }
+    function campoHTML(it, c) {
+        var v = it[c[0]] || '';
+        var oculto = c[2] > 0 && !_revelado;
+        var cop = _copiado === it.id + ':' + c[0];
+        return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:9px 12px;">' +
+            '<div style="flex:1;min-width:0;"><div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:' + tipo(it).acento + ';">' + c[1] + '</div>' +
+            '<div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(oculto ? mascara(v, c[2]) : (v || '—')) + '</div></div>' +
+            '<button onclick="copiarCartera(\'' + it.id + '\',\'' + c[0] + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
+            '<span class="material-symbols-rounded" style="font-size:13px;">' + (cop ? 'check' : 'content_copy') + '</span>' + (cop ? 'Copiado' : 'Copiar') + '</button></div>';
+    }
+    function tarjetaHTML(it, i) {
+        var t = tipo(it), d = i - _pos;
+        var nivel = Math.max(0, d);
+        var transform, opacidad = 1;
+        if (d < 0) { var p = Math.min(1, -d); transform = 'translateY(' + (-170 * p) + 'px) scale(' + (1 - 0.07 * p) + ') rotateX(' + (-24 * p) + 'deg)'; opacidad = 1 - p; }
+        else transform = 'translateY(' + (30 * nivel) + 'px) scale(' + (1 - 0.045 * nivel) + ') rotateX(' + (3 * nivel) + 'deg)';
+        if (nivel > 3) opacidad = 0;
+        var frente = Math.abs(d) < 0.4;
+        var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:0;right:0;top:0;height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + t.grad + ';padding:20px;overflow:hidden;transform-origin:top center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - i) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+            '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
+            '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
+            '<div style="position:relative;display:flex;align-items:center;gap:12px;">' +
+            '<div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:22px;color:#fff;">' + t.icono + '</span></div>' +
+            '<div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
+            '<div style="font-size:11px;color:' + t.acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + '</div></div>' +
+            '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);">contactless</span>' +
+            (frente ? '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
+            '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button>' : '') +
+            '</div>' +
+            '<div style="position:relative;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
+            '<div style="width:44px;height:32px;border-radius:6px;border:1px solid rgba(15,23,42,0.35);background:' + t.chip + ';margin:16px 0 14px;"></div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
+            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+            '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : 'Mostrar número y CVV') + '</button></div>' +
+            '<div style="position:absolute;left:20px;right:20px;bottom:14px;display:flex;justify-content:space-between;gap:10px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.titular || it.nombre || '') + '</span>' +
+            '<span style="font-size:11px;font-weight:800;color:rgba(255,255,255,0.75);">' + esc(mascara(it.numero, 1)) + '</span></div></div>';
+    }
+    window.renderCartera = function () {
+        var pila = document.getElementById('cartera-pila');
+        if (!pila) return;
+        var items = lista();
+        _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
+        if (!items.length) {
+            pila.innerHTML = '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:22px;padding:48px 24px;text-align:center;">' +
+                '<span class="material-symbols-rounded" style="font-size:48px;color:#a78bfa;display:block;margin-bottom:12px;">wallet</span>' +
+                '<p style="color:#cbd5e1;font-size:15px;font-weight:700;margin:0;">Tu cartera está vacía</p>' +
+                '<p style="color:#64748b;font-size:13px;margin:6px 0 0;">Añade tu DNI, tu tarjeta de salud o tu tarjeta de débito.</p></div>';
+        } else {
+            pila.innerHTML = items.map(tarjetaHTML).join('');
+        }
+        var puntos = document.getElementById('cartera-puntos');
+        if (puntos) {
+            var actual = Math.round(_pos);
+            puntos.innerHTML = items.map(function (_, i) {
+                return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
+            }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+        }
+        var total = document.getElementById('totalCartera');
+        if (total) total.textContent = items.length;
+    };
+    function animarA(destino) {
+        var items = lista();
+        destino = Math.max(0, Math.min(Math.max(0, items.length - 1), destino));
+        var desde = _pos, t0 = null;
+        function paso(ts) {
+            if (!t0) t0 = ts;
+            var p = Math.min(1, (ts - t0) / 420);
+            _pos = desde + (destino - desde) * (1 - Math.pow(1 - p, 3));
+            if (p < 1) requestAnimationFrame(paso);
+            else { _pos = destino; _revelado = false; _copiado = ''; }
+            window.renderCartera();
+        }
+        requestAnimationFrame(paso);
+    }
+    window.irCartera = function (i) { animarA(i); };
+    window.toggleRevelarCartera = function () { _revelado = !_revelado; window.renderCartera(); };
+    window.copiarCartera = function (id, campo) {
+        var it = lista().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var v = String(it[campo] || '').replace(/\s+/g, '');
+        function ok() { _copiado = id + ':' + campo; window.renderCartera(); setTimeout(function () { _copiado = ''; window.renderCartera(); }, 1600); }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok).catch(function () {});
+    };
+    window.borrarCartera = function (id) {
+        window.agendaData.cartera = lista().filter(function (x) { return x.id !== id; });
+        _pos = Math.max(0, Math.min(_pos, window.agendaData.cartera.length - 1));
+        _revelado = false; guardar(); window.renderCartera();
+    };
+    // Modal añadir/editar (creado una vez)
+    function modal() {
+        var m = document.getElementById('modalCartera');
+        if (m) return m;
+        m = document.createElement('div');
+        m.id = 'modalCartera';
+        m.style.cssText = 'display:none;position:fixed;inset:0;z-index:12000;background:rgba(2,6,23,0.75);align-items:center;justify-content:center;padding:16px;';
+        m.innerHTML = '<div style="background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(167,139,250,0.45);border-radius:24px;padding:22px;width:100%;max-width:420px;box-sizing:border-box;max-height:92vh;overflow:auto;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><h3 id="carteraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva tarjeta</h3>' +
+            '<button onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
+            '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
+            '<div id="carteraCampos"></div>' +
+            '<button onclick="guardarCartera()" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></div>';
+        document.body.appendChild(m);
+        return m;
+    }
+    function pintarFormulario(it) {
+        var chips = document.getElementById('carteraTipos');
+        chips.innerHTML = Object.keys(TIPOS).map(function (k) {
+            var activo = _tipoTmp === k;
+            return '<button onclick="elegirTipoCartera(\'' + k + '\')" style="padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid ' + (activo ? '#a78bfa' : 'rgba(255,255,255,0.12)') + ';background:' + (activo ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.04)') + ';color:' + (activo ? '#fff' : '#94a3b8') + ';">' + TIPOS[k].sub + '</button>';
+        }).join('');
+        var campos = [['nombre', 'Nombre', 'Ej.: tarjeta del gimnasio'], ['titular', 'Titular', 'Tu nombre']].concat(TIPOS[_tipoTmp].campos.map(function (c) { return [c[0], c[1], '']; }));
+        document.getElementById('carteraCampos').innerHTML = campos.map(function (c) {
+            return '<label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">' + c[1] + '</label>' +
+                '<input id="cartera-' + c[0] + '" type="text" placeholder="' + esc(c[2]) + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;margin-bottom:14px;outline:none;">';
+        }).join('');
+    }
+    window.elegirTipoCartera = function (k) {
+        var previos = {};
+        ['nombre', 'titular', 'numero', 'caducidad', 'cvv', 'afiliacion', 'expedicion', 'codigo'].forEach(function (f) {
+            var el = document.getElementById('cartera-' + f); if (el) previos[f] = el.value;
+        });
+        _tipoTmp = k; pintarFormulario(previos);
+    };
+    window.abrirModalCartera = function (id) {
+        var it = id ? lista().filter(function (x) { return x.id === id; })[0] : null;
+        _editId = it ? it.id : null;
+        _tipoTmp = it && TIPOS[it.tipo] ? it.tipo : 'debito';
+        modal().style.display = 'flex';
+        document.getElementById('carteraModalTitulo').textContent = it ? 'Editar tarjeta' : 'Nueva tarjeta';
+        pintarFormulario(it);
+    };
+    window.cerrarModalCartera = function () { modal().style.display = 'none'; };
+    window.guardarCartera = function () {
+        function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
+        var nombre = val('nombre');
+        if (!nombre) return;
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp };
+        TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
+        if (_editId) {
+            var it = lista().filter(function (x) { return x.id === _editId; })[0];
+            if (it) Object.assign(it, datos);
+        } else {
+            datos.id = 'cartera-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+            lista().push(datos);
+            _pos = lista().length - 1;
+        }
+        _revelado = false; guardar(); window.cerrarModalCartera(); window.renderCartera();
+    };
+    // Gesto rollout: arrastrar (ratón/dedo) + rueda, con inercia y encaje.
+    function conectarGesto() {
+        var pila = document.getElementById('cartera-pila');
+        if (!pila || pila._carteraGesto) return;
+        pila._carteraGesto = true;
+        var inicio = null, posInicio = 0, movido = false, vel = 0, ultimoT = 0, ultimaPos = 0, ruedaTimer = null;
+        pila.addEventListener('pointerdown', function (e) {
+            if (e.target.closest('button')) return;
+            inicio = { x: e.clientX, y: e.clientY }; posInicio = _pos; movido = false; vel = 0; ultimoT = e.timeStamp; ultimaPos = _pos;
+            pila.setPointerCapture && pila.setPointerCapture(e.pointerId);
+        });
+        pila.addEventListener('pointermove', function (e) {
+            if (!inicio) return;
+            var dy = inicio.y - e.clientY, dx = inicio.x - e.clientX;
+            if (Math.abs(dy) + Math.abs(dx) < 7 && !movido) return;
+            movido = true;
+            var delta = (Math.abs(dy) > Math.abs(dx) ? dy : dx) / 170;
+            var destino = posInicio + delta, max = Math.max(0, lista().length - 1);
+            if (destino < 0) destino = Math.max(-0.45, destino * 0.35);
+            if (destino > max) destino = max + Math.min(0.45, (destino - max) * 0.35);
+            var dt = Math.max(1, e.timeStamp - ultimoT);
+            vel = (destino - ultimaPos) / dt * 16; ultimoT = e.timeStamp; ultimaPos = destino;
+            _pos = destino; window.renderCartera();
+        });
+        function soltar(e) {
+            if (!inicio) return;
+            var eraClick = !movido;
+            inicio = null;
+            if (eraClick) {
+                var tarjeta = e.target.closest && e.target.closest('[data-cartera-i]');
+                if (tarjeta) animarA(parseInt(tarjeta.getAttribute('data-cartera-i'), 10));
+                return;
+            }
+            animarA(Math.round(_pos + vel * 6));
+        }
+        pila.addEventListener('pointerup', soltar);
+        pila.addEventListener('pointercancel', soltar);
+        pila.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            _pos += e.deltaY / 260;
+            var max = Math.max(0, lista().length - 1);
+            _pos = Math.max(-0.45, Math.min(max + 0.45, _pos));
+            window.renderCartera();
+            clearTimeout(ruedaTimer);
+            ruedaTimer = setTimeout(function () { animarA(Math.round(_pos)); }, 140);
+        }, { passive: false });
+    }
+    function init() { conectarGesto(); window.renderCartera(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+})();
