@@ -43,7 +43,9 @@
 
         var dias = 0, esteMes = 0, celdas = '';
         for (var w = 0; w < 52; w++) {
-            celdas += '<div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;">';
+            var numSemana = 52 - w;
+            celdas += '<div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;">'
+                + '<div aria-hidden="true" style="height:12px;line-height:12px;text-align:center;font-size:8px;font-weight:' + (numSemana === 1 ? '800' : '600') + ';color:' + (numSemana === 1 ? '#10b981' : '#64748b') + ';">' + numSemana + '</div>';
             for (var d = 0; d < 7; d++) {
                 var fecha = new Date(inicio); fecha.setDate(inicio.getDate() + w * 7 + d);
                 var k = clave(fecha), futuro = fecha > hoy;
