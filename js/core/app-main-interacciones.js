@@ -6405,6 +6405,7 @@
             saveTimeout = setTimeout(() => {
                 _guardadoPendiente = false;
                 const doSave = async () => {
+                if (_cargando) return;
                 try {
                     const datos = _serializarDatos();
                     if (_undoRestaurando) {
@@ -6453,7 +6454,9 @@
         window.addEventListener('beforeunload', function() {
             clearTimeout(saveTimeout);
             _guardadoPendiente = false;
-            if (!db) return;
+            // Nunca sobrescribir el snapshot guardado con el DOM aun sin
+            // cargar (actualizacion + PIN + recarga dejaba la web vacia).
+            if (!db || _cargando || _snapshotActual === null) return;
             try {
                 const datos = _serializarDatos();
                 const tx = db.transaction([STORE_NAME], 'readwrite');
@@ -13114,6 +13117,7 @@
                 e.preventDefault();
             }, true);
             document.addEventListener('input', function(e) {
+                if (e.target.closest && e.target.closest('#bloqueoOverlay')) return;
                 if (e.target.matches('input, textarea, select')) {
                     guardarDatos();
                 }
