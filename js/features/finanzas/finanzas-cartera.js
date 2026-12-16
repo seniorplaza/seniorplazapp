@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _colorTmp = '';
+    var _pos = 0, _revelado = false, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _colorTmp = '', _fotoTimer = null, _buscandoBanco = {};
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -22,6 +22,8 @@
     function guardar() { if (typeof window.guardarDatos === 'function') window.guardarDatos(); }
     function tipo(it) { return TIPOS[it && it.tipo] || TIPOS.otra; }
     function gradiente(it) {
+        var banco = bancoConocido(it);
+        if (banco && banco.grad && !(it && it.colorManual)) return banco.grad;
         var c = it && /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : '';
         if (!c) return tipo(it).grad;
         var n = parseInt(c.slice(1), 16);
@@ -41,6 +43,62 @@
         if (m === 'visa') return '<span style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:58px;height:22px;border-radius:4px;background:#fff;padding:3px 6px;box-sizing:border-box;"><img src="https://upload.wikimedia.org/wikipedia/commons/5/57/Visa_Inc._logo_%282014%E2%80%932021%29.svg" alt="Visa" style="display:block;width:100%;height:100%;object-fit:contain;"></span>';
         if (m === 'mastercard') return '<span style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:58px;height:22px;border-radius:4px;background:#fff;padding:2px 6px;box-sizing:border-box;"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/960px-Mastercard-logo.svg.png" alt="Mastercard" style="display:block;width:100%;height:100%;object-fit:contain;"></span>';
         return '';
+    }
+
+    var BANCOS = [
+        [/trade republic/, 'Trade Republic', 'traderepublic.com', 'linear-gradient(135deg,#000000,#2b2b2b)', '#d4d4d4'],
+        [/revolut/, 'Revolut', 'revolut.com', 'linear-gradient(135deg,#191c1f,#3b2d5c)', '#c4b5fd'],
+        [/\bn26\b/, 'N26', 'n26.com', 'linear-gradient(135deg,#0b3b36,#36a18b)', '#a7f3d0'],
+        [/bbva|bilbao vizcaya/, 'BBVA', 'bbva.es', 'linear-gradient(135deg,#072146,#1464a5)', '#bfdbfe'],
+        [/santander/, 'Santander', 'bancosantander.es', 'linear-gradient(135deg,#8f0000,#ec0000)', '#fecaca'],
+        [/caixabank|la caixa/, 'CaixaBank', 'caixabank.es', 'linear-gradient(135deg,#003b5c,#007eae)', '#bae6fd'],
+        [/imagin/, 'imagin', 'imagin.com', 'linear-gradient(135deg,#0b1e3a,#00a9a5)', '#99f6e4'],
+        [/\bing\b|ing direct/, 'ING', 'ing.es', 'linear-gradient(135deg,#7a2e00,#ff6200)', '#fed7aa'],
+        [/openbank/, 'Openbank', 'openbank.es', 'linear-gradient(135deg,#111827,#b91c1c)', '#fecaca'],
+        [/bankinter/, 'Bankinter', 'bankinter.com', 'linear-gradient(135deg,#7c2d12,#f97316)', '#fed7aa'],
+        [/sabadell/, 'Sabadell', 'bancsabadell.com', 'linear-gradient(135deg,#003a70,#0072bc)', '#bfdbfe'],
+        [/unicaja/, 'Unicaja', 'unicajabanco.es', 'linear-gradient(135deg,#14532d,#16a34a)', '#bbf7d0'],
+        [/kutxabank/, 'Kutxabank', 'kutxabank.es', 'linear-gradient(135deg,#7f1d1d,#dc2626)', '#fecaca'],
+        [/abanca/, 'ABANCA', 'abanca.com', 'linear-gradient(135deg,#0f2a44,#0ea5e9)', '#bae6fd'],
+        [/ibercaja/, 'Ibercaja', 'ibercaja.es', 'linear-gradient(135deg,#7c2d12,#ea580c)', '#fed7aa'],
+        [/wise/, 'Wise', 'wise.com', 'linear-gradient(135deg,#163300,#3f6212)', '#d9f99d'],
+        [/bunq/, 'bunq', 'bunq.com', 'linear-gradient(135deg,#111827,#7c3aed)', '#ddd6fe'],
+        [/curve/, 'Curve', 'curve.com', 'linear-gradient(135deg,#111827,#374151)', '#e5e7eb'],
+        [/myinvestor/, 'MyInvestor', 'myinvestor.es', 'linear-gradient(135deg,#111827,#0f766e)', '#99f6e4'],
+        [/wizink/, 'WiZink', 'wizink.es', 'linear-gradient(135deg,#3b0764,#9333ea)', '#e9d5ff'],
+        [/evo banco|\bevo\b/, 'EVO Banco', 'evobanco.com', 'linear-gradient(135deg,#111827,#16a34a)', '#bbf7d0'],
+        [/pibank/, 'Pibank', 'pibank.es', 'linear-gradient(135deg,#0c2d48,#0284c7)', '#bae6fd']
+    ];
+    function normalizar(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function bancoConocido(it) {
+        var texto = normalizar((it && it.bancoAuto && it.bancoAuto.nombre) + ' ' + (it && it.nombre));
+        for (var i = 0; i < BANCOS.length; i++) if (BANCOS[i][0].test(texto)) return { nombre: BANCOS[i][1], dominio: BANCOS[i][2], grad: BANCOS[i][3], acento: BANCOS[i][4] };
+        if (it && it.bancoAuto && it.bancoAuto.nombre) {
+            var url = String(it.bancoAuto.url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+            return { nombre: it.bancoAuto.nombre, dominio: url, grad: '', acento: '' };
+        }
+        return null;
+    }
+    function detectarBanco(it) {
+        if (!it || it.tipo !== 'debito') return;
+        var bin = String(it.numero || '').replace(/\D/g, '').slice(0, 6);
+        if (bin.length < 6 || (it.bancoAuto && it.bancoAuto.bin === bin) || _buscandoBanco[it.id + bin]) return;
+        _buscandoBanco[it.id + bin] = true;
+        // Solo viajan los 6 primeros dígitos (BIN del emisor), nunca el número completo.
+        fetch('https://binlist.io/lookup/' + bin + '/', { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                it.bancoAuto = { bin: bin, nombre: d && d.success && d.bank ? (d.bank.name || '') : '', url: d && d.success && d.bank ? (d.bank.url || '') : '' };
+                guardar(); window.renderCartera();
+            }).catch(function () { it.bancoAuto = { bin: bin, nombre: '', url: '' }; });
+    }
+    function logoBancoHTML(it) {
+        var b = bancoConocido(it);
+        var contenido;
+        if (it.foto) contenido = '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">';
+        else if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
+        else contenido = '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
+        return '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:72px;height:46px;border-radius:12px;background:' + (it.foto ? 'rgba(255,255,255,0.18)' : '#fff') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,255,255,0.35);cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
     }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
@@ -65,20 +123,22 @@
         var opacidad = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
         var frente = Math.abs(d) < 0.4;
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:0;width:min(560px,88%);height:400px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        var banco = bancoConocido(it);
+        var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:418px;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
-            '<div style="position:relative;display:flex;align-items:center;gap:12px;">' +
-            (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.35);">' : '<div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:22px;color:#fff;">' + t.icono + '</span></div>') +
-            '<div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
-            '<div style="font-size:11px;color:' + t.acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + '</div></div>' +
-            marcaSVG(it) +
+            '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
+            '<div style="flex:1;"></div>' + marcaSVG(it) +
             '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);">contactless</span>' +
             (frente ? '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button>' : '') +
             '</div>' +
-            '<div style="position:relative;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
-            '<div style="width:44px;height:32px;border-radius:6px;border:1px solid rgba(15,23,42,0.35);background:' + t.chip + ';margin:16px 0 14px;"></div>' +
+            '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
+            '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
+            '<div style="font-size:11px;color:' + acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            '<div style="width:44px;height:32px;border-radius:6px;border:1px solid rgba(15,23,42,0.35);background:' + t.chip + ';flex-shrink:0;"></div></div>' +
+            '<div style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
             '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : 'Mostrar número y CVV') + '</button></div>' +
@@ -88,6 +148,7 @@
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
         var items = lista();
+        items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
         if (!items.length) {
             pila.innerHTML = '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:22px;padding:48px 24px;text-align:center;">' +
@@ -135,6 +196,39 @@
         _pos = Math.max(0, Math.min(_pos, window.agendaData.cartera.length - 1));
         _revelado = false; guardar(); window.renderCartera();
     };
+
+    window.pulsarFotoCartera = function (e, id) {
+        e.preventDefault(); e.stopPropagation();
+        soltarFotoCartera();
+        _fotoTimer = setTimeout(function () { _fotoTimer = null; subirFotoCartera(id); }, 550);
+    };
+    window.soltarFotoCartera = function () { if (_fotoTimer) { clearTimeout(_fotoTimer); _fotoTimer = null; } };
+    function subirFotoCartera(id) {
+        var input = document.getElementById('carteraFotoDirecta');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'file'; input.accept = 'image/*'; input.id = 'carteraFotoDirecta'; input.style.display = 'none';
+            document.body.appendChild(input);
+        }
+        input.onchange = function () {
+            var file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 900, 0.72) : Promise.resolve(null);
+            leer.then(function (src) {
+                if (!src) return;
+                var it = lista().filter(function (x) { return x.id === id; })[0];
+                if (!it) return;
+                it.foto = src; guardar(); window.renderCartera();
+            }).catch(function () {});
+        };
+        input.click();
+    }
+    window.quitarFotoCartera = function () {
+        _fotoTmp = '';
+        var prev = document.getElementById('carteraFotoPreview');
+        if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
+    };
     // Modal añadir/editar (creado una vez)
     function modal() {
         var m = document.getElementById('modalCartera');
@@ -146,7 +240,7 @@
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><h3 id="carteraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva tarjeta</h3>' +
             '<button type="button" onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
              '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
-            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:44px;height:44px;border-radius:12px;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar foto y usar el logo automático</button>' +
             '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<div id="carteraCampos"></div>' +
             '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
@@ -216,7 +310,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, color: _colorTmp };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
@@ -235,7 +329,7 @@
         pila._carteraGesto = true;
         var inicio = null, posInicio = 0, movido = false, vel = 0, ultimoT = 0, ultimaPos = 0, ruedaTimer = null;
         pila.addEventListener('pointerdown', function (e) {
-            if (e.target.closest('button')) return;
+            if (e.target.closest('button') || e.target.closest('[data-cartera-foto]')) return;
             inicio = { x: e.clientX, y: e.clientY }; posInicio = _pos; movido = false; vel = 0; ultimoT = e.timeStamp; ultimaPos = _pos;
             pila.setPointerCapture && pila.setPointerCapture(e.pointerId);
         });
