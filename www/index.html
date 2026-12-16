@@ -19,8 +19,21 @@
             var _swControlaba = !!navigator.serviceWorker.controller, _swRecargando = false;
             navigator.serviceWorker.addEventListener('controllerchange', function () {
                 // Versión nueva activada con la página abierta: recargar una
-                // vez para no seguir con el código viejo en memoria.
-                if (_swControlaba && !_swRecargando) { _swRecargando = true; location.reload(); }
+                // vez para no seguir con el código viejo en memoria. Pero
+                // nunca encadenar recargas: si David acaba de refrescar a
+                // mano (botón/pull) o ya hubo una recarga por SW hace poco,
+                // esta activación no recarga otra vez (se veía la app
+                // reiniciarse varias veces seguidas). La marca vive en
+                // sessionStorage, que sobrevive a la recarga de la pestaña.
+                if (!_swControlaba || _swRecargando) return;
+                try {
+                    var ahora = Date.now();
+                    var manual = parseInt(sessionStorage.getItem('sp_refresco_manual_at') || '0', 10);
+                    var porSw = parseInt(sessionStorage.getItem('sp_recarga_sw_at') || '0', 10);
+                    if ((manual && ahora - manual < 20000) || (porSw && ahora - porSw < 60000)) return;
+                    sessionStorage.setItem('sp_recarga_sw_at', String(ahora));
+                } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
+                _swRecargando = true; location.reload();
             });
             navigator.serviceWorker.register('sw.js?v=20261210-ocultar-donacion', { updateViaCache: 'none' })
                 .then(function (reg) {
@@ -7670,7 +7683,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261216-sync-instant1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261216-refresh-unico1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
@@ -7914,7 +7927,7 @@
 
     <script defer src="js/features/sockets/tuya-sockets.js?v=20261210-cache1"></script>
     <script defer src="js/core/scroll-seccion.js?v=20261213-scroll-seccion1"></script>
-    <script defer src="js/core/pull-refresh.js?v=20261216-pull-refresh1"></script>
+    <script defer src="js/core/pull-refresh.js?v=20261216-refresh-unico1"></script>
 </body>
 
 </html>

@@ -35,6 +35,15 @@
     let lastLocalSnapshotHash = '';
     let pendingLocalSync = false;
     let comprobandoNube = false;
+    // Anti-reinicios: al refrescar, la sesion se anuncia dos veces
+    // (onAuthStateChange + getSession) y varios disparadores
+    // (realtime/focus/pageshow/poll) pueden pedir aplicar la misma
+    // nube. Sin deduplicar, cada aplicacion repinta la app entera con
+    // cargarDatos() y se veia reiniciarse como 4 veces.
+    let authProcesadaPara = '';
+    let authEnCurso = null;
+    let aplicandoHash = '';
+    let ultimoHashAplicado = '';
     const uploadCache = new Map();
     const downloadCache = new Map();
     // Diagnostico discreto de fotos (Copia de seguridad): ultimo error
@@ -1205,6 +1214,22 @@
 
     async function applyRemoteRow(row, reason) {
         if (!row || !row.snapshot) return;
+        const hashEntrante = row.snapshot_hash || '';
+        const forzado = reason === 'manual-pull' || reason === 'restore-version';
+        if (!forzado && hashEntrante &&
+            (hashEntrante === ultimoHashAplicado || hashEntrante === aplicandoHash)) {
+            // Misma nube ya aplicada (o aplicandose): no repintar la app.
+            lastSyncedHash = hashEntrante;
+            lastSeenRemoteHash = hashEntrante;
+            initialSyncDone = true;
+            return;
+        }
+        if (applyingRemote) {
+            // Otra aplicacion en curso con datos distintos: esperar a
+            // que termine en vez de entrelazar dos repintados.
+            setTimeout(function () { applyRemoteRow(row, reason); }, 800);
+            return;
+        }
         if (!hasUsableSnapshot(row.snapshot)) {
             var localActual = await readCurrentLocalSnapshot().catch(function () { return null; });
             if (hasUsableSnapshot(localActual)) {
@@ -1227,6 +1252,7 @@
         }
         pendingLocalSync = false;
         applyingRemote = true;
+        aplicandoHash = hashEntrante;
         setStatus('syncing', 'Aplicando datos remotos...', 'Descargando cambios desde Supabase.');
 
         try {
@@ -1234,6 +1260,7 @@
             await applySnapshotLocally(restoredSnapshot);
             lastSyncedHash = row.snapshot_hash || await sha256HexFromText(JSON.stringify(row.snapshot));
             lastSeenRemoteHash = lastSyncedHash;
+            ultimoHashAplicado = lastSyncedHash;
             try {
                 lastLocalSnapshotHash = await computeLocalSnapshotHash(restoredSnapshot);
             } catch (error) {
@@ -1253,6 +1280,7 @@
             renderMeta();
             setTimeout(function () {
                 applyingRemote = false;
+                aplicandoHash = '';
             }, 700);
         }
     }
@@ -1596,7 +1624,7 @@
             .subscribe();
     }
 
-    async function handleAuthState(event, session) {
+    async function handleAuthStateInterno(event, session) {
         activeSession = session || null;
         activeUser = activeSession && activeSession.user ? activeSession.user : null;
         renderMeta();
@@ -1619,16 +1647,52 @@
 
         ocultarAvisoSesionFotos();
         setStatus('syncing', 'Sesion iniciada', 'Conectando el dispositivo con Supabase...');
-        // Fotos primero: no esperar a realtime ni a la sync inicial,
-        // que pueden tardar o colgarse y dejaban los huecos vacios
-        // tras el login. Se repite al terminar por si la sync aplico
-        // un snapshot con referencias nuevas.
+        // Fotos primero en el DOM (barrido), pero el re-embebido del
+        // snapshot local espera a la sync inicial: hacerlo tambien
+        // antes repintaba la app entera otra vez al refrescar.
         barrerSbassets(document);
-        reembeberSbassetsLocales();
         await subscribeToRealtime();
         await runInitialSync();
         reembeberSbassetsLocales();
         barrerSbassets(document);
+    }
+
+    // La sesion se anuncia dos veces al arrancar (onAuthStateChange y
+    // getSession) y Supabase emite eventos extra al refrescar el token.
+    // Procesar cada aviso repetia suscripcion, sync y repintados: la
+    // app parecia reiniciarse varias veces tras refrescar. La misma
+    // sesion ya procesada solo actualiza el token y no repite nada.
+    async function handleAuthState(event, session) {
+        const userId = session && session.user ? session.user.id : '';
+        if (userId && userId === authProcesadaPara &&
+            (authEnCurso || initialSyncRunning || initialSyncDone)) {
+            activeSession = session;
+            activeUser = session.user;
+            renderMeta();
+            try {
+                const client = getSupabaseClient();
+                if (client && client.realtime && typeof client.realtime.setAuth === 'function' &&
+                    session.access_token) {
+                    await client.realtime.setAuth(session.access_token);
+                }
+            } catch (e) {}
+            if (authEnCurso) await authEnCurso.catch(function () {});
+            return;
+        }
+        if (userId && authProcesadaPara && userId !== authProcesadaPara) {
+            initialSyncDone = false;
+            lastSyncedHash = '';
+            lastSeenRemoteHash = '';
+            lastLocalSnapshotHash = '';
+            ultimoHashAplicado = '';
+        }
+        authProcesadaPara = userId;
+        authEnCurso = handleAuthStateInterno(event, session);
+        try {
+            await authEnCurso;
+        } finally {
+            authEnCurso = null;
+        }
     }
 
     async function sendOtp(button) {
