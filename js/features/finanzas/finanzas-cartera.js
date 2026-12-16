@@ -29,6 +29,19 @@
         var oscuro = '#' + [canal(n >> 16 & 255), canal(n >> 8 & 255), canal(n & 255)].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('');
         return 'linear-gradient(135deg,' + oscuro + ',' + c + ')';
     }
+    function marca(it) {
+        var n = String(it && it.numero || '').replace(/\D/g, '');
+        if (/^4/.test(n)) return 'visa';
+        var p4 = parseInt(n.slice(0, 4), 10);
+        if (/^5[1-5]/.test(n) || (p4 >= 2221 && p4 <= 2720)) return 'mastercard';
+        return '';
+    }
+    function marcaSVG(it) {
+        var m = marca(it);
+        if (m === 'visa') return '<svg viewBox="0 0 64 22" width="58" height="20" role="img" aria-label="Visa" style="flex-shrink:0;"><rect width="64" height="22" rx="4" fill="#fff"/><text x="32" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="900" font-style="italic" letter-spacing="1" fill="#1a1f71">VISA</text></svg>';
+        if (m === 'mastercard') return '<svg viewBox="0 0 64 22" width="58" height="20" role="img" aria-label="Mastercard" style="flex-shrink:0;"><rect width="64" height="22" rx="4" fill="#fff"/><circle cx="27" cy="11" r="8" fill="#eb001b"/><circle cx="37" cy="11" r="8" fill="#f79e1b" fill-opacity="0.9"/></svg>';
+        return '';
+    }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
         if (!s) return '••••';
@@ -59,6 +72,7 @@
             (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.35);">' : '<div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:22px;color:#fff;">' + t.icono + '</span></div>') +
             '<div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + t.acento + ';">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + '</div></div>' +
+            marcaSVG(it) +
             '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);">contactless</span>' +
             (frente ? '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button>' : '') +
