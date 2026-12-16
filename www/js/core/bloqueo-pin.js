@@ -486,7 +486,7 @@
         if (!botonExportar || !botonExportar.parentNode) return;
         var caja = document.createElement('div');
         caja.id = 'bloqueoAjustes';
-        caja.style.cssText = 'width:100%;box-sizing:border-box;padding:16px;border-radius:14px;border:1px solid rgba(244,63,94,0.32);background:rgba(244,63,94,0.07);margin-bottom:12px;';
+        caja.style.cssText = 'width:100%;box-sizing:border-box;padding:16px;border-radius:14px;border:1px solid rgba(244,63,94,0.32);background:rgba(244,63,94,0.07);';
         botonExportar.parentNode.insertBefore(caja, botonExportar);
         _pintarAjustes();
     }
