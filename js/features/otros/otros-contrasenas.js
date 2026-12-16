@@ -73,12 +73,20 @@
     };
 
     function activarDrag(grid) {
-        if (grid._contraSortable) { grid._contraSortable.destroy(); grid._contraSortable = null; }
+        // Una sola instancia para siempre: recrearla en cada render (p. ej. al
+        // cambiar de grupo) apilaba instancias si Sortable aún cargaba y el
+        // arrastre se peleaba consigo mismo. Sortable lee los hijos del grid
+        // en vivo, así que sirve igual para TODOS/TRABAJO/OTRAS.
+        if (grid._contraSortable || grid._contraSortablePendiente) return;
         var init = function () {
-            if (!window.Sortable || !grid.isConnected) return;
+            grid._contraSortablePendiente = false;
+            if (!window.Sortable || grid._contraSortable) return;
             grid._contraSortable = new Sortable(grid, {
-                handle: '.contra-drag', animation: 150, forceFallback: true,
+                handle: '.contra-drag', draggable: '[data-contra-id]',
+                animation: 150, forceFallback: true, fallbackOnBody: true, fallbackTolerance: 0,
                 onEnd: function () {
+                    // Orden visible nuevo ocupando los huecos de ese grupo en la
+                    // lista global; las tarjetas de otros grupos no se mueven.
                     var orden = Array.from(grid.querySelectorAll('[data-contra-id]')).map(function (el) { return el.getAttribute('data-contra-id'); });
                     var items = lista();
                     var porId = {};
@@ -92,7 +100,10 @@
             });
         };
         if (window.Sortable) init();
-        else if (typeof window._conLibreria === 'function') window._conLibreria('sortable', init);
+        else if (typeof window._conLibreria === 'function') {
+            grid._contraSortablePendiente = true;
+            window._conLibreria('sortable', init);
+        }
     }
 
     function pintarGrupoTmp() {
