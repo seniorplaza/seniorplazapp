@@ -4,6 +4,7 @@
     'use strict';
     var _editId = null;
     var _fotoTmp = '';
+    var _grupoTmp = 'otras';
     var _visibles = {};
     var _filtro = 'todos';
     try { var _f = localStorage.getItem('contraGrupoFiltro'); if (_f === 'trabajo' || _f === 'otras' || _f === 'general') _filtro = _f === 'general' ? 'otras' : _f; } catch (e) {}
@@ -94,6 +95,21 @@
         else if (typeof window._conLibreria === 'function') window._conLibreria('sortable', init);
     }
 
+    function pintarGrupoTmp() {
+        ['trabajo', 'otras'].forEach(function (g) {
+            var b = document.getElementById('contra-grupo-' + g);
+            if (!b) return;
+            var activo = _grupoTmp === g;
+            b.style.border = activo ? '1px solid rgba(245,197,66,0.45)' : '1px solid transparent';
+            b.style.background = activo ? 'linear-gradient(135deg,rgba(245,197,66,0.18) 0%,rgba(217,169,47,0.12) 100%)' : 'transparent';
+            b.style.boxShadow = activo ? '0 0 12px rgba(245,197,66,0.18)' : 'none';
+            b.style.color = activo ? '#f5c542' : '#64748b';
+        });
+    }
+    window.elegirGrupoContra = function (g) {
+        _grupoTmp = g === 'trabajo' ? 'trabajo' : 'otras';
+        pintarGrupoTmp();
+    };
     window.filtrarContrasenas = function (g) {
         _filtro = (g === 'trabajo' || g === 'otras') ? g : 'todos';
         try { localStorage.setItem('contraGrupoFiltro', _filtro); } catch (e) {}
@@ -133,8 +149,8 @@
         var campo = document.getElementById('contraValor');
         campo.value = it ? (it.contrasena || '') : '';
         campo.type = 'password';
-        var selGrupo = document.getElementById('contraGrupo');
-        if (selGrupo) selGrupo.value = it ? grupoDe(it) : (_filtro === 'trabajo' ? 'trabajo' : 'otras');
+        _grupoTmp = it ? grupoDe(it) : (_filtro === 'trabajo' ? 'trabajo' : 'otras');
+        pintarGrupoTmp();
         pintarFotoTmp();
         document.getElementById('modalContrasena').style.display = 'flex';
     };
@@ -161,8 +177,7 @@
         var nombre = document.getElementById('contraNombre').value.trim();
         var valor = document.getElementById('contraValor').value;
         if (!nombre || !valor) return;
-        var selGrupo = document.getElementById('contraGrupo');
-        var grupo = selGrupo && selGrupo.value === 'trabajo' ? 'trabajo' : 'otras';
+        var grupo = _grupoTmp === 'trabajo' ? 'trabajo' : 'otras';
         if (_editId) {
             var it = lista().find(function (x) { return x.id === _editId; });
             if (it) { it.nombre = nombre; it.contrasena = valor; it.foto = _fotoTmp; it.grupo = grupo; }
