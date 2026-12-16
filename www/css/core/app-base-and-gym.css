@@ -4112,6 +4112,12 @@
         .total-box-animated.white-variant::before {
             background: linear-gradient(to left, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
         }
+        .total-box-animated.gold-variant {
+            border-color: rgba(245, 197, 66, 0.55) !important;
+        }
+        .total-box-animated.gold-variant::before {
+            background: linear-gradient(to left, transparent 0%, rgba(245,197,66,0.55) 50%, transparent 100%) !important;
+        }
         
         @keyframes sweepBorder {
             0% { 
