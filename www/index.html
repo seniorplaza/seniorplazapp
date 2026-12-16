@@ -2074,6 +2074,36 @@
                 </div>
             </div>
 
+            <!-- SECCIÓN: FINANZAS - CARTERA -->
+            <section id="finanzas-cartera" class="tab-content">
+                <div class="space-y-6 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
+                    <div class="section-header-box" style="background:rgba(167,139,250,0.08);border:2px solid rgba(167,139,250,0.3);">
+                        <div class="flex flex-row items-center gap-3">
+                            <div class="flex items-center justify-center shrink-0 rounded-xl" style="width:48px;height:48px;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.4);">
+                                <span class="material-symbols-rounded" style="font-size:24px;color:#a78bfa;">wallet</span>
+                            </div>
+                            <div class="flex flex-col justify-center flex-1 min-w-0">
+                                <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Cartera</h2>
+                                <p class="text-xs sm:text-sm mt-1" style="color:#a78bfa;">Tu DNI y tus tarjetas, como en Google Wallet</p>
+                            </div>
+                            <div class="total-box-animated"><span class="text-sm font-mono font-bold shrink-0" style="color:#a78bfa;" id="totalCartera">0</span></div>
+                        </div>
+                    </div>
+                    <p style="text-align:center;color:#94a3b8;font-size:12px;margin:0;">Desliza las tarjetas con el dedo o el ratón: la del frente se abre con sus datos.</p>
+                    <div style="max-width:440px;margin:0 auto;">
+                        <div id="cartera-pila" style="position:relative;height:500px;perspective:900px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;"></div>
+                        <div id="cartera-puntos" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 16px;"></div>
+                        <div style="display:flex;align-items:center;gap:10px;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.4);border-radius:16px;padding:12px 14px;margin-bottom:14px;">
+                            <span class="material-symbols-rounded" style="font-size:22px;color:#c4b5fd;">fingerprint</span>
+                            <span style="color:#cbd5e1;font-size:12px;">Protegida con tu huella o tu PIN. Los datos viajan en tu copia privada, como tus contraseñas.</span>
+                        </div>
+                        <button onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
+                            <span class="material-symbols-rounded" style="font-size:17px;">add</span>Añadir tarjeta
+                        </button>
+                    </div>
+                </div>
+            </section>
+
             <!-- ══════════════════════════════════════════════════════
              SECCIÓN: FINANZAS - CATEGORÍAS
              ══════════════════════════════════════════════════════ -->
@@ -5019,6 +5049,7 @@
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261216-contra-grupos4"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261216-cartera1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261216-mapa-calor2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
@@ -5075,6 +5106,10 @@
         <button onclick="showTab('finanzas-operaciones',null);cerrarMobileFinanzasMenu()" class="central-menu-item">
             <span class="material-symbols-rounded" style="font-size:24px;">receipt_long</span>
             <span>Operaciones</span>
+        </button>
+        <button onclick="showTab('finanzas-cartera',null);cerrarMobileFinanzasMenu()" class="central-menu-item">
+            <span class="material-symbols-rounded" style="font-size:24px;">wallet</span>
+            <span>Cartera</span>
         </button>
         <button onclick="showTab('finanzas-estadisticas',null);cerrarMobileFinanzasMenu()" class="central-menu-item">
             <span class="material-symbols-rounded" style="font-size:24px;">bar_chart</span>
@@ -6792,6 +6827,11 @@
             onclick="showTab('finanzas-operaciones', this); cerrarFinanzasDropdown()">
             <span class="material-symbols-rounded">receipt_long</span>
             <span>Operaciones</span>
+        </button>
+        <button class="finanzas-dropdown-item"
+            onclick="showTab('finanzas-cartera', this); cerrarFinanzasDropdown()">
+            <span class="material-symbols-rounded">wallet</span>
+            <span>Cartera</span>
         </button>
         <button class="finanzas-dropdown-item"
             onclick="showTab('finanzas-estadisticas', this); cerrarFinanzasDropdown()">
