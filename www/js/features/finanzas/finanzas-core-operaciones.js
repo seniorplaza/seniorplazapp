@@ -3951,6 +3951,11 @@
             _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, 'EXPENSE');
             var dId = nueva.destAccountId !== undefined ? nueva.destAccountId : nueva.toAccountId;
             if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, nueva.amount, 'INCOME');
+        } else if (nueva.type === 'ADJUST') {
+            const diff = Number(nueva.adjustDiff);
+            const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(nueva.amount) || 0);
+            const subio = !(isFinite(diff) && diff < 0);
+            if (importe > 0) _aplicarMovimientoEnCuenta(nueva.accountId, importe, subio ? 'INCOME' : 'EXPENSE');
         } else {
             _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, nueva.type);
         }
@@ -4722,8 +4727,23 @@
         if (revertirCuenta) {
             const op = window.finanzasData.operaciones.find(o => o.id === window._eopId);
             if (op) {
-                const tipoReverso = op.type === 'INCOME' ? 'EXPENSE' : 'INCOME';
-                _aplicarMovimientoEnCuenta(op.accountId, op.amount, tipoReverso);
+                if (op.type === 'ADJUST') {
+                    // El ajuste ya movió el saldo en su día (adjustDiff con signo,
+                    // amount en valor absoluto): revertir es deshacer ese signo.
+                    // Sin adjustDiff (ajustes antiguos) la tarjeta lo pinta como
+                    // positivo, así que se revierte restando.
+                    const diff = Number(op.adjustDiff);
+                    const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(op.amount) || 0);
+                    const subio = !(isFinite(diff) && diff < 0);
+                    if (importe > 0) _aplicarMovimientoEnCuenta(op.accountId, importe, subio ? 'EXPENSE' : 'INCOME');
+                } else if (op.type === 'TRANSFER') {
+                    _aplicarMovimientoEnCuenta(op.accountId, op.amount, 'INCOME');
+                    const dId = op.destAccountId !== undefined ? op.destAccountId : op.toAccountId;
+                    if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, op.amount, 'EXPENSE');
+                } else {
+                    const tipoReverso = op.type === 'INCOME' ? 'EXPENSE' : 'INCOME';
+                    _aplicarMovimientoEnCuenta(op.accountId, op.amount, tipoReverso);
+                }
             }
         }
         window.finanzasData.operaciones = window.finanzasData.operaciones.filter(o => o.id !== window._eopId);
@@ -4745,6 +4765,11 @@
             _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, 'EXPENSE');
             var dId = nueva.destAccountId !== undefined ? nueva.destAccountId : nueva.toAccountId;
             if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, nueva.amount, 'INCOME');
+        } else if (nueva.type === 'ADJUST') {
+            const diff = Number(nueva.adjustDiff);
+            const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(nueva.amount) || 0);
+            const subio = !(isFinite(diff) && diff < 0);
+            if (importe > 0) _aplicarMovimientoEnCuenta(nueva.accountId, importe, subio ? 'INCOME' : 'EXPENSE');
         } else {
             _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, nueva.type);
         }
