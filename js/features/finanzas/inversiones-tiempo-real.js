@@ -231,6 +231,33 @@
         return comoUtc - Math.floor(t / 1000) * 1000;
     }
     function corregirHora(t) { return t - desplazamientoMadrid(t); }
+    // Dominio temporal del eje X: Dia = sesion completa 07:00-23:00
+    // Europe/Madrid de una vez (a las 08:14 los datos ocupan ~1/16 del
+    // ancho, como Trade Republic; el futuro queda vacio). Semana/mes/ano
+    // = periodo completo hasta ahora; Max = desde el primer dato.
+    function inicioSesionDia(t) {
+        var partes = {};
+        new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date(t)).forEach(function (x) { partes[x.type] = x.value; });
+        return corregirHora(Date.UTC(+partes.year, +partes.month - 1, +partes.day, 7, 0));
+    }
+    function dominioRango(rango, serie, ahora) {
+        ahora = ahora || Date.now();
+        if (rango === 'dia') {
+            var ref = serie && serie.length ? serie[serie.length - 1].t : ahora;
+            var ini = inicioSesionDia(ref);
+            if (ahora < ini) ini -= 86400000; // antes de las 07:00: sesion anterior
+            return { desde: ini, hasta: ini + 16 * 3600000 };
+        }
+        var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : 0;
+        if (dias) return { desde: ahora - dias * 86400000, hasta: ahora };
+        return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
+    }
+    function fraccionEnDominio(t, dominio) {
+        var f = (t - dominio.desde) / Math.max(1, dominio.hasta - dominio.desde);
+        return Math.max(0, Math.min(1, f));
+    }
     function normalizar(j) {
         function serie(s) {
             return ((s && s.data) || []).map(function (p) { return { t: corregirHora(p[0]), v: p[1] }; })
@@ -330,7 +357,7 @@
                     : (serieP.length ? serieP[0].v : actual);
                 return {
                     pos: pos, p: p, serie: serieP, serieCruda: serieCrudaP, actual: actual,
-                    variacion: variacion(actual, base),
+                    variacion: variacion(actual, base), base: base,
                     coste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
                     precioActual: d.precioActual, fechaPrecio: d.fechaPrecio,
                     lineaCoste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
@@ -366,7 +393,7 @@
             .reduce(function (s, p) { return s + p.cantidad * estado.datos[p.isin].precioActual; }, 0);
         return {
             pos: pos, serie: serie, serieCruda: serieCruda, actual: actualT,
-            variacion: variacion(actualT, baseT),
+            variacion: variacion(actualT, baseT), base: baseT,
             coste: costeT, valorConCoste: valorConCoste,
             parcial: constante > 0,
             fechaPrecio: Math.max.apply(null, conDatos.map(function (p) { return estado.datos[p.isin].fechaPrecio; }))
@@ -374,14 +401,18 @@
     }
 
     // ---------- Pintado ----------
-    function svgGrafica(serie, sube, lineaCoste) {
+    function svgGrafica(serie, sube, lineaCoste, dominio, baseRef) {
         var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
         var vals = serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
+        if (baseRef) { min = Math.min(min, baseRef); max = Math.max(max, baseRef); }
         if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
         var mg = (max - min) * 0.1; max += mg; min -= mg;
-        var x = function (i) { return PX + (W - PX * 2) * (serie.length === 1 ? 0.5 : i / (serie.length - 1)); };
+        var x = function (i) {
+            return PX + (W - PX * 2) * (dominio ? fraccionEnDominio(serie[i].t, dominio)
+                : (serie.length === 1 ? 0.5 : i / (serie.length - 1)));
+        };
         var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
         var color = sube ? '#10b981' : '#f43f5e';
         var linea = serie.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
@@ -393,11 +424,16 @@
               '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>' +
               '<text x="' + (W - PX) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="end">tu coste</text>'
             : '';
+        var ref = baseRef
+            ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
+              '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
+              '<text x="' + (W - PX) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">cierre anterior</text>'
+            : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de la inversión">' +
             '<defs><linearGradient id="invtrGrad" x1="0" y1="0" x2="0" y2="1">' +
             '<stop offset="0%" stop-color="' + color + '" stop-opacity="0.35"/>' +
             '<stop offset="100%" stop-color="' + color + '" stop-opacity="0.02"/></linearGradient></defs>' +
-            '<path d="' + area + '" fill="url(#invtrGrad)"/>' + coste +
+            '<path d="' + area + '" fill="url(#invtrGrad)"/>' + ref + coste +
             '<polyline points="' + linea + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
             '<line class="invtr-cursor" y1="' + PT + '" y2="' + (H - PB) + '" stroke="#94a3b8" stroke-width="1" opacity="0"/>' +
             '<circle class="invtr-punto" r="4.5" fill="' + color + '" stroke="#0f172a" stroke-width="2" opacity="0"/>' +
@@ -419,16 +455,24 @@
         if (rango === 'dia') return d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
         return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
     }
-    function svgVelas(velas, lineaCoste) {
+    function svgVelas(velas, lineaCoste, dominio, baseRef) {
         var W = 640, H = 220, PX = 8, PR = 64, PT = 14, PB = 10;
         var min = Math.min.apply(null, velas.map(function (v) { return v.l; }));
         var max = Math.max.apply(null, velas.map(function (v) { return v.h; }));
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
+        if (baseRef) { min = Math.min(min, baseRef); max = Math.max(max, baseRef); }
         if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
         var mg = (max - min) * 0.08; max += mg; min -= mg;
-        var paso = (W - PX - PR) / velas.length;
+        var durVela = velas.length > 1 ? Math.max(60000, velas[1].t - velas[0].t) : 900000;
+        var paso = dominio
+            ? (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde)
+            : (W - PX - PR) / velas.length;
         var ancho = Math.max(2, Math.min(26, paso * 0.62));
-        var x = function (i) { return PX + paso * (i + 0.5); };
+        var x = function (i) {
+            return dominio
+                ? PX + (W - PX - PR) * fraccionEnDominio(velas[i].t + durVela / 2, dominio)
+                : PX + paso * (i + 0.5);
+        };
         var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
         var rejilla = [0, 0.5, 1].map(function (f) {
             var val = min + (max - min) * f, yy = y(val);
@@ -451,8 +495,13 @@
                 '" width="' + ancho.toFixed(1) + '" height="' + Math.max(1.6, Math.abs(yC - yO)).toFixed(1) +
                 '" rx="1" fill="' + color + '"/>';
         }).join('');
+        var refV = baseRef
+            ? '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
+              '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
+              '<text x="' + (W - PR) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">cierre anterior</text>'
+            : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de velas de la inversión">' +
-            rejilla + coste + cuerpos +
+            rejilla + refV + coste + cuerpos +
             '<line class="invtr-cursor" y1="' + PT + '" y2="' + (H - PB) + '" stroke="#94a3b8" stroke-width="1" opacity="0"/>' +
             '<circle class="invtr-punto" r="4.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="2" opacity="0"/></svg>';
     }
@@ -495,6 +544,7 @@
         }).join('');
 
         if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango);
+        if (v.serie && v.serie.length) v.dominio = dominioRango(estado.rango, v.serie);
         var cuerpo;
         if (v.sinDatos || !v.serie || v.serie.length < 2) {
             var faltaCantidad = pos.some(function (p) { return p.isin && !p.cantidad; });
@@ -527,12 +577,17 @@
                 personal + notaMax +
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
-                    ? svgVelas(v.velas, v.lineaCoste || 0)
-                    : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0)) +
+                    ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, estado.rango === 'dia' ? v.base : 0)
+                    : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0, v.dominio, estado.rango === 'dia' ? v.base : 0)) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
                 '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
-                '<span>' + fechaCorta(v.serie[0].t, estado.rango) + '</span>' +
-                '<span>' + fechaCorta(v.serie[v.serie.length - 1].t, estado.rango) + '</span></div>';
+                (estado.rango === 'dia' && v.dominio
+                    ? [0, 4, 8, 12, 16].map(function (h) {
+                        return '<span>' + fechaCorta(v.dominio.desde + h * 3600000, 'dia') + '</span>';
+                      }).join('')
+                    : '<span>' + fechaCorta(v.dominio ? v.dominio.desde : v.serie[0].t, estado.rango) + '</span>' +
+                      '<span>' + fechaCorta(v.dominio ? v.dominio.hasta : v.serie[v.serie.length - 1].t, estado.rango) + '</span>') +
+                '</div>';
         }
 
         var fuente = '<div style="color:#64748b;font-size:11.5px;margin-top:8px;line-height:1.5;">' +
@@ -629,6 +684,7 @@
             : v.serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (v.lineaCoste) { min = Math.min(min, v.lineaCoste); max = Math.max(max, v.lineaCoste); }
+        if (estado.rango === 'dia' && v.base) { min = Math.min(min, v.base); max = Math.max(max, v.base); }
         if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
         var mg = (max - min) * (esVelas ? 0.08 : 0.1); max += mg; min -= mg;
         function mover(ev) {
@@ -636,14 +692,25 @@
             var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
             var frac = (clientX - rect.left) / rect.width;
             var n = esVelas ? v.velas.length : v.serie.length;
-            var i = esVelas
-                ? Math.floor(frac * n)
-                : Math.round(frac * (n - 1));
-            i = Math.max(0, Math.min(n - 1, i));
+            var i;
+            if (v.dominio) {
+                var tBuscado = v.dominio.desde + frac * (v.dominio.hasta - v.dominio.desde);
+                i = 0;
+                var mejor = Infinity;
+                for (var k = 0; k < n; k++) {
+                    var tk = esVelas ? v.velas[k].t : v.serie[k].t;
+                    if (Math.abs(tk - tBuscado) < mejor) { mejor = Math.abs(tk - tBuscado); i = k; }
+                }
+            } else {
+                i = esVelas ? Math.floor(frac * n) : Math.round(frac * (n - 1));
+                i = Math.max(0, Math.min(n - 1, i));
+            }
             var p = esVelas ? { t: v.velas[i].t, v: v.velas[i].c } : v.serie[i];
-            var x = esVelas
-                ? PX + (W - PX - PR) * ((i + 0.5) / n)
-                : PX + (W - PX * 2) * (i / (n - 1));
+            var x = v.dominio
+                ? PX + (W - PX - PR) * fraccionEnDominio(p.t, v.dominio)
+                : (esVelas
+                    ? PX + (W - PX - PR) * ((i + 0.5) / n)
+                    : PX + (W - PX * 2) * (i / (n - 1)));
             var y = PT + (H - PT - PB) * (1 - (p.v - min) / (max - min));
             cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.setAttribute('opacity', '0.6');
             punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('opacity', '1');
@@ -708,6 +775,7 @@
     window._inversionesTR = {
         serieRango: serieRango, combinar: combinar, variacion: variacion,
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
-        velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar
+        velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
+        dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio
     };
 })();
