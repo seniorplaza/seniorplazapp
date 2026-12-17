@@ -1441,13 +1441,56 @@
         }
         return { cambiadas: cambiadas, bytesSubidos: bytesSubidos };
     }
-    async function descargarParte(parte) {
+    async function descargarParte(parte, clave) {
         if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
-        var r = await llamadaConReintentosRed(function () {
-            return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
-        });
-        if (r.error) throw r.error;
-        var bytes = new Uint8Array(await r.data.arrayBuffer());
+        var nombreParte = clave || String(parte.path || '').split('/').pop() || 'desconocida';
+        var tamano = parte.gz || parte.bytes || 0;
+        etapaSync = 'descargar la parte ' + nombreParte +
+            (tamano ? ' (' + Math.max(1, Math.round(tamano / 1024)) + ' KB)' : '');
+        var bytes = null;
+        try {
+            var r = await llamadaConReintentosRed(function () {
+                return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+            });
+            if (r.error) throw r.error;
+            bytes = new Uint8Array(await r.data.arrayBuffer());
+        } catch (errorPrincipal) {
+            // Respaldo por URL firmada: otra ruta HTTP para la misma
+            // parte inmutable, con reintentos y sin cache.
+            var firmada = await llamadaConReintentosRed(async function () {
+                var sesion = await sesionLista();
+                if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
+                var ruta = parte.path.split('/').map(encodeURIComponent).join('/');
+                var respFirma = await fetchConTimeout(
+                    CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
+                        method: 'POST',
+                        headers: { apikey: CONFIG.publishableKey,
+                            Authorization: 'Bearer ' + sesion.access_token,
+                            'Content-Type': 'application/json' },
+                        body: JSON.stringify({ expiresIn: 3600 }),
+                        cache: 'no-store'
+                    }, 30000);
+                if (!respFirma.ok) {
+                    var eFirma = new Error('Storage HTTP ' + respFirma.status);
+                    eFirma.status = respFirma.status;
+                    throw eFirma;
+                }
+                var datosFirma = await respFirma.json();
+                var rutaFirmada = datosFirma && (datosFirma.signedURL || datosFirma.signedUrl);
+                if (!rutaFirmada) throw new Error('Supabase no devolvio URL firmada');
+                var resp = await fetchConTimeout(
+                    CONFIG.supabaseUrl + '/storage/v1' +
+                    (rutaFirmada.charAt(0) === '/' ? rutaFirmada : '/' + rutaFirmada),
+                    { cache: 'no-store' }, 60000);
+                if (!resp.ok) {
+                    var eDescarga = new Error('Storage HTTP ' + resp.status);
+                    eDescarga.status = resp.status;
+                    throw eDescarga;
+                }
+                return { data: await resp.arrayBuffer(), error: null };
+            });
+            bytes = new Uint8Array(firmada.data);
+        }
         var texto = await descomprimirBytes(bytes);
         var hash = await sha256HexFromText(texto);
         if (parte.h && hash !== parte.h) throw new Error('Parte corrupta (hash no coincide): ' + parte.path);
@@ -1481,18 +1524,15 @@
         } catch (e) { reutilizables = {}; }
         var snapshot = { fecha: manifiesto.fecha || fila.updated_at || new Date().toISOString() };
         var claves = Object.keys(parts);
-        var indice = 0;
-        async function trabajador() {
-            while (indice < claves.length) {
-                var clave = claves[indice++];
-                snapshot[clave] = Object.prototype.hasOwnProperty.call(reutilizables, clave)
-                    ? reutilizables[clave]
-                    : await descargarParte(parts[clave]);
-            }
+        // Concurrencia 1: aplicar/restaurar si necesita las partes,
+        // pero descargarlas en paralelo saturaba la conexion y un
+        // corte dejaba Failed to fetch sin decir que parte era.
+        for (var i = 0; i < claves.length; i++) {
+            var clave = claves[i];
+            snapshot[clave] = Object.prototype.hasOwnProperty.call(reutilizables, clave)
+                ? reutilizables[clave]
+                : await descargarParte(parts[clave], clave);
         }
-        var trabajadores = [];
-        for (var i = 0; i < Math.min(4, claves.length); i++) trabajadores.push(trabajador());
-        await Promise.all(trabajadores);
         return Object.assign({}, fila, {
             snapshot: snapshot,
             _parts: parts,
@@ -1524,6 +1564,26 @@
             Object.keys(info.parts).forEach(function (k) {
                 vigentes[info.parts[k].path.split('/').pop()] = true;
             });
+            // Las versiones por manifiesto no copian las partes: las
+            // referencian. Nunca podar una parte que una version
+            // conservada todavia necesita para poder restaurarse.
+            try {
+                var versiones = await listarVersiones();
+                for (var v = 0; v < versiones.length; v++) {
+                    if (!/\.manifiesto\.json(\.gz)?$/.test(versiones[v].name)) continue;
+                    var version = await descargarVersionGuardada(versiones[v].name);
+                    var manifiestoVersion = manifiestoDeVersionGuardada(version);
+                    if (!manifiestoVersion) continue;
+                    Object.keys(manifiestoVersion.parts || {}).forEach(function (k) {
+                        var parte = manifiestoVersion.parts[k];
+                        if (parte && parte.path) vigentes[parte.path.split('/').pop()] = true;
+                    });
+                }
+            } catch (e) {
+                // Si no se puede comprobar que partes protegen las
+                // versiones, no se poda nada en esta pasada.
+                return;
+            }
             var limite = Date.now() - 24 * 3600 * 1000;
             var sobran = (listado.data || []).filter(function (o) {
                 if (!o || vigentes[o.name]) return false;
@@ -1573,6 +1633,32 @@
         }
         return quedan;
     }
+    async function subirArchivoVersion(bytes, nombre, hash, contentType) {
+        var r = await llamadaConReintentosRed(function () {
+            return getSupabaseClient().storage.from(CONFIG.assetBucket)
+                .upload(carpetaVersiones() + '/' + nombre, bytes, {
+                    contentType: contentType, upsert: false
+                });
+        }).catch(function (error) {
+            if (/duplicate|already exists|exists/i.test(String(error && error.message || ''))) {
+                return { error: null };
+            }
+            throw error;
+        });
+        if (r.error && !/duplicate|already exists|exists/i.test(String(r.error.message || ''))) throw r.error;
+        // Verificar el objeto antes de dar por archivada la version:
+        // sin archivo confirmado no se sobrescribe la nube.
+        var listado = await llamadaConReintentosRed(function () {
+            return getSupabaseClient().storage.from(CONFIG.assetBucket)
+                .list(carpetaVersiones(), { limit: 200, search: nombre });
+        });
+        if (listado.error) throw listado.error;
+        var existe = (listado.data || []).some(function (o) { return o && o.name === nombre; });
+        if (!existe) throw new Error('Version archivada no verificada en el bucket');
+        saveMeta({ lastVersionAt: Date.now(), lastArchivedHash: hash || '' });
+        try { await podarVersiones(); } catch (e) { /* poda best-effort tras archivar */ }
+        return true;
+    }
     async function archivarVersion(snapshot, hash, forzar) {
         if (!activeUser || !snapshot || !hasUsableSnapshot(snapshot)) return false;
         var meta = loadMeta();
@@ -1583,53 +1669,148 @@
         var fecha = new Date().toISOString().replace(/[:.]/g, '-');
         var nombre = fecha + '-' + String(hash || 'sin-hash').slice(0, 8) + (gz ? '.json.gz' : '.json');
         var bytes = gz || new TextEncoder().encode(texto);
+        return subirArchivoVersion(bytes, nombre, hash,
+            gz ? 'application/gzip' : 'application/json');
+    }
+    // Archivo ligero de una version que ya vive por partes: se guarda
+    // solo el manifiesto (referencias a objetos gzip inmutables por
+    // hash), sin descargar todas las partes para volver a comprimirlas.
+    // Era justo esa descarga la que moria con Failed to fetch en
+    // conflicto/forzado. Al restaurar se resuelven las partes entonces.
+    async function archivarManifiestoVersion(manifiesto, hash, forzar) {
+        if (!activeUser || !manifiesto || !manifiesto.parts) {
+            throw new Error('Manifiesto remoto no valido para archivar');
+        }
+        var meta = loadMeta();
+        if (hash && meta.lastArchivedHash === hash) return true;
+        if (!forzar && meta.lastVersionAt && Date.now() - meta.lastVersionAt < 10 * 60 * 1000) return true;
+        etapaSync = 'archivar la version anterior';
+        var claves = Object.keys(manifiesto.parts);
+        if (!claves.length) throw new Error('Manifiesto remoto sin partes');
+        for (var i = 0; i < claves.length; i++) {
+            var parte = manifiesto.parts[claves[i]];
+            if (!parte || !parte.h || !parte.path ||
+                parte.path.indexOf(carpetaPartes() + '/') !== 0) {
+                throw new Error('Parte no valida en el manifiesto: ' + claves[i]);
+            }
+        }
+        // Comprobar (solo listado, sin descargar) que cada parte
+        // referenciada existe; si falta alguna, no sobrescribir.
+        var listado = await llamadaConReintentosRed(function () {
+            return getSupabaseClient().storage.from(CONFIG.assetBucket)
+                .list(carpetaPartes(), { limit: 1000 });
+        });
+        if (listado.error) throw listado.error;
+        var nombres = {};
+        (listado.data || []).forEach(function (o) { if (o) nombres[o.name] = true; });
+        for (var j = 0; j < claves.length; j++) {
+            var nombreParte = manifiesto.parts[claves[j]].path.split('/').pop();
+            if (!nombres[nombreParte]) {
+                throw new Error('Falta la parte ' + claves[j] + ' en la nube; no sobrescribo');
+            }
+        }
+        var version = { __sp_version_manifest_v1: {
+            version: 1,
+            hash: hash || manifiesto.hash || '',
+            fecha: manifiesto.fecha || new Date().toISOString(),
+            contentCount: typeof manifiesto.contentCount === 'number'
+                ? manifiesto.contentCount : null,
+            snapshot: { __sp_parts_v1: manifiesto }
+        } };
+        var texto = JSON.stringify(version);
+        var gz = await comprimirTexto(texto);
+        var fecha = new Date().toISOString().replace(/[:.]/g, '-');
+        var nombre = fecha + '-' + String(hash || manifiesto.hash || 'sin-hash').slice(0, 8) +
+            '.manifiesto' + (gz ? '.json.gz' : '.json');
+        var bytes = gz || new TextEncoder().encode(texto);
+        return subirArchivoVersion(bytes, nombre, hash || manifiesto.hash,
+            gz ? 'application/gzip' : 'application/json');
+    }
+    async function archivarFilaRemota(fila, hash, forzar) {
+        if (!fila || !fila.snapshot) return false;
+        if (esManifiestoPartes(fila.snapshot)) {
+            return archivarManifiestoVersion(fila.snapshot.__sp_parts_v1,
+                hash || fila.snapshot_hash, forzar);
+        }
+        return archivarVersion(fila.snapshot, hash || fila.snapshot_hash, forzar);
+    }
+    function manifiestoDeVersionGuardada(version) {
+        if (!version || typeof version !== 'object') return null;
+        if (version.__sp_version_manifest_v1 &&
+            esManifiestoPartes(version.__sp_version_manifest_v1.snapshot)) {
+            return version.__sp_version_manifest_v1.snapshot.__sp_parts_v1;
+        }
+        if (esManifiestoPartes(version)) return version.__sp_parts_v1;
+        return null;
+    }
+    async function descargarVersionGuardada(nombre) {
         var r = await llamadaConReintentosRed(function () {
             return getSupabaseClient().storage.from(CONFIG.assetBucket)
-                .upload(carpetaVersiones() + '/' + nombre, bytes, {
-                    contentType: gz ? 'application/gzip' : 'application/json', upsert: false
-                });
-        }).catch(function (error) {
-            if (/duplicate|already exists|exists/i.test(String(error && error.message || ''))) {
-                return { error: null };
-            }
-            throw error;
+                .download(carpetaVersiones() + '/' + nombre);
         });
-        if (r.error && !/duplicate|already exists|exists/i.test(String(r.error.message || ''))) throw r.error;
-        saveMeta({ lastVersionAt: Date.now(), lastArchivedHash: hash || '' });
-        try { await podarVersiones(); } catch (e) { /* poda best-effort tras archivar */ }
-        return true;
+        if (r.error) throw r.error;
+        var bytes = new Uint8Array(await r.data.arrayBuffer());
+        var texto = /\.gz$/.test(nombre) ? await descomprimirBytes(bytes)
+            : new TextDecoder().decode(bytes);
+        return JSON.parse(texto);
     }
     async function restaurarVersion(nombre) {
         if (!activeUser) return;
         setStatus('syncing', 'Restaurando version...', 'Guardando primero la version actual.');
         try {
-            var actual = await fetchRemoteSnapshotRow();
-            if (actual && actual.snapshot) {
-                await archivarVersion(actual.snapshot, actual.snapshot_hash, true);
+            // Archivar la actual sin descargar sus partes si ya vive
+            // por manifiesto; solo formato antiguo baja completo.
+            var metaActual = await fetchRemoteMetaRow();
+            if (metaActual && metaActual.manifiesto && metaActual.manifiesto.parts) {
+                await archivarManifiestoVersion(metaActual.manifiesto,
+                    metaActual.snapshot_hash || metaActual.manifiesto.hash, true);
+            } else if (metaActual) {
+                var actual = await fetchRemoteSnapshotRow({ sinResolver: true });
+                if (actual && actual.snapshot) {
+                    await archivarFilaRemota(actual, actual.snapshot_hash, true);
+                }
             }
-            var r = await getSupabaseClient().storage.from(CONFIG.assetBucket)
-                .download(carpetaVersiones() + '/' + nombre);
-            if (r.error) throw r.error;
-            var bytes = new Uint8Array(await r.data.arrayBuffer());
-            var texto = /\.gz$/.test(nombre) ? await descomprimirBytes(bytes)
-                : new TextDecoder().decode(bytes);
-            var snapshot = JSON.parse(texto);
+            etapaSync = 'descargar la version elegida';
+            var guardada = await descargarVersionGuardada(nombre);
+            var manifiesto = manifiestoDeVersionGuardada(guardada);
+            var snapshot = guardada;
+            var partesRestauradas = null;
+            if (manifiesto) {
+                // Aqui si hacen falta los datos: resolver ahora, parte
+                // a parte. Si una parte falla, no se toca la nube.
+                var filaResuelta = await resolverSnapshotFila({
+                    snapshot: { __sp_parts_v1: manifiesto },
+                    snapshot_hash: (guardada.__sp_version_manifest_v1 &&
+                        guardada.__sp_version_manifest_v1.hash) || manifiesto.hash || '',
+                    updated_at: manifiesto.fecha || new Date().toISOString()
+                });
+                snapshot = filaResuelta.snapshot;
+                partesRestauradas = manifiesto.parts || null;
+            }
             if (!hasUsableSnapshot(snapshot)) throw new Error('Esa version esta vacia, no la aplico.');
             var infoRestaurar = await prepararPartes(snapshot);
             var hash = infoRestaurar.hash;
             var snapshotNube = snapshot;
             try {
-                await subirPartesCambiadas(snapshot, infoRestaurar, loadMeta().lastParts || null);
+                etapaSync = 'subir las partes cambiadas';
+                await subirPartesCambiadas(snapshot, infoRestaurar,
+                    partesRestauradas || loadMeta().lastParts || null);
                 snapshotNube = manifiestoDesdeInfo(infoRestaurar, snapshot);
             } catch (e) { snapshotNube = snapshot; }
-            var up = await getSupabaseClient().from(CONFIG.snapshotTable).upsert({
-                user_id: activeUser.id, snapshot: snapshotNube, snapshot_hash: hash,
-                updated_by: getDeviceId(), app_version: snapshot.version || '1.0',
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'user_id' });
+            etapaSync = 'confirmar la restauracion';
+            var up = await llamadaConReintentosRed(function () {
+                return getSupabaseClient().from(CONFIG.snapshotTable).upsert({
+                    user_id: activeUser.id, snapshot: snapshotNube, snapshot_hash: hash,
+                    updated_by: getDeviceId(), app_version: snapshot.version || '1.0',
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'user_id' });
+            });
             if (up.error) throw up.error;
             lastSyncedHash = ''; lastSeenRemoteHash = '';
             await applyRemoteRow({ snapshot: snapshot, snapshot_hash: hash,
+                _parts: snapshotNube && snapshotNube.__sp_parts_v1
+                    ? snapshotNube.__sp_parts_v1.parts : null,
+                _formato: snapshotNube && snapshotNube.__sp_parts_v1 ? 'parts' : 'full',
                 updated_at: new Date().toISOString(), updated_by: getDeviceId() }, 'restore-version');
             setStatus('synced', 'Version restaurada', 'La version anterior ya es la actual en todos tus dispositivos.');
         } catch (e) {
@@ -1883,10 +2064,10 @@
                     updated_at: remoteMeta.updated_at,
                     updated_by: remoteMeta.updated_by
                 };
-                if (isForce || conflicto) {
-                    etapaSync = 'leer la copia anterior';
-                    remoteRow = await resolverSnapshotFila(remoteRow);
-                }
+                // Conflicto/forzado/vaciado con manifiesto: NO se
+                // descargan las partes para archivar. Se archiva el
+                // manifiesto ligero con sus referencias inmutables y
+                // solo se resuelven si David restaura esa version.
             } else if (necesitaRemotoCompleto) {
                 etapaSync = 'leer la copia anterior';
                 remoteRow = await fetchRemoteSnapshotRow({ sinResolver: true });
@@ -1894,9 +2075,6 @@
                     remoteHash = remoteRow.snapshot_hash || remoteHash;
                     if (esManifiestoPartes(remoteRow.snapshot)) {
                         partesPrevias = remoteRow.snapshot.__sp_parts_v1.parts || null;
-                        if (isForce || conflicto) {
-                            remoteRow = await resolverSnapshotFila(remoteRow);
-                        }
                     } else if (!remoteHash) {
                         remoteHash = await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
                     }
@@ -1921,10 +2099,8 @@
             if (remoteRow && remoteRow.snapshot && remoteHash !== cloudHash &&
                 (isForce || conflicto || drastico)) {
                 try {
-                    var filaArchivo = esManifiestoPartes(remoteRow.snapshot)
-                        ? await resolverSnapshotFila(remoteRow) : remoteRow;
                     etapaSync = 'archivar la version anterior';
-                    await archivarVersion(filaArchivo.snapshot, remoteHash,
+                    await archivarFilaRemota(remoteRow, remoteHash,
                         isForce || conflicto || drastico);
                 } catch (archError) {
                     if (isForce || conflicto || drastico) throw archError;
@@ -1958,29 +2134,48 @@
             if (remoteMeta && remoteHash) {
                 // Escritura condicionada al hash leido: si el otro
                 // dispositivo escribio entre la lectura de metadatos y
-                // esta subida, no se pisa su cambio a ciegas; se archiva
-                // esa version y solo entonces se sobrescribe.
-                etapaSync = formatoNube === 'parts'
-                    ? 'confirmar el manifiesto' : 'subir la copia completa';
-                result = await llamadaConReintentosRed(function () {
-                    return client
-                        .from(CONFIG.snapshotTable)
-                        .update(payload)
-                        .eq('user_id', activeUser.id)
-                        .eq('snapshot_hash', remoteHash)
-                        .select('updated_at, snapshot_hash, updated_by')
-                        .single();
-                });
-                if (result.error) {
+                // esta subida, no se pisa su cambio a ciegas. Se archiva
+                // esa version (manifiesto ligero si vive por partes,
+                // sin descargarlas) y se reintenta el CAS contra el
+                // hash nuevo; si vuelve a cambiar, se aborta sin pisar.
+                var hashEsperado = remoteHash;
+                for (var intentoCas = 0; intentoCas < 2 && !result; intentoCas++) {
+                    etapaSync = formatoNube === 'parts'
+                        ? 'confirmar el manifiesto' : 'subir la copia completa';
+                    result = await llamadaConReintentosRed(function () {
+                        return client
+                            .from(CONFIG.snapshotTable)
+                            .update(payload)
+                            .eq('user_id', activeUser.id)
+                            .eq('snapshot_hash', hashEsperado)
+                            .select('updated_at, snapshot_hash, updated_by')
+                            .single();
+                    });
+                    if (!result.error) break;
                     const sinFilas = result.error.code === 'PGRST116' ||
                         /no rows|0 rows/i.test(String(result.error.message || ''));
                     if (!sinFilas) throw result.error;
-                    const actual = await fetchRemoteSnapshotRow();
-                    if (actual && actual.snapshot) {
-                        await archivarVersion(actual.snapshot,
-                            actual.snapshot_hash || '', true);
-                    }
                     result = null;
+                    etapaSync = 'leer el estado de la nube';
+                    const metaCarrera = await fetchRemoteMetaRow();
+                    if (!metaCarrera || !metaCarrera.snapshot_hash) {
+                        throw new Error('La nube cambio durante la subida; no sobrescribo');
+                    }
+                    if (metaCarrera.manifiesto && metaCarrera.manifiesto.parts) {
+                        await archivarManifiestoVersion(metaCarrera.manifiesto,
+                            metaCarrera.snapshot_hash, true);
+                    } else {
+                        const actual = await fetchRemoteSnapshotRow({ sinResolver: true });
+                        if (!actual || !actual.snapshot) {
+                            throw new Error('La nube cambio durante la subida; no sobrescribo');
+                        }
+                        await archivarFilaRemota(actual,
+                            actual.snapshot_hash || metaCarrera.snapshot_hash, true);
+                    }
+                    hashEsperado = metaCarrera.snapshot_hash;
+                }
+                if (!result) {
+                    throw new Error('La nube cambio dos veces durante la subida; no sobrescribo');
                 }
             }
             if (!result) {
