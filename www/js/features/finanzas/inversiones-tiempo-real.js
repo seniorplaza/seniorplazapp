@@ -586,7 +586,7 @@
             if (v.coste > 0) {
                 var valorPersonal = v.p ? v.actual : v.valorConCoste;
                 var pl = variacion(valorPersonal, v.coste);
-                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:13px;font-weight:700;">' +
+                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:13px;font-weight:700;margin-top:2px;">' +
                     'Tu rentabilidad: ' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
                     pl.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div>';
             }
@@ -595,12 +595,15 @@
                   (v.coste > 0 ? '; tu rentabilidad personal va aparte, con tu coste en ámbar.' : '. Añade tu precio medio para ver tu rentabilidad personal.') + '</div>'
                 : '';
             cuerpo =
-                '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
-                '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;color:#f8fafc;">' + fmt(v.actual) + '</div>' +
-                '<div style="color:' + color + ';font-size:14px;font-weight:800;">' + (varc.sube ? '↗ ' : '↘ ') +
+                '<div class="invtr-cabecera-valor" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:4px 0 6px;">' +
+                '<div style="min-width:0;">' +
+                '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;line-height:1.05;color:#f8fafc;white-space:nowrap;">' + fmt(v.actual) + '</div>' +
+                personal + notaMax + '</div>' +
+                '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">' +
+                '<div style="display:flex;gap:6px;">' + toggleModo + '</div>' +
+                '<div style="color:' + color + ';font-size:14px;font-weight:800;white-space:nowrap;">' + (varc.sube ? '↗ ' : '↘ ') +
                 fmtSigno(varc.eur) + ' (' + (varc.eur > 0 ? '+' : '') +
-                varc.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div>' +
-                personal + notaMax +
+                varc.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div></div>' +
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
                     ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)
@@ -632,7 +635,9 @@
             'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
             '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
             '<div style="display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none;">' + chips + '</div>' +
-            '<div style="display:flex;gap:6px;justify-content:flex-end;padding:2px 0 6px;">' + toggleModo + '</div>' +
+            (v.sinDatos || !v.serie || v.serie.length < 2
+                ? '<div style="display:flex;gap:6px;justify-content:flex-end;padding:2px 0 6px;">' + toggleModo + '</div>'
+                : '') +
             cuerpo +
             '<div style="display:flex;gap:6px;margin-top:12px;">' + rangos + '</div>' +
             fuente +
