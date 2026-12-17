@@ -1896,8 +1896,8 @@
                         opacity 0.25s ease;
         }
         /* Banda fisica de ancho constante: rectangulo sobredimensionado
-           (58% ancho x 160% alto) rotado 20deg, gradiente simetrico a
-           traves de su ancho. El gradiente 115deg sobre toda la tarjeta
+           (70% ancho x 160% alto) rotado 20deg, gradiente simetrico y difuso
+           a traves de su ancho. El gradiente 115deg sobre toda la tarjeta
            cortaba el borde inferior en un tramo larguisimo (triangulo
            grueso abajo); aqui el grosor perpendicular es el mismo a
            cualquier altura y el barrido es solo transform. */
@@ -1906,17 +1906,19 @@
             inset: auto;
             top: -30%;
             left: 0;
-            width: 58%;
+            width: 70%;
             height: 160%;
             background: linear-gradient(90deg,
                 transparent 0%,
-                rgba(255,255,255,0.035) 28%,
-                rgba(255,255,255,0.11) 50%,
-                rgba(255,255,255,0.035) 72%,
+                rgba(255,255,255,0.018) 18%,
+                rgba(255,255,255,0.045) 34%,
+                rgba(255,255,255,0.088) 50%,
+                rgba(255,255,255,0.045) 66%,
+                rgba(255,255,255,0.018) 82%,
                 transparent 100%);
-            transform: translate3d(-260%, 0, 0) rotate(20deg);
+            transform: translate3d(-230%, 0, 0) rotate(20deg);
             opacity: 1;
-            transition: transform 1.05s cubic-bezier(0.22, 0.61, 0.36, 1);
+            transition: transform 1.55s cubic-bezier(0.33, 1, 0.68, 1);
         }
         @media (hover: hover) and (pointer: fine) {
             #listaReformas .reforma-preview-card[data-tipo-reforma]:hover,
@@ -1932,7 +1934,7 @@
             #listaMobiliario .reforma-preview-card[data-tipo-reforma]:hover .card-shine::before,
             #listaReformas .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before,
             #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before {
-                transform: translate3d(260%, 0, 0) rotate(20deg);
+                transform: translate3d(230%, 0, 0) rotate(20deg);
             }
         }
         @media (hover: none) {
@@ -1949,7 +1951,7 @@
             #listaMobiliario .reforma-preview-card[data-tipo-reforma].touch-active .card-shine::before,
             #listaReformas .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before,
             #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before {
-                transform: translate3d(260%, 0, 0) rotate(20deg);
+                transform: translate3d(230%, 0, 0) rotate(20deg);
             }
         }
         @media (prefers-reduced-motion: reduce) {
