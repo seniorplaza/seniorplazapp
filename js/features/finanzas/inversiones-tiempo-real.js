@@ -233,8 +233,12 @@
     function corregirHora(t) { return t - desplazamientoMadrid(t); }
     // Dominio temporal del eje X: Dia = sesion completa 07:00-23:00
     // Europe/Madrid de una vez (a las 08:14 los datos ocupan ~1/16 del
-    // ancho, como Trade Republic; el futuro queda vacio). Semana/mes/ano
-    // = periodo completo hasta ahora; Max = desde el primer dato.
+    // ancho, como Trade Republic; el futuro queda vacio). Semana/mes =
+    // primer dato visible a ultimo dato visible: usar ahora-7/31 dias
+    // dejaba un hueco a la izquierda porque el primer cierre diario
+    // disponible cae despues de ese instante exacto (y no hay cierres
+    // en fin de semana). Ano conserva su ventana completa y Max va del
+    // primer al ultimo dato, como ya se veian bien.
     function inicioSesionDia(t) {
         var partes = {};
         new Intl.DateTimeFormat('en-GB', {
@@ -250,8 +254,9 @@
             if (ahora < ini) ini -= 86400000; // antes de las 07:00: sesion anterior
             return { desde: ini, hasta: ini + 16 * 3600000 };
         }
-        var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : 0;
-        if (dias) return { desde: ahora - dias * 86400000, hasta: ahora };
+        if ((rango === 'semana' || rango === 'mes') && serie && serie.length)
+            return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
+        if (rango === 'ano') return { desde: ahora - 366 * 86400000, hasta: ahora };
         return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
     }
     // Escala vertical simetrica centrada en la referencia (cierre
@@ -469,7 +474,7 @@
         if (rango === 'dia') return d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
         return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
     }
-    function svgVelas(velas, lineaCoste, dominio, baseRef, etiquetaRef) {
+    function svgVelas(velas, lineaCoste, dominio, baseRef, etiquetaRef, rango) {
         var W = 640, H = 220, PX = 8, PR = 64, PT = 14, PB = 10;
         var min = Math.min.apply(null, velas.map(function (v) { return v.l; }));
         var max = Math.max.apply(null, velas.map(function (v) { return v.h; }));
@@ -481,14 +486,18 @@
             var mg = (max - min) * 0.08; max += mg; min -= mg;
         }
         var durVela = velas.length > 1 ? Math.max(60000, velas[1].t - velas[0].t) : 900000;
-        var paso = dominio
-            ? (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde)
-            : (W - PX - PR) / velas.length;
+        // Semana/mes: una vela por sesion y huecos iguales entre sesiones.
+        // Asi la primera ocupa el borde izquierdo util y la ultima el
+        // derecho, sin aire artificial por noches/fines de semana.
+        var porHuecos = rango === 'semana' || rango === 'mes';
+        var paso = porHuecos || !dominio
+            ? (W - PX - PR) / Math.max(1, velas.length)
+            : (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde);
         var ancho = Math.max(2, Math.min(26, paso * 0.62));
         var x = function (i) {
-            return dominio
-                ? PX + (W - PX - PR) * fraccionEnDominio(velas[i].t + durVela / 2, dominio)
-                : PX + paso * (i + 0.5);
+            return porHuecos || !dominio
+                ? PX + paso * (i + 0.5)
+                : PX + (W - PX - PR) * fraccionEnDominio(velas[i].t + durVela / 2, dominio);
         };
         var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
         var rejilla = [0, 0.5, 1].map(function (f) {
@@ -594,7 +603,7 @@
                 personal + notaMax +
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
-                    ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')
+                    ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)
                     : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
                 '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
@@ -713,7 +722,9 @@
             var frac = (clientX - rect.left) / rect.width;
             var n = esVelas ? v.velas.length : v.serie.length;
             var i;
-            if (v.dominio) {
+            if (esVelas && (estado.rango === 'semana' || estado.rango === 'mes')) {
+                i = Math.max(0, Math.min(n - 1, Math.floor(frac * n)));
+            } else if (v.dominio) {
                 var tBuscado = v.dominio.desde + frac * (v.dominio.hasta - v.dominio.desde);
                 i = 0;
                 var mejor = Infinity;
@@ -726,11 +737,13 @@
                 i = Math.max(0, Math.min(n - 1, i));
             }
             var p = esVelas ? { t: v.velas[i].t, v: v.velas[i].c } : v.serie[i];
-            var x = v.dominio
-                ? PX + (W - PX - PR) * fraccionEnDominio(p.t, v.dominio)
-                : (esVelas
-                    ? PX + (W - PX - PR) * ((i + 0.5) / n)
-                    : PX + (W - PX * 2) * (i / (n - 1)));
+            var x = esVelas && (estado.rango === 'semana' || estado.rango === 'mes')
+                ? PX + (W - PX - PR) * ((i + 0.5) / n)
+                : (v.dominio
+                    ? PX + (W - PX - PR) * fraccionEnDominio(p.t, v.dominio)
+                    : (esVelas
+                        ? PX + (W - PX - PR) * ((i + 0.5) / n)
+                        : PX + (W - PX * 2) * (i / (n - 1))));
             var y = PT + (H - PT - PB) * (1 - (p.v - min) / (max - min));
             cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.setAttribute('opacity', '0.6');
             punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('opacity', '1');
@@ -796,6 +809,7 @@
         serieRango: serieRango, combinar: combinar, variacion: variacion,
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
-        dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica
+        dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica,
+        svgGrafica: svgGrafica, svgVelas: svgVelas
     };
 })();
