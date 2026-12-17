@@ -88,20 +88,6 @@
             }, 3500);
         }
     }
-    function mostrarToastCambiosRecibidos() {
-        let toast = byId('cloudSyncToast');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.id = 'cloudSyncToast';
-            toast.setAttribute('role', 'status');
-            toast.setAttribute('aria-live', 'polite');
-            document.body.appendChild(toast);
-        }
-        toast.textContent = 'Cambios recibidos';
-        toast.classList.add('visible');
-        clearTimeout(toast._timer);
-        toast._timer = setTimeout(function () { toast.classList.remove('visible'); }, 2600);
-    }
     // Anti-reinicios: al refrescar, la sesion se anuncia dos veces
     // (onAuthStateChange + getSession) y varios disparadores
     // (realtime/focus/pageshow/poll) pueden pedir aplicar la misma
@@ -2279,10 +2265,6 @@
                 promesaRestore.then(function () { reembeberSbassetsLocales(); })
                     .catch(function () {});
                 setTimeout(function () { reembeberSbassetsLocales(); }, 5000);
-            }
-            if (reason && reason !== 'manual-pull' && reason !== 'restore-version' &&
-                reason.indexOf('initial-') !== 0) {
-                mostrarToastCambiosRecibidos();
             }
         } catch (error) {
             // Nunca dejar la lucecita azul tras un fallo de recepcion.
