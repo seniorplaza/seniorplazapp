@@ -38,6 +38,8 @@
     let pendingLocalSync = false;
     let comprobandoNube = false;
     let syncLightState = 'unknown';
+    let etapaSync = '';
+    let reintentosRedSync = 0;
     let syncLightTimer = null;
     const SYNC_LIGHT_LABELS = {
         unknown: 'Sincronización: comprobando',
@@ -232,7 +234,50 @@
         if (/No pude cargar la libreria cloud de Supabase/i.test(raw) || /La libreria Supabase/i.test(raw)) {
             return 'No he podido cargar la libreria cloud en la web. Haz Ctrl+F5 y vuelve a probar.';
         }
+        if (esErrorRedTransitorio(error)) {
+            return 'No hubo conexion con Supabase (Failed to fetch)' +
+                (etapaSync ? ' al ' + etapaSync : '') +
+                '. Tus datos siguen guardados en este dispositivo.';
+        }
         return raw;
+    }
+
+    // Un "Failed to fetch" (red momentanea, conexion cortada al
+    // recargar/instalar la APK, respuesta perdida) no debe dejar la
+    // sincronizacion rota: las operaciones idempotentes se reintentan
+    // con espera creciente y, si aun asi falla, la subida entera se
+    // reprograma sola. Antes cualquier fallo de red fuera del bloque
+    // de partes (leer metadatos, archivar, confirmar la escritura)
+    // abortaba la subida y solo quedaba el ERROR en pantalla.
+    function esErrorRedTransitorio(error) {
+        if (!error) return false;
+        var texto = String(error.message || error);
+        var status = Number(error.status || error.statusCode || 0);
+        return /failed to fetch|networkerror|load failed|fetch failed|network request failed|timeout|timed out|aborterror|connection (reset|closed|refused)/i.test(texto) ||
+            status === 0 || status === 408 || status === 429 ||
+            status === 500 || status === 502 || status === 503 || status === 504;
+    }
+    function esperarSync(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+    // Reintenta una llamada del SDK que devuelve {error} (o lanza).
+    async function llamadaConReintentosRed(fn, intentos) {
+        var total = intentos || 3;
+        var ultimoError = null;
+        for (var i = 0; i < total; i++) {
+            try {
+                var resultado = await fn();
+                if (!resultado || !resultado.error || !esErrorRedTransitorio(resultado.error)) {
+                    return resultado;
+                }
+                ultimoError = resultado.error;
+            } catch (error) {
+                if (!esErrorRedTransitorio(error)) throw error;
+                ultimoError = error;
+            }
+            if (i < total - 1) await esperarSync(700 * Math.pow(2, i));
+        }
+        throw ultimoError || new Error('Failed to fetch');
     }
 
     function setButtonBusy(button, busy, busyLabel) {
@@ -838,10 +883,12 @@
         const ref = makeAssetRef(path, parts.mime);
 
         const client = getSupabaseClient();
-        const result = await client.storage.from(CONFIG.assetBucket).upload(path, parts.bytes, {
-            contentType: parts.mime,
-            cacheControl: '3600',
-            upsert: true
+        const result = await llamadaConReintentosRed(function () {
+            return client.storage.from(CONFIG.assetBucket).upload(path, parts.bytes, {
+                contentType: parts.mime,
+                cacheControl: '3600',
+                upsert: true
+            });
         });
 
         if (result.error && !/duplicate|already exists|exists/i.test(String(result.error.message || ''))) {
@@ -850,8 +897,10 @@
         // Verificar que el objeto existe de verdad antes de dejar la
         // referencia en la nube: una ref a un asset no subido deja las
         // fotos vacias en el resto de superficies (APK -> web).
-        const listado = await client.storage.from(CONFIG.assetBucket)
-            .list(userId, { search: assetHash });
+        const listado = await llamadaConReintentosRed(function () {
+            return client.storage.from(CONFIG.assetBucket)
+                .list(userId, { search: assetHash });
+        });
         const existe = !listado.error && Array.isArray(listado.data) &&
             listado.data.some(function (o) { return o && o.name === assetHash + '.' + parts.extension; });
         if (!existe) {
@@ -1199,11 +1248,13 @@
     async function fetchRemoteSnapshotRow(opciones) {
         if (!activeUser) return null;
         const client = getSupabaseClient();
-        const result = await client
-            .from(CONFIG.snapshotTable)
-            .select('user_id, snapshot, snapshot_hash, updated_at, updated_by')
-            .eq('user_id', activeUser.id)
-            .maybeSingle();
+        const result = await llamadaConReintentosRed(function () {
+            return client
+                .from(CONFIG.snapshotTable)
+                .select('user_id, snapshot, snapshot_hash, updated_at, updated_by')
+                .eq('user_id', activeUser.id)
+                .maybeSingle();
+        });
 
         if (result.error) throw result.error;
         var fila = result.data || null;
@@ -1218,11 +1269,13 @@
     async function fetchRemoteMetaRow() {
         if (!activeUser) return null;
         const client = getSupabaseClient();
-        const result = await client
-            .from(CONFIG.snapshotTable)
-            .select('snapshot_hash, updated_at, updated_by')
-            .eq('user_id', activeUser.id)
-            .maybeSingle();
+        const result = await llamadaConReintentosRed(function () {
+            return client
+                .from(CONFIG.snapshotTable)
+                .select('snapshot_hash, updated_at, updated_by')
+                .eq('user_id', activeUser.id)
+                .maybeSingle();
+        });
         if (result.error) throw result.error;
         return result.data || null;
     }
@@ -1318,20 +1371,24 @@
                 var gz = await comprimirTexto(JSON.stringify(valor));
                 if (!gz) throw new Error('CompressionStream no disponible');
                 parte.gz = gz.length;
-                var r = await client.storage.from(CONFIG.assetBucket)
-                    .upload(parte.path, gz, { contentType: 'application/gzip', upsert: true });
+                var r = await llamadaConReintentosRed(function () {
+                    return client.storage.from(CONFIG.assetBucket)
+                        .upload(parte.path, gz, { contentType: 'application/gzip', upsert: true });
+                });
                 if (r.error) throw r.error;
                 bytesSubidos += gz.length;
             }
         }
         var trabajadores = [];
-        for (var i = 0; i < Math.min(4, cambiadas.length); i++) trabajadores.push(trabajador());
+        for (var i = 0; i < Math.min(2, cambiadas.length); i++) trabajadores.push(trabajador());
         await Promise.all(trabajadores);
         if (cambiadas.length) {
             // Verificar que los objetos existen antes de apuntar el
             // manifiesto a ellos (misma regla que con las fotos).
-            var listado = await client.storage.from(CONFIG.assetBucket)
-                .list(carpetaPartes(), { limit: 1000 });
+            var listado = await llamadaConReintentosRed(function () {
+                return client.storage.from(CONFIG.assetBucket)
+                    .list(carpetaPartes(), { limit: 1000 });
+            });
             if (listado.error) throw listado.error;
             var nombres = {};
             (listado.data || []).forEach(function (o) { if (o) nombres[o.name] = true; });
@@ -1344,7 +1401,9 @@
     }
     async function descargarParte(parte) {
         if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
-        var r = await getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+        var r = await llamadaConReintentosRed(function () {
+            return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+        });
         if (r.error) throw r.error;
         var bytes = new Uint8Array(await r.data.arrayBuffer());
         var texto = await descomprimirBytes(bytes);
@@ -1482,11 +1541,18 @@
         var fecha = new Date().toISOString().replace(/[:.]/g, '-');
         var nombre = fecha + '-' + String(hash || 'sin-hash').slice(0, 8) + (gz ? '.json.gz' : '.json');
         var bytes = gz || new TextEncoder().encode(texto);
-        var r = await getSupabaseClient().storage.from(CONFIG.assetBucket)
-            .upload(carpetaVersiones() + '/' + nombre, bytes, {
-                contentType: gz ? 'application/gzip' : 'application/json', upsert: false
-            });
-        if (r.error) throw r.error;
+        var r = await llamadaConReintentosRed(function () {
+            return getSupabaseClient().storage.from(CONFIG.assetBucket)
+                .upload(carpetaVersiones() + '/' + nombre, bytes, {
+                    contentType: gz ? 'application/gzip' : 'application/json', upsert: false
+                });
+        }).catch(function (error) {
+            if (/duplicate|already exists|exists/i.test(String(error && error.message || ''))) {
+                return { error: null };
+            }
+            throw error;
+        });
+        if (r.error && !/duplicate|already exists|exists/i.test(String(r.error.message || ''))) throw r.error;
         saveMeta({ lastVersionAt: Date.now(), lastArchivedHash: hash || '' });
         try { await podarVersiones(); } catch (e) { /* poda best-effort tras archivar */ }
         return true;
@@ -1644,6 +1710,7 @@
 
     async function pushLocalSnapshot(reason) {
         if (!activeUser || applyingRemote) return;
+        if (reason === 'manual-push') reintentosRedSync = 0;
         if (!isOnline()) {
             pendingLocalSync = true;
             setStatus('offline', 'Sin internet', 'Seguimos guardando todo en local hasta recuperar conexion.');
@@ -1686,6 +1753,7 @@
                 return;
             }
 
+            etapaSync = 'preparar la copia';
             const cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
             const infoPartes = await prepararPartes(cloudSnapshot);
             const cloudHash = infoPartes.hash;
@@ -1697,11 +1765,29 @@
             // completo solo baja si hay que archivar la version
             // anterior, resolver un conflicto o confirmar un vaciado
             // drastico (o la primera vez, para conocer el tamano remoto).
+            etapaSync = 'leer el estado de la nube';
             const remoteMeta = await fetchRemoteMetaRow();
             let remoteHash = remoteMeta && remoteMeta.snapshot_hash
                 ? remoteMeta.snapshot_hash : '';
 
             if (!isForce && remoteHash && cloudHash === remoteHash) {
+                // Si una subida anterior llego a Supabase pero se perdio
+                // la respuesta (Failed to fetch al confirmar), este
+                // dispositivo no guardo formato/partes: se recuperan del
+                // manifiesto para no resubir todas las partes despues.
+                var metaNoop = loadMeta();
+                if (metaNoop.lastRemoteFormat !== 'parts' || !metaNoop.lastParts) {
+                    try {
+                        var filaNoop = await fetchRemoteSnapshotRow({ sinResolver: true });
+                        if (filaNoop && esManifiestoPartes(filaNoop.snapshot)) {
+                            saveMeta({ lastParts: filaNoop.snapshot.__sp_parts_v1.parts || null,
+                                lastRemoteFormat: 'parts' });
+                        } else if (filaNoop) {
+                            saveMeta({ lastRemoteFormat: 'full' });
+                        }
+                    } catch (e) { /* se reintentara en la proxima subida */ }
+                }
+                reintentosRedSync = 0;
                 lastSyncedHash = remoteHash;
                 lastSeenRemoteHash = remoteHash;
                 lastLocalSnapshotHash = localHash;
@@ -1742,6 +1828,7 @@
                 partesPrevias = meta.lastParts;
             }
             if (necesitaRemotoCompleto) {
+                etapaSync = 'leer la copia anterior';
                 // Crudo: si es manifiesto no bajamos todas las partes
                 // solo para comparar; se resuelve solo si hay que
                 // archivar la version anterior.
@@ -1776,6 +1863,7 @@
                 try {
                     var filaArchivo = esManifiestoPartes(remoteRow.snapshot)
                         ? await resolverSnapshotFila(remoteRow) : remoteRow;
+                    etapaSync = 'archivar la version anterior';
                     await archivarVersion(filaArchivo.snapshot, remoteHash,
                         isForce || conflicto || drastico);
                 } catch (archError) {
@@ -1787,6 +1875,7 @@
             let snapshotParaNube = cloudSnapshot;
             let formatoNube = 'full';
             try {
+                etapaSync = 'subir las partes cambiadas';
                 await subirPartesCambiadas(cloudSnapshot, infoPartes, partesPrevias);
                 snapshotParaNube = manifiestoDesdeInfo(infoPartes, cloudSnapshot);
                 formatoNube = 'parts';
@@ -1811,13 +1900,17 @@
                 // dispositivo escribio entre la lectura de metadatos y
                 // esta subida, no se pisa su cambio a ciegas; se archiva
                 // esa version y solo entonces se sobrescribe.
-                result = await client
-                    .from(CONFIG.snapshotTable)
-                    .update(payload)
-                    .eq('user_id', activeUser.id)
-                    .eq('snapshot_hash', remoteHash)
-                    .select('updated_at, snapshot_hash, updated_by')
-                    .single();
+                etapaSync = formatoNube === 'parts'
+                    ? 'confirmar el manifiesto' : 'subir la copia completa';
+                result = await llamadaConReintentosRed(function () {
+                    return client
+                        .from(CONFIG.snapshotTable)
+                        .update(payload)
+                        .eq('user_id', activeUser.id)
+                        .eq('snapshot_hash', remoteHash)
+                        .select('updated_at, snapshot_hash, updated_by')
+                        .single();
+                });
                 if (result.error) {
                     const sinFilas = result.error.code === 'PGRST116' ||
                         /no rows|0 rows/i.test(String(result.error.message || ''));
@@ -1831,15 +1924,21 @@
                 }
             }
             if (!result) {
-                result = await client
-                    .from(CONFIG.snapshotTable)
-                    .upsert(payload, { onConflict: 'user_id' })
-                    .select('updated_at, snapshot_hash, updated_by')
-                    .single();
+                etapaSync = formatoNube === 'parts'
+                    ? 'confirmar el manifiesto' : 'subir la copia completa';
+                result = await llamadaConReintentosRed(function () {
+                    return client
+                        .from(CONFIG.snapshotTable)
+                        .upsert(payload, { onConflict: 'user_id' })
+                        .select('updated_at, snapshot_hash, updated_by')
+                        .single();
+                });
                 if (result.error) throw result.error;
             }
 
             pendingLocalSync = false;
+            reintentosRedSync = 0;
+            etapaSync = '';
             lastSyncedHash = result.data && result.data.snapshot_hash ? result.data.snapshot_hash : cloudHash;
             lastSeenRemoteHash = lastSyncedHash;
             lastLocalSnapshotHash = localHash;
@@ -1866,7 +1965,17 @@
             }
         } catch (error) {
             pendingLocalSync = true;
-            setStatus('error', 'No pude subir los datos', friendlyErrorMessage(error));
+            if (esErrorRedTransitorio(error) && reintentosRedSync < 6) {
+                reintentosRedSync += 1;
+                var espera = Math.min(60000, 15000 * reintentosRedSync);
+                setStatus('error', 'No pude subir los datos',
+                    friendlyErrorMessage(error) +
+                    ' Reintento automatico en ' + Math.round(espera / 1000) + ' s.');
+                // scheduleSync respeta la cola y el estado pendiente.
+                setTimeout(function () { scheduleSync(reason || 'auto-local', 0); }, espera);
+            } else {
+                setStatus('error', 'No pude subir los datos', friendlyErrorMessage(error));
+            }
         } finally {
             syncInFlight = false;
             renderMeta();

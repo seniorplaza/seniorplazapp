@@ -415,7 +415,6 @@
                         <button onclick="abrirCalendarioLaboral()"
                             class="tab-button mobile-menu-button-inline flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold transition-all"
                             style="position:relative; overflow:visible;" title="Horario laboral">
-                            <span class="cloud-sync-dot cloud-sync-dot-mobile" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
                             <span class="material-symbols-rounded opacity-70" style="font-size: 18px;">calendar_month</span>
                         </button>
                         <!-- Botón menú móvil integrado -->
@@ -583,6 +582,13 @@
 
                 <!-- Botones header derecha -->
                 <div class="flex items-center gap-2">
+                    <button onclick="abrirModalBackup()" data-sync-light-button
+                        class="mobile-menu-button-inline rounded-lg transition-all"
+                        style="position:relative; background: rgba(30, 58, 138, 0.3); border: 1px solid rgba(59, 130, 246, 0.2); width:40px; height:40px; display:flex; align-items:center; justify-content:center; padding:0; flex-shrink:0;"
+                        title="Copia de seguridad" aria-label="Copia de seguridad">
+                        <span class="material-symbols-rounded text-blue-400" style="font-size: 20px;">backup</span>
+                        <span class="cloud-sync-dot" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
+                    </button>
                     <button onclick="abrirCalendarioLaboral()"
                         class="mobile-menu-button-inline rounded-lg transition-all"
                         style="background: rgba(30, 58, 138, 0.3); border: 1px solid rgba(59, 130, 246, 0.2); width:40px; height:40px; display:flex; align-items:center; justify-content:center; padding:0;"
@@ -617,7 +623,6 @@
             <button onclick="abrirModalBackup(); toggleMobileMenu();" data-sync-light-button style="position:relative;">
                 <span class="material-symbols-rounded" style="font-size: 20px;">backup</span>
                 <span>Copia de seguridad</span>
-                <span class="cloud-sync-dot cloud-sync-dot-menu" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
             </button>
             <button onclick="toggleFullscreen(); toggleMobileMenu();">
                 <span class="material-symbols-rounded" id="fullscreenIcon" style="font-size: 20px;">fullscreen</span>
@@ -7146,7 +7151,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-lucecita-sync1">
+    <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-reintentos1">
 
     <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local2"></script>
 
@@ -7687,7 +7692,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261217-sync-partes1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261217-sync-reintentos1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
