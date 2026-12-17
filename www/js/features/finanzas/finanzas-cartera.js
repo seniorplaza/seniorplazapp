@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    var _pos = 0, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -140,7 +140,7 @@
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
-            (it.foto ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
+            ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
             '<div data-cartera-campos style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
@@ -243,15 +243,33 @@
     window.soltarFotoCartera = function () { if (_fotoTimer) { clearTimeout(_fotoTimer); _fotoTimer = null, _logoTimer = null; } };
     window.verFotoCartera = function (id) {
         var it = lista().filter(function (x) { return x.id === id; })[0];
-        if (!it || !it.foto) return;
+        if (!it || (!it.foto && !it.fotoReverso)) return;
         var viejo = document.getElementById('carteraFotoGrande');
         if (viejo) viejo.remove();
         var fondo = document.createElement('div');
         fondo.id = 'carteraFotoGrande';
-        fondo.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.92);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;cursor:zoom-out;';
-        fondo.innerHTML = '<img src="' + esc(it.foto) + '" alt="Fotocopia de la tarjeta" style="display:block;max-width:94vw;max-height:88vh;width:auto;height:auto;object-fit:contain;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.65);">' +
-            '<button aria-label="Cerrar" title="Cerrar" style="position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.85);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded">close</span></button>';
-        fondo.onclick = function () { fondo.remove(); };
+        fondo.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;cursor:zoom-out;';
+        var hayAmbas = !!(it.foto && it.fotoReverso);
+        var frente = it.foto || it.fotoReverso;
+        var cara = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;';
+        var img = 'display:block;width:100%;height:100%;object-fit:contain;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.65);';
+        fondo.innerHTML = '<div data-cartera-visor style="width:min(94vw,calc((100vh - 150px)*1.586));max-width:980px;aspect-ratio:1.586/1;perspective:1600px;cursor:default;">' +
+            '<div data-cartera-giro style="position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .68s cubic-bezier(.2,.75,.25,1);will-change:transform;">' +
+            '<div style="' + cara + '"><img src="' + esc(frente) + '" alt="Fotocopia de la tarjeta" style="' + img + '"></div>' +
+            (hayAmbas ? '<div style="' + cara + 'transform:rotateY(180deg);"><img src="' + esc(it.fotoReverso) + '" alt="Reverso de la tarjeta" style="' + img + '"></div>' : '') +
+            '</div></div>' +
+            (hayAmbas ? '<button type="button" data-cartera-voltear aria-label="Dar la vuelta a la tarjeta" title="Dar la vuelta" style="margin-top:18px;border:1px solid rgba(167,139,250,0.65);background:rgba(76,29,149,0.88);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:999px;font-size:13px;font-weight:800;box-shadow:0 10px 28px rgba(0,0,0,0.45);"><span class="material-symbols-rounded" style="font-size:20px;">autorenew</span>Dar la vuelta</button>' : '');
+        var girada = false;
+        var boton = fondo.querySelector('[data-cartera-voltear]');
+        if (boton) boton.onclick = function (e) {
+            e.stopPropagation();
+            girada = !girada;
+            fondo.querySelector('[data-cartera-giro]').style.transform = 'rotateY(' + (girada ? 180 : 0) + 'deg)';
+        };
+        function cerrar() { document.removeEventListener('keydown', tecla); fondo.remove(); }
+        function tecla(e) { if (e.key === 'Escape') cerrar(); }
+        document.addEventListener('keydown', tecla);
+        fondo.onclick = function (e) { if (e.target === fondo) cerrar(); };
         document.body.appendChild(fondo);
     };
     function subirFotoCartera(id) {
@@ -282,6 +300,11 @@
         var prev = document.getElementById('carteraFotoPreview');
         if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
     };
+    window.quitarFotoReversoCartera = function () {
+        _fotoReversoTmp = '';
+        var prev = document.getElementById('carteraFotoReversoPreview');
+        if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
+    };
     // Modal añadir/editar (creado una vez)
     function modal() {
         var m = document.getElementById('modalCartera');
@@ -295,6 +318,7 @@
              '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraLogoPreview" style="width:44px;height:44px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;"><span class="material-symbols-rounded">account_balance</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto o logo del banco</span><input type="file" accept="image/*" style="display:none;" onchange="logoCarteraSeleccionado(this)"></label><button type="button" onclick="quitarLogoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar y usar el logo automático</button>' +
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar fotocopia</button>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoReversoPreview" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia del reverso <span style="color:#94a3b8;font-weight:700;">(opcional)</span></span><input type="file" accept="image/*" style="display:none;" onchange="fotoReversoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoReversoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar reverso</button>' +
             '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<div id="carteraCampos"></div>' +
             '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
@@ -304,6 +328,8 @@
     function pintarFormulario(it) {
         var prev = document.getElementById('carteraFotoPreview');
         if (prev) prev.innerHTML = _fotoTmp ? '<img src="' + esc(_fotoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">add_photo_alternate</span>';
+        var prevReverso = document.getElementById('carteraFotoReversoPreview');
+        if (prevReverso) prevReverso.innerHTML = _fotoReversoTmp ? '<img src="' + esc(_fotoReversoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">add_photo_alternate</span>';
         var chips = document.getElementById('carteraTipos');
         chips.innerHTML = Object.keys(TIPOS).map(function (k) {
             var activo = _tipoTmp === k;
@@ -349,6 +375,17 @@
             if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
         }).catch(function () {});
     };
+    window.fotoReversoCarteraSeleccionada = function (input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 900, 0.72) : Promise.resolve(null);
+        leer.then(function (src) {
+            if (!src) return;
+            _fotoReversoTmp = src;
+            var prev = document.getElementById('carteraFotoReversoPreview');
+            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
+        }).catch(function () {});
+    };
     window.logoCarteraSeleccionado = function (input) {
         var file = input && input.files && input.files[0];
         if (!file) return;
@@ -365,6 +402,7 @@
         _editId = it ? it.id : null;
         _tipoTmp = it && TIPOS[it.tipo] ? it.tipo : 'debito';
         _fotoTmp = it && it.foto ? it.foto : '';
+        _fotoReversoTmp = it && it.fotoReverso ? it.fotoReverso : '';
         _logoTmp = it && it.logoBanco ? it.logoBanco : '';
         _colorTmp = it && it.color ? it.color : '';
         modal().style.display = 'flex';
@@ -376,7 +414,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, logoBanco: _logoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, fotoReverso: _fotoReversoTmp, logoBanco: _logoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
