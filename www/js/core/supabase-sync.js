@@ -1196,7 +1196,7 @@
         }
     }
 
-    async function fetchRemoteSnapshotRow() {
+    async function fetchRemoteSnapshotRow(opciones) {
         if (!activeUser) return null;
         const client = getSupabaseClient();
         const result = await client
@@ -1206,7 +1206,11 @@
             .maybeSingle();
 
         if (result.error) throw result.error;
-        return result.data || null;
+        var fila = result.data || null;
+        if (fila && !(opciones && opciones.sinResolver)) {
+            fila = await resolverSnapshotFila(fila);
+        }
+        return fila;
     }
 
     // Lectura ligera (sin el snapshot entero) para comprobar si la
@@ -1259,6 +1263,177 @@
         var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
         return await new Response(stream).text();
     }
+
+    // ===== Snapshot por partes (sync rapida de verdad) =====
+    // Antes cada cambio, aunque fuera 1 numero, subia el snapshot
+    // JSON entero (varios MB, ~12 s medidos por David). Ahora la fila
+    // user_snapshots guarda un manifiesto pequeno y cada clave de
+    // primer nivel vive como objeto gzip inmutable en el bucket
+    // privado: <userId>/snapshot/parts/<clave>-<hash>.json.gz .
+    // Solo sube la parte que cambio (cuentas, agendaData, ...); las
+    // demas se reutilizan por hash. Formato antiguo (snapshot entero
+    // en la fila) se sigue leyendo igual, y si las partes fallan se
+    // cae al formato entero. Un cliente antiguo ve el manifiesto
+    // como snapshot no usable y no aplica ni borra nada.
+    const cachePartesDescargadas = new Map();
+    function esManifiestoPartes(snapshot) {
+        return !!(snapshot && typeof snapshot === 'object' &&
+            snapshot.__sp_parts_v1 && snapshot.__sp_parts_v1.parts);
+    }
+    function carpetaPartes() { return activeUser.id + '/snapshot/parts'; }
+    async function prepararPartes(cloudSnapshot) {
+        var claves = Object.keys(cloudSnapshot).filter(function (k) { return k !== 'fecha'; }).sort();
+        var parts = {};
+        var totalBytes = 0;
+        for (var i = 0; i < claves.length; i++) {
+            var clave = claves[i];
+            var valor = cloudSnapshot[clave] === undefined ? null : cloudSnapshot[clave];
+            var texto = JSON.stringify(valor);
+            var hash = await sha256HexFromText(texto);
+            var bytes = new TextEncoder().encode(texto).length;
+            totalBytes += bytes;
+            parts[clave] = {
+                h: hash,
+                path: carpetaPartes() + '/' + clave.replace(/[^a-zA-Z0-9_-]/g, '_') + '-' + hash + '.json.gz',
+                bytes: bytes
+            };
+        }
+        var compuesto = claves.map(function (k) { return k + ':' + parts[k].h; }).join('|');
+        var hashTotal = await sha256HexFromText('sp-parts-v1|' + compuesto);
+        return { parts: parts, hash: hashTotal, totalBytes: totalBytes };
+    }
+    async function subirPartesCambiadas(cloudSnapshot, info, partesPrevias) {
+        var claves = Object.keys(info.parts);
+        var cambiadas = claves.filter(function (k) {
+            return !partesPrevias || !partesPrevias[k] || partesPrevias[k].h !== info.parts[k].h;
+        });
+        var bytesSubidos = 0;
+        var indice = 0;
+        var client = getSupabaseClient();
+        async function trabajador() {
+            while (indice < cambiadas.length) {
+                var clave = cambiadas[indice++];
+                var parte = info.parts[clave];
+                var valor = cloudSnapshot[clave] === undefined ? null : cloudSnapshot[clave];
+                var gz = await comprimirTexto(JSON.stringify(valor));
+                if (!gz) throw new Error('CompressionStream no disponible');
+                parte.gz = gz.length;
+                var r = await client.storage.from(CONFIG.assetBucket)
+                    .upload(parte.path, gz, { contentType: 'application/gzip', upsert: true });
+                if (r.error) throw r.error;
+                bytesSubidos += gz.length;
+            }
+        }
+        var trabajadores = [];
+        for (var i = 0; i < Math.min(4, cambiadas.length); i++) trabajadores.push(trabajador());
+        await Promise.all(trabajadores);
+        if (cambiadas.length) {
+            // Verificar que los objetos existen antes de apuntar el
+            // manifiesto a ellos (misma regla que con las fotos).
+            var listado = await client.storage.from(CONFIG.assetBucket)
+                .list(carpetaPartes(), { limit: 1000 });
+            if (listado.error) throw listado.error;
+            var nombres = {};
+            (listado.data || []).forEach(function (o) { if (o) nombres[o.name] = true; });
+            for (var j = 0; j < cambiadas.length; j++) {
+                var nombre = info.parts[cambiadas[j]].path.split('/').pop();
+                if (!nombres[nombre]) throw new Error('Parte no verificada en el bucket: ' + cambiadas[j]);
+            }
+        }
+        return { cambiadas: cambiadas, bytesSubidos: bytesSubidos };
+    }
+    async function descargarParte(parte) {
+        if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
+        var r = await getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+        if (r.error) throw r.error;
+        var bytes = new Uint8Array(await r.data.arrayBuffer());
+        var texto = await descomprimirBytes(bytes);
+        var hash = await sha256HexFromText(texto);
+        if (parte.h && hash !== parte.h) throw new Error('Parte corrupta (hash no coincide): ' + parte.path);
+        var valor = JSON.parse(texto);
+        cachePartesDescargadas.set(parte.path, valor);
+        return valor;
+    }
+    async function resolverSnapshotFila(fila) {
+        if (!fila || !esManifiestoPartes(fila.snapshot)) return fila;
+        var manifiesto = fila.snapshot.__sp_parts_v1;
+        var parts = manifiesto.parts || {};
+        // Reutilizar en local las partes que no cambiaron desde la
+        // ultima sync de este dispositivo: solo baja lo cambiado.
+        var reutilizables = {};
+        try {
+            var meta = loadMeta();
+            if (meta.lastParts && meta.lastLocalHash) {
+                var local = await readCurrentLocalSnapshot();
+                if (hasUsableSnapshot(local)) {
+                    var hashLocal = await computeLocalSnapshotHash(local);
+                    if (hashLocal === meta.lastLocalHash) {
+                        Object.keys(parts).forEach(function (k) {
+                            if (meta.lastParts[k] && meta.lastParts[k].h === parts[k].h &&
+                                Object.prototype.hasOwnProperty.call(local, k)) {
+                                reutilizables[k] = local[k];
+                            }
+                        });
+                    }
+                }
+            }
+        } catch (e) { reutilizables = {}; }
+        var snapshot = { fecha: manifiesto.fecha || fila.updated_at || new Date().toISOString() };
+        var claves = Object.keys(parts);
+        var indice = 0;
+        async function trabajador() {
+            while (indice < claves.length) {
+                var clave = claves[indice++];
+                snapshot[clave] = Object.prototype.hasOwnProperty.call(reutilizables, clave)
+                    ? reutilizables[clave]
+                    : await descargarParte(parts[clave]);
+            }
+        }
+        var trabajadores = [];
+        for (var i = 0; i < Math.min(4, claves.length); i++) trabajadores.push(trabajador());
+        await Promise.all(trabajadores);
+        return Object.assign({}, fila, {
+            snapshot: snapshot,
+            _parts: parts,
+            _formato: 'parts',
+            _contentCount: manifiesto.contentCount
+        });
+    }
+    function manifiestoDesdeInfo(info, cloudSnapshot) {
+        return { __sp_parts_v1: {
+            version: 1,
+            fecha: cloudSnapshot.fecha || new Date().toISOString(),
+            hash: info.hash,
+            contentCount: contarContenido(cloudSnapshot),
+            parts: info.parts
+        } };
+    }
+    async function limpiarPartesAntiguas(info) {
+        // Poda best-effort en segundo plano: objetos que ya no estan
+        // en el manifiesto actual y tienen mas de 24 h (gracia para
+        // un dispositivo que aun este bajando el manifiesto anterior).
+        try {
+            var meta = loadMeta();
+            if (meta.lastPartsCleanupAt && Date.now() - meta.lastPartsCleanupAt < 24 * 3600 * 1000) return;
+            var client = getSupabaseClient();
+            var listado = await client.storage.from(CONFIG.assetBucket)
+                .list(carpetaPartes(), { limit: 1000 });
+            if (listado.error) return;
+            var vigentes = {};
+            Object.keys(info.parts).forEach(function (k) {
+                vigentes[info.parts[k].path.split('/').pop()] = true;
+            });
+            var limite = Date.now() - 24 * 3600 * 1000;
+            var sobran = (listado.data || []).filter(function (o) {
+                if (!o || vigentes[o.name]) return false;
+                var creado = o.created_at ? new Date(o.created_at).getTime() : 0;
+                return creado && creado < limite;
+            }).map(function (o) { return carpetaPartes() + '/' + o.name; });
+            if (sobran.length) await client.storage.from(CONFIG.assetBucket).remove(sobran);
+            saveMeta({ lastPartsCleanupAt: Date.now() });
+        } catch (e) { /* limpieza best-effort */ }
+    }
+
     function carpetaVersiones() { return activeUser.id + '/versiones'; }
     async function listarVersiones() {
         var client = getSupabaseClient();
@@ -1332,9 +1507,15 @@
                 : new TextDecoder().decode(bytes);
             var snapshot = JSON.parse(texto);
             if (!hasUsableSnapshot(snapshot)) throw new Error('Esa version esta vacia, no la aplico.');
-            var hash = await sha256HexFromText(JSON.stringify(snapshot));
+            var infoRestaurar = await prepararPartes(snapshot);
+            var hash = infoRestaurar.hash;
+            var snapshotNube = snapshot;
+            try {
+                await subirPartesCambiadas(snapshot, infoRestaurar, loadMeta().lastParts || null);
+                snapshotNube = manifiestoDesdeInfo(infoRestaurar, snapshot);
+            } catch (e) { snapshotNube = snapshot; }
             var up = await getSupabaseClient().from(CONFIG.snapshotTable).upsert({
-                user_id: activeUser.id, snapshot: snapshot, snapshot_hash: hash,
+                user_id: activeUser.id, snapshot: snapshotNube, snapshot_hash: hash,
                 updated_by: getDeviceId(), app_version: snapshot.version || '1.0',
                 updated_at: new Date().toISOString()
             }, { onConflict: 'user_id' });
@@ -1439,6 +1620,8 @@
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: lastLocalSnapshotHash,
                 lastRemoteContentCount: contarContenido(row.snapshot),
+                lastParts: row._parts || loadMeta().lastParts || null,
+                lastRemoteFormat: row._formato || 'full',
                 lastPullReason: reason || 'remote'
             });
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
@@ -1504,7 +1687,8 @@
             }
 
             const cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
-            const cloudHash = await sha256HexFromText(JSON.stringify(cloudSnapshot));
+            const infoPartes = await prepararPartes(cloudSnapshot);
+            const cloudHash = infoPartes.hash;
             const localCount = contarContenido(localSnapshot);
 
             // Metadatos primero: antes se descargaba el snapshot remoto
@@ -1552,16 +1736,35 @@
                     knownRemoteCount === null || !remoteHash));
 
             let remoteRow = null;
+            let partesPrevias = null;
+            if (meta.lastRemoteFormat === 'parts' && remoteHash &&
+                remoteHash === lastSyncedHash && meta.lastParts) {
+                partesPrevias = meta.lastParts;
+            }
             if (necesitaRemotoCompleto) {
-                remoteRow = await fetchRemoteSnapshotRow();
+                // Crudo: si es manifiesto no bajamos todas las partes
+                // solo para comparar; se resuelve solo si hay que
+                // archivar la version anterior.
+                remoteRow = await fetchRemoteSnapshotRow({ sinResolver: true });
                 if (remoteRow && remoteRow.snapshot) {
-                    remoteHash = remoteRow.snapshot_hash ||
-                        await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+                    remoteHash = remoteRow.snapshot_hash || remoteHash;
+                    if (esManifiestoPartes(remoteRow.snapshot)) {
+                        partesPrevias = remoteRow.snapshot.__sp_parts_v1.parts || null;
+                        if (isForce || conflicto) {
+                            remoteRow = await resolverSnapshotFila(remoteRow);
+                        }
+                    } else if (!remoteHash) {
+                        remoteHash = await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+                    }
                 }
             }
 
-            const drastico = !!(remoteRow && remoteRow.snapshot &&
-                esVaciadoDrastico(localSnapshot, remoteRow.snapshot));
+            const cuentaRemota = remoteRow && esManifiestoPartes(remoteRow.snapshot)
+                ? remoteRow.snapshot.__sp_parts_v1.contentCount : null;
+            const drastico = !!((remoteRow && remoteRow.snapshot && !esManifiestoPartes(remoteRow.snapshot) &&
+                esVaciadoDrastico(localSnapshot, remoteRow.snapshot)) ||
+                (typeof cuentaRemota === 'number' && cuentaRemota >= 20 &&
+                    localCount < cuentaRemota * 0.5));
             if (drastico && !isForce) {
                 setStatus('error', 'Subida bloqueada por seguridad',
                     'Este dispositivo tiene muchos menos datos que la nube; no sobrescribo la copia buena. Trae la nube o usa Subir ahora si es intencionado.');
@@ -1571,7 +1774,9 @@
             if (remoteRow && remoteRow.snapshot && remoteHash !== cloudHash &&
                 (isForce || conflicto || drastico)) {
                 try {
-                    await archivarVersion(remoteRow.snapshot, remoteHash,
+                    var filaArchivo = esManifiestoPartes(remoteRow.snapshot)
+                        ? await resolverSnapshotFila(remoteRow) : remoteRow;
+                    await archivarVersion(filaArchivo.snapshot, remoteHash,
                         isForce || conflicto || drastico);
                 } catch (archError) {
                     if (isForce || conflicto || drastico) throw archError;
@@ -1579,9 +1784,20 @@
             }
 
             const nowIso = new Date().toISOString();
+            let snapshotParaNube = cloudSnapshot;
+            let formatoNube = 'full';
+            try {
+                await subirPartesCambiadas(cloudSnapshot, infoPartes, partesPrevias);
+                snapshotParaNube = manifiestoDesdeInfo(infoPartes, cloudSnapshot);
+                formatoNube = 'parts';
+            } catch (partesError) {
+                // Respaldo seguro: formato entero de siempre.
+                snapshotParaNube = cloudSnapshot;
+                formatoNube = 'full';
+            }
             const payload = {
                 user_id: activeUser.id,
-                snapshot: cloudSnapshot,
+                snapshot: snapshotParaNube,
                 snapshot_hash: cloudHash,
                 updated_by: getDeviceId(),
                 app_version: localSnapshot.version || '1.0',
@@ -1634,10 +1850,13 @@
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: localHash,
                 lastRemoteContentCount: localCount,
+                lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
+                lastRemoteFormat: formatoNube,
                 lastPushReason: reason || 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
             setSyncLight(queuedSync ? 'pending' : 'synced');
+            if (formatoNube === 'parts') limpiarPartesAntiguas(infoPartes);
             if (archivoToca) {
                 // Historial periodico FUERA de la ruta critica: se
                 // archiva en segundo plano la version recien subida
@@ -1867,7 +2086,7 @@
         if (row.snapshot_hash && row.snapshot_hash === lastSeenRemoteHash) return;
         lastSeenRemoteHash = row.snapshot_hash || '';
         setSyncLight('remote');
-        await applyRemoteRow(row, 'realtime');
+        await applyRemoteRow(await resolverSnapshotFila(row), 'realtime');
     }
 
     async function subscribeToRealtime() {
