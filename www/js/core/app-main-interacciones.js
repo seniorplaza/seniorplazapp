@@ -5741,7 +5741,8 @@
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
                     ..._fondoIconoDeCard(card),
                     imagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
-                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : []
+                    historialSaldos: Array.isArray(card._historialSaldos) ? card._historialSaldos : [],
+                    inversionAuto: (card._inversionAuto && typeof card._inversionAuto === 'object') ? card._inversionAuto : undefined
                 };
             }),
             donaciones: {
@@ -5913,7 +5914,8 @@
                             colorIcono: iconElement?.style?.color || '#10b981',
                             ..._fondoIconoDeCard(card),
                             imagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
-                            iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })()
+                            iconoImagen: (function(){ const s = card.querySelector('.icon-container img')?.getAttribute('src')||''; return (s.startsWith('data:')||s.startsWith('sbasset://')||s.startsWith('https://')) ? s : ''; })(),
+                            inversionAuto: (listaId === 'listaInversiones' && card._inversionAuto && typeof card._inversionAuto === 'object') ? card._inversionAuto : undefined
                         });
                     });
                 });
@@ -6539,6 +6541,7 @@
                            _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen, 'reforma', inv.colorFondo || '', inv.bgOpacity ?? '');
                     const _cardInv = document.getElementById('listaInversiones')?.lastElementChild;
                     if (_cardInv && Array.isArray(inv.historialSaldos)) _cardInv._historialSaldos = inv.historialSaldos;
+                    if (_cardInv && inv.inversionAuto && typeof inv.inversionAuto === 'object') _cardInv._inversionAuto = inv.inversionAuto;
                 });
                 const tituloApp = document.getElementById('tituloApp');
                 const subtituloApp = document.getElementById('subtituloApp');
@@ -6845,6 +6848,7 @@
                                     }
                                 }
                                 if (cardNode) {
+                                    if (item.inversionAuto && typeof item.inversionAuto === 'object') cardNode._inversionAuto = item.inversionAuto;
                                     if (item.archivedPosition !== undefined) cardNode._archivedPosition = item.archivedPosition;
                                     _archivados[listaId].push(cardNode);
                                 }

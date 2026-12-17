@@ -1,0 +1,572 @@
+// Inversiones en tiempo casi real estilo Trade Republic.
+// Fuente: Lang & Schwarz (LS Exchange), precio medio (mid) en euros,
+// el mismo mercado que usa Trade Republic. Su endpoint de gráfica
+// admite JSONP (callback=), así que funciona en web y APK sin claves
+// ni proxies CORS. Intradía por minutos + histórico diario.
+// Cantidad y precio medio viven SOLO en el snapshot privado de David
+// (inversiones[].inversionAuto); nunca se hardcodean en el repo.
+(function () {
+    'use strict';
+
+    var RANGOS = [
+        { id: 'dia', label: 'Día' },
+        { id: 'semana', label: 'Semana' },
+        { id: 'mes', label: 'Mes' },
+        { id: 'ano', label: 'Año' },
+        { id: 'max', label: 'Máx' }
+    ];
+    // ISIN -> instrumentId en Lang & Schwarz (datos públicos del activo).
+    var INSTRUMENTOS = {
+        'IE00B5BMR087': 42965, // iShares Core S&P 500 UCITS ETF USD Acc
+        'US8740541094': 58082  // Take-Two Interactive
+    };
+    var POLL_MS = 30000;
+
+    function detectarIsin(nombre) {
+        var n = String(nombre || '').toLowerCase();
+        if (/s\s*&\s*p|s&p|sp500|core s/.test(n)) return 'IE00B5BMR087';
+        if (/take[-\s]?two|ttwo/.test(n)) return 'US8740541094';
+        return '';
+    }
+    function fmt(v) {
+        return Number(v || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    }
+    function fmtSigno(v) { return (v > 0 ? '+' : '') + fmt(v); }
+    function parseNum(s) {
+        if (typeof s === 'number') return s;
+        s = String(s || '').trim().replace(/\s/g, '');
+        if (!s) return NaN;
+        // Acepta decimales con coma o punto
+        if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+        return parseFloat(s);
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    // ---------- Series puras (probables en harness) ----------
+    // puntos: [{t: ms, v: precio}]
+    function serieRango(datos, rango, ahora) {
+        ahora = ahora || Date.now();
+        var hist = (datos.history || []).slice();
+        var intra = (datos.intraday || []).slice();
+        var actual = datos.precioActual;
+        var puntos;
+        if (rango === 'dia') {
+            puntos = intra;
+        } else {
+            var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : Infinity;
+            var desde = dias === Infinity ? 0 : ahora - dias * 86400000;
+            puntos = hist.filter(function (p) { return p.t >= desde; });
+            // Sustituye el cierre de hoy por el intradía de hoy si existe.
+            if (intra.length) {
+                var hoy = new Date(intra[intra.length - 1].t); hoy.setHours(0, 0, 0, 0);
+                puntos = puntos.filter(function (p) { return p.t < hoy.getTime(); });
+                if (rango === 'semana') puntos = puntos.concat(intra);
+                else puntos.push(intra[intra.length - 1]);
+            }
+        }
+        if (actual && (!puntos.length || puntos[puntos.length - 1].v !== actual)) {
+            puntos = puntos.concat([{ t: datos.fechaPrecio || ahora, v: actual }]);
+        }
+        return downsample(puntos.filter(function (p) { return p && isFinite(p.t) && isFinite(p.v) && p.v > 0; }), 420);
+    }
+    function downsample(puntos, max) {
+        if (puntos.length <= max) return puntos;
+        var paso = (puntos.length - 1) / (max - 1), out = [];
+        for (var i = 0; i < max; i++) out.push(puntos[Math.round(i * paso)]);
+        return out;
+    }
+    // Combina series de precios ponderadas por cantidad + constante manual.
+    function combinar(lista, constante) {
+        var tiempos = {};
+        lista.forEach(function (s) { s.puntos.forEach(function (p) { tiempos[p.t] = true; }); });
+        var ts = Object.keys(tiempos).map(Number).sort(function (a, b) { return a - b; });
+        var idx = lista.map(function () { return 0; });
+        var ultimo = lista.map(function (s) { return s.puntos.length ? s.puntos[0].v : 0; });
+        return ts.map(function (t) {
+            var total = constante || 0;
+            lista.forEach(function (s, i) {
+                while (idx[i] < s.puntos.length && s.puntos[idx[i]].t <= t) {
+                    ultimo[i] = s.puntos[idx[i]].v; idx[i]++;
+                }
+                total += ultimo[i] * s.cantidad;
+            });
+            return { t: t, v: total };
+        });
+    }
+    function variacion(actual, base) {
+        var eur = actual - base;
+        return { eur: eur, pct: base ? (eur / Math.abs(base)) * 100 : 0, sube: eur >= 0 };
+    }
+
+    // ---------- Estado ----------
+    var estado = {
+        rango: 'dia',
+        seleccion: 'total',
+        datos: {},        // isin -> {intraday, history, prevClose, precioActual, fechaPrecio}
+        error: '',
+        actualizado: 0,
+        cargando: false,
+        generacion: 0,
+        ajustesAbiertos: false
+    };
+
+    function tarjetas() {
+        return Array.from(document.querySelectorAll('#listaInversiones .card-input-group'));
+    }
+    function nombreCard(card) {
+        var inp = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+        return inp ? inp.value.trim() : '';
+    }
+    function valorCard(card) {
+        var inp = card.querySelector('.cuenta-saldo-input');
+        if (!inp) return 0;
+        return typeof parseMoneyInput === 'function' ? (parseMoneyInput(inp.value) || 0) : (parseNum(inp.value) || 0);
+    }
+    function cfgCard(card) {
+        if (!card._inversionAuto || typeof card._inversionAuto !== 'object') card._inversionAuto = {};
+        var cfg = card._inversionAuto;
+        if (!cfg.isin) cfg.isin = detectarIsin(nombreCard(card)) || undefined;
+        return cfg;
+    }
+    function posiciones() {
+        return tarjetas().map(function (card, i) {
+            var cfg = cfgCard(card);
+            return {
+                idx: i, card: card, nombre: nombreCard(card) || ('Inversión ' + (i + 1)),
+                isin: (cfg.isin || '').toUpperCase(),
+                cantidad: Number(cfg.cantidad) || 0,
+                precioMedio: Number(cfg.precioMedio) || 0,
+                valorManual: valorCard(card)
+            };
+        });
+    }
+
+    // ---------- JSONP Lang & Schwarz ----------
+    var contadorCb = 0;
+    function jsonp(url) {
+        return new Promise(function (resolve, reject) {
+            var nombre = '__invTR_' + (++contadorCb) + '_' + Date.now();
+            var script = document.createElement('script');
+            var timer = setTimeout(function () { limpiar(); reject(new Error('timeout')); }, 12000);
+            function limpiar() {
+                clearTimeout(timer);
+                try { delete window[nombre]; } catch (e) { window[nombre] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
+            }
+            window[nombre] = function (data) { limpiar(); resolve(data); };
+            script.onerror = function () { limpiar(); reject(new Error('red')); };
+            script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + nombre;
+            document.head.appendChild(script);
+        });
+    }
+    function urlGrafica(instrumentId) {
+        return 'https://www.ls-x.de/_rpc/json/instrument/chart/dataForInstrument' +
+            '?container=chart1&instrumentId=' + instrumentId +
+            '&marketId=2&quotetype=mid&series=intraday,history,flags&type=&localeId=2';
+    }
+    function resolverInstrumento(isin) {
+        if (INSTRUMENTOS[isin]) return Promise.resolve(INSTRUMENTOS[isin]);
+        return jsonp('https://www.ls-x.de/_rpc/json/.lstc/instrument/search/main?q=' +
+            encodeURIComponent(isin) + '&localeId=2').then(function (res) {
+            var hit = (res || []).filter(function (r) {
+                return String(r.isin || '').toUpperCase() === isin;
+            })[0];
+            if (!hit) throw new Error('ISIN no encontrado en Lang & Schwarz');
+            INSTRUMENTOS[isin] = hit.instrumentId || hit.id;
+            return INSTRUMENTOS[isin];
+        });
+    }
+    function normalizar(j) {
+        function serie(s) {
+            return ((s && s.data) || []).map(function (p) { return { t: p[0], v: p[1] }; })
+                .filter(function (p) { return isFinite(p.t) && isFinite(p.v) && p.v > 0; });
+        }
+        var intra = serie(j.series && j.series.intraday);
+        var hist = serie(j.series && j.series.history);
+        var prev = null;
+        ((j.info && j.info.plotlines) || []).forEach(function (pl) {
+            if (pl.id === 'previousDay') prev = pl.value;
+        });
+        var ultimo = intra.length ? intra[intra.length - 1] : (hist.length ? hist[hist.length - 1] : null);
+        if (!ultimo) throw new Error('Sin datos');
+        return {
+            intraday: intra, history: hist, prevClose: prev,
+            precioActual: ultimo.v, fechaPrecio: ultimo.t
+        };
+    }
+    function cacheLeer(isin) {
+        try {
+            var raw = localStorage.getItem('invTR:' + isin);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+    function cacheGuardar(isin, datos) {
+        try { localStorage.setItem('invTR:' + isin, JSON.stringify(datos)); } catch (e) { /* lleno: sin caché */ }
+    }
+
+    function actualizarPrecios() {
+        var pos = posiciones().filter(function (p) { return p.isin; });
+        if (!pos.length || estado.cargando) return Promise.resolve(false);
+        estado.cargando = true;
+        var gen = ++estado.generacion;
+        var isins = Array.from(new Set(pos.map(function (p) { return p.isin; })));
+        return Promise.all(isins.map(function (isin) {
+            return resolverInstrumento(isin).then(function (id) { return jsonp(urlGrafica(id)); })
+                .then(function (j) {
+                    var datos = normalizar(j);
+                    estado.datos[isin] = datos;
+                    cacheGuardar(isin, datos);
+                    return true;
+                }).catch(function () {
+                    if (!estado.datos[isin]) {
+                        var c = cacheLeer(isin);
+                        if (c) estado.datos[isin] = c;
+                    }
+                    return false;
+                });
+        })).then(function (oks) {
+            estado.cargando = false;
+            if (gen !== estado.generacion) return false;
+            if (oks.some(Boolean)) { estado.actualizado = Date.now(); estado.error = ''; }
+            else estado.error = 'Sin conexión con Lang & Schwarz · último dato conocido';
+            aplicarValores();
+            pintar();
+            return oks.some(Boolean);
+        });
+    }
+
+    // Actualiza el saldo derivado sin disparar guardado/sincronización en
+    // cada poll: cada dispositivo consulta el precio por su cuenta.
+    function aplicarValores() {
+        var cambio = false;
+        posiciones().forEach(function (p) {
+            var d = estado.datos[p.isin];
+            if (!d || !p.cantidad) return;
+            var input = p.card.querySelector('.cuenta-saldo-input');
+            if (!input || document.activeElement === input) return;
+            var nuevo = (p.cantidad * d.precioActual).toLocaleString('es-ES',
+                { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (input.value !== nuevo) { input.value = nuevo; cambio = true; }
+        });
+        if (cambio && typeof calculate === 'function') calculate();
+    }
+
+    // ---------- Cálculo de la vista ----------
+    function vistaActual() {
+        var pos = posiciones();
+        var sel = estado.seleccion;
+        var rango = estado.rango;
+        if (sel !== 'total') {
+            var p = pos[Number(sel)];
+            if (!p) sel = 'total';
+            else {
+                var d = estado.datos[p.isin];
+                if (!d) return { pos: pos, p: p, sinDatos: true };
+                var serieP = serieRango(d, rango).map(function (pt) {
+                    return { t: pt.t, v: p.cantidad ? pt.v * p.cantidad : pt.v };
+                });
+                var actual = p.cantidad ? d.precioActual * p.cantidad : d.precioActual;
+                var base = rango === 'dia' && d.prevClose
+                    ? (p.cantidad ? d.prevClose * p.cantidad : d.prevClose)
+                    : (serieP.length ? serieP[0].v : actual);
+                return {
+                    pos: pos, p: p, serie: serieP, actual: actual,
+                    variacion: variacion(actual, base),
+                    coste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
+                    precioActual: d.precioActual, fechaPrecio: d.fechaPrecio,
+                    lineaCoste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
+                    esPrecio: !p.cantidad
+                };
+            }
+        }
+        var conDatos = pos.filter(function (p) { return p.cantidad && estado.datos[p.isin]; });
+        var constante = pos.filter(function (p) { return !(p.cantidad && estado.datos[p.isin]); })
+            .reduce(function (s, p) { return s + p.valorManual; }, 0);
+        if (!conDatos.length) return { pos: pos, sinDatos: true, totalManual: constante };
+        var lista = conDatos.map(function (p) {
+            return { cantidad: p.cantidad, puntos: serieRango(estado.datos[p.isin], rango) };
+        });
+        var serie = combinar(lista, constante);
+        var actualT = constante + conDatos.reduce(function (s, p) {
+            return s + p.cantidad * estado.datos[p.isin].precioActual;
+        }, 0);
+        var baseT;
+        if (rango === 'dia') {
+            baseT = constante + conDatos.reduce(function (s, p) {
+                var d = estado.datos[p.isin];
+                return s + p.cantidad * (d.prevClose || d.precioActual);
+            }, 0);
+        } else baseT = serie.length ? serie[0].v : actualT;
+        var costeT = conDatos.reduce(function (s, p) {
+            return s + (p.precioMedio ? p.cantidad * p.precioMedio : 0);
+        }, 0);
+        var valorConCoste = conDatos.filter(function (p) { return p.precioMedio; })
+            .reduce(function (s, p) { return s + p.cantidad * estado.datos[p.isin].precioActual; }, 0);
+        return {
+            pos: pos, serie: serie, actual: actualT,
+            variacion: variacion(actualT, baseT),
+            coste: costeT, valorConCoste: valorConCoste,
+            parcial: constante > 0,
+            fechaPrecio: Math.max.apply(null, conDatos.map(function (p) { return estado.datos[p.isin].fechaPrecio; }))
+        };
+    }
+
+    // ---------- Pintado ----------
+    function svgGrafica(serie, sube, lineaCoste) {
+        var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
+        var vals = serie.map(function (p) { return p.v; });
+        var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+        if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
+        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+        var mg = (max - min) * 0.1; max += mg; min -= mg;
+        var x = function (i) { return PX + (W - PX * 2) * (serie.length === 1 ? 0.5 : i / (serie.length - 1)); };
+        var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
+        var color = sube ? '#10b981' : '#f43f5e';
+        var linea = serie.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
+        var area = 'M' + x(0).toFixed(1) + ',' + y(serie[0].v).toFixed(1) +
+            serie.map(function (p, i) { return ' L' + x(i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join('') +
+            ' L' + x(serie.length - 1).toFixed(1) + ',' + (H - PB) + ' L' + x(0).toFixed(1) + ',' + (H - PB) + ' Z';
+        var coste = lineaCoste
+            ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(lineaCoste).toFixed(1) + '" y2="' + y(lineaCoste).toFixed(1) +
+              '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>' +
+              '<text x="' + (W - PX) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="end">tu coste</text>'
+            : '';
+        return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de la inversión">' +
+            '<defs><linearGradient id="invtrGrad" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="' + color + '" stop-opacity="0.35"/>' +
+            '<stop offset="100%" stop-color="' + color + '" stop-opacity="0.02"/></linearGradient></defs>' +
+            '<path d="' + area + '" fill="url(#invtrGrad)"/>' + coste +
+            '<polyline points="' + linea + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+            '<line class="invtr-cursor" y1="' + PT + '" y2="' + (H - PB) + '" stroke="#94a3b8" stroke-width="1" opacity="0"/>' +
+            '<circle class="invtr-punto" r="4.5" fill="' + color + '" stroke="#0f172a" stroke-width="2" opacity="0"/>' +
+            '<circle cx="' + x(serie.length - 1).toFixed(1) + '" cy="' + y(serie[serie.length - 1].v).toFixed(1) + '" r="4" fill="' + color + '" stroke="#0f172a" stroke-width="2"/>' +
+            '</svg>';
+    }
+    function fechaCorta(t, rango) {
+        var d = new Date(t);
+        if (rango === 'dia') return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        if (rango === 'max' || rango === 'ano') return d.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
+        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+    }
+
+    function panel() { return document.getElementById('panelInversionesTR'); }
+
+    function pintar() {
+        var el = panel();
+        if (!el) return;
+        var v = vistaActual();
+        var pos = v.pos;
+        if (!pos.length) { el.style.display = 'none'; return; }
+        el.style.display = 'block';
+
+        var chips = [{ id: 'total', nombre: 'Total' }].concat(pos.map(function (p) {
+            return { id: String(p.idx), nombre: p.nombre };
+        })).map(function (c) {
+            var activa = estado.seleccion === c.id;
+            return '<button type="button" data-sel="' + c.id + '" style="padding:6px 12px;border-radius:999px;border:1px solid ' +
+                (activa ? 'rgba(16,185,129,0.55)' : 'rgba(148,163,184,0.22)') + ';background:' +
+                (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
+                (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">' +
+                esc(c.nombre) + '</button>';
+        }).join('');
+
+        var rangos = RANGOS.map(function (r) {
+            var activa = estado.rango === r.id;
+            return '<button type="button" data-rango="' + r.id + '" style="flex:1;padding:7px 0;border-radius:9px;border:1px solid ' +
+                (activa ? 'rgba(16,185,129,0.5)' : 'rgba(148,163,184,0.16)') + ';background:' +
+                (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
+                (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;">' + r.label + '</button>';
+        }).join('');
+
+        var cuerpo;
+        if (v.sinDatos || !v.serie || v.serie.length < 2) {
+            var faltaCantidad = pos.some(function (p) { return p.isin && !p.cantidad; });
+            cuerpo = '<div style="color:#94a3b8;font-size:13.5px;line-height:1.6;padding:10px 2px 4px;">' +
+                (estado.cargando ? 'Consultando precios en Lang &amp; Schwarz…' :
+                faltaCantidad
+                    ? 'Para ver el valor en tiempo real, pulsa el engranaje y escribe tus <strong style="color:#e2e8f0;">participaciones/acciones</strong> y tu <strong style="color:#e2e8f0;">precio medio</strong> de cada posición. Se guardan solo en tu copia privada.'
+                    : 'Aún no hay datos de precio. Revisa el ISIN en el engranaje.') +
+                '</div>';
+        } else {
+            var varc = v.variacion, color = varc.sube ? '#34d399' : '#fb7185';
+            var personal = '';
+            if (v.coste > 0) {
+                var valorPersonal = v.p ? v.actual : v.valorConCoste;
+                var pl = variacion(valorPersonal, v.coste);
+                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:13px;font-weight:700;">' +
+                    'Tu rentabilidad: ' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
+                    pl.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div>';
+            }
+            var notaMax = estado.rango === 'max'
+                ? '<div style="color:#64748b;font-size:11.5px;margin-top:2px;">Máx = evolución del activo en Lang &amp; Schwarz' +
+                  (v.coste > 0 ? '; tu rentabilidad personal va aparte, con tu coste en ámbar.' : '. Añade tu precio medio para ver tu rentabilidad personal.') + '</div>'
+                : '';
+            cuerpo =
+                '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+                '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;color:#f8fafc;">' + fmt(v.actual) + '</div>' +
+                '<div style="color:' + color + ';font-size:14px;font-weight:800;">' + (varc.sube ? '↗ ' : '↘ ') +
+                fmtSigno(varc.eur) + ' (' + (varc.eur > 0 ? '+' : '') +
+                varc.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div>' +
+                personal + notaMax +
+                '<div class="invtr-grafica" style="position:relative;">' + svgGrafica(v.serie, varc.sube, v.lineaCoste || 0) +
+                '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
+                '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
+                '<span>' + fechaCorta(v.serie[0].t, estado.rango) + '</span>' +
+                '<span>' + fechaCorta(v.serie[v.serie.length - 1].t, estado.rango) + '</span></div>';
+        }
+
+        var fuente = '<div style="color:#64748b;font-size:11.5px;margin-top:8px;line-height:1.5;">' +
+            'Lang &amp; Schwarz · precio medio en € · se consulta cada 30 s' +
+            (v.fechaPrecio ? ' · último precio ' + new Date(v.fechaPrecio).toLocaleString('es-ES',
+                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') +
+            (v.parcial ? ' · incluye posiciones sin configurar a valor manual' : '') +
+            (estado.error ? '<br><span style="color:#f59e0b;">' + esc(estado.error) + '</span>' : '') + '</div>';
+
+        el.innerHTML =
+            '<div style="background:linear-gradient(160deg,rgba(30,41,59,0.85),rgba(15,23,42,0.92));border:1px solid rgba(16,185,129,0.22);border-radius:18px;padding:16px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+            '<div style="color:#34d399;font-size:10.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;">Inversiones en directo</div>' +
+            '<button type="button" class="invtr-ajustes-btn" title="Cantidad y precio medio" aria-label="Configurar cantidad y precio medio" ' +
+            'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
+            '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
+            '<div style="display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none;">' + chips + '</div>' +
+            cuerpo +
+            '<div style="display:flex;gap:6px;margin-top:12px;">' + rangos + '</div>' +
+            fuente +
+            (estado.ajustesAbiertos ? ajustesHTML(pos) : '') +
+            '</div>';
+
+        el.querySelectorAll('[data-sel]').forEach(function (b) {
+            b.addEventListener('click', function () { estado.seleccion = b.dataset.sel; pintar(); });
+        });
+        el.querySelectorAll('[data-rango]').forEach(function (b) {
+            b.addEventListener('click', function () { estado.rango = b.dataset.rango; pintar(); });
+        });
+        el.querySelector('.invtr-ajustes-btn').addEventListener('click', function () {
+            estado.ajustesAbiertos = !estado.ajustesAbiertos; pintar();
+        });
+        el.querySelectorAll('.invtr-guardar').forEach(function (b) {
+            b.addEventListener('click', function () { guardarAjuste(Number(b.dataset.idx)); });
+        });
+        enlazarTooltip(el, v);
+    }
+
+    function ajustesHTML(pos) {
+        return '<div style="margin-top:14px;border-top:1px solid rgba(148,163,184,0.16);padding-top:12px;">' +
+            '<div style="color:#94a3b8;font-size:12px;line-height:1.55;margin-bottom:10px;">Cantidad y precio medio se guardan solo en tu copia privada (Supabase), nunca en el código público. Puedes copiarlos de Trade Republic.</div>' +
+            pos.map(function (p) {
+                var input = 'display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.7);color:#f1f5f9;font-size:14px;font-family:inherit;';
+                return '<div style="margin-bottom:14px;">' +
+                    '<div style="color:#e2e8f0;font-size:13.5px;font-weight:800;margin-bottom:6px;">' + esc(p.nombre) + '</div>' +
+                    '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+                    '<label style="flex:1;min-width:130px;color:#94a3b8;font-size:12px;font-weight:700;">Participaciones / acciones' +
+                    '<input class="invtr-cantidad" data-idx="' + p.idx + '" type="text" inputmode="decimal" placeholder="Ej. 10,5" value="' +
+                    (p.cantidad ? String(p.cantidad).replace('.', ',') : '') + '" style="' + input + '"></label>' +
+                    '<label style="flex:1;min-width:130px;color:#94a3b8;font-size:12px;font-weight:700;">Precio medio de compra (€)' +
+                    '<input class="invtr-precio-medio" data-idx="' + p.idx + '" type="text" inputmode="decimal" placeholder="Ej. 500,00" value="' +
+                    (p.precioMedio ? String(p.precioMedio).replace('.', ',') : '') + '" style="' + input + '"></label>' +
+                    '<label style="flex:1;min-width:150px;color:#94a3b8;font-size:12px;font-weight:700;">ISIN' +
+                    '<input class="invtr-isin" data-idx="' + p.idx + '" type="text" placeholder="IE00B5BMR087" value="' + esc(p.isin) +
+                    '" style="' + input + 'text-transform:uppercase;"></label></div>' +
+                    '<button type="button" class="invtr-guardar" data-idx="' + p.idx + '" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:1px solid rgba(16,185,129,0.5);background:rgba(16,185,129,0.14);color:#34d399;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">Guardar y actualizar</button></div>';
+            }).join('') + '</div>';
+    }
+    function guardarAjuste(idx) {
+        var el = panel(); if (!el) return;
+        var card = tarjetas()[idx]; if (!card) return;
+        var cfg = cfgCard(card);
+        var cantidad = parseNum(el.querySelector('.invtr-cantidad[data-idx="' + idx + '"]').value);
+        var precioMedio = parseNum(el.querySelector('.invtr-precio-medio[data-idx="' + idx + '"]').value);
+        var isin = el.querySelector('.invtr-isin[data-idx="' + idx + '"]').value.trim().toUpperCase();
+        cfg.cantidad = isFinite(cantidad) && cantidad > 0 ? cantidad : undefined;
+        cfg.precioMedio = isFinite(precioMedio) && precioMedio > 0 ? precioMedio : undefined;
+        cfg.isin = isin || undefined;
+        if (typeof guardarDatos === 'function') guardarDatos();
+        estado.seleccion = String(idx);
+        actualizarPrecios().then(pintar);
+        pintar();
+    }
+
+    function enlazarTooltip(el, v) {
+        var svg = el.querySelector('.invtr-svg');
+        if (!svg || !v.serie || v.serie.length < 2) return;
+        var tooltip = el.querySelector('.invtr-tooltip');
+        var cursor = svg.querySelector('.invtr-cursor');
+        var punto = svg.querySelector('.invtr-punto');
+        var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
+        var vals = v.serie.map(function (p) { return p.v; });
+        var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+        if (v.lineaCoste) { min = Math.min(min, v.lineaCoste); max = Math.max(max, v.lineaCoste); }
+        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+        var mg = (max - min) * 0.1; max += mg; min -= mg;
+        function mover(ev) {
+            var rect = svg.getBoundingClientRect();
+            var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            var frac = (clientX - rect.left) / rect.width;
+            var i = Math.round(frac * (v.serie.length - 1));
+            i = Math.max(0, Math.min(v.serie.length - 1, i));
+            var p = v.serie[i];
+            var x = PX + (W - PX * 2) * (i / (v.serie.length - 1));
+            var y = PT + (H - PT - PB) * (1 - (p.v - min) / (max - min));
+            cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.setAttribute('opacity', '0.6');
+            punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('opacity', '1');
+            tooltip.textContent = fechaCorta(p.t, estado.rango) + ' · ' + fmt(p.v);
+            tooltip.style.left = (x / W * 100) + '%';
+            tooltip.style.top = (y / H * 100) + '%';
+            tooltip.style.opacity = '1';
+        }
+        function salir() {
+            cursor.setAttribute('opacity', '0');
+            punto.setAttribute('opacity', '0');
+            tooltip.style.opacity = '0';
+        }
+        svg.addEventListener('pointermove', mover);
+        svg.addEventListener('pointerdown', mover);
+        svg.addEventListener('pointerleave', salir);
+        svg.addEventListener('pointerup', salir);
+    }
+
+    function iniciar() {
+        var lista = document.getElementById('listaInversiones');
+        if (!lista || panel()) return;
+        var el = document.createElement('div');
+        el.id = 'panelInversionesTR';
+        el.style.marginBottom = '14px';
+        lista.parentNode.insertBefore(el, lista);
+        // Caché inmediata para pintar sin esperar a la red.
+        posiciones().forEach(function (p) {
+            if (p.isin && !estado.datos[p.isin]) {
+                var c = cacheLeer(p.isin);
+                if (c) estado.datos[p.isin] = c;
+            }
+        });
+        aplicarValores();
+        pintar();
+        setTimeout(actualizarPrecios, 600);
+        setInterval(function () {
+            if (document.visibilityState === 'visible') actualizarPrecios();
+        }, POLL_MS);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && Date.now() - estado.actualizado > POLL_MS) {
+                actualizarPrecios();
+            }
+        });
+        var timer = null;
+        new MutationObserver(function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () { pintar(); actualizarPrecios(); }, 800);
+        }).observe(lista, { childList: true });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+
+    window._inversionesTR = {
+        serieRango: serieRango, combinar: combinar, variacion: variacion,
+        detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios
+    };
+})();
