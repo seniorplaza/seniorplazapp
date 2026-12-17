@@ -6,10 +6,11 @@
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
         defaultEmail: 'seniorplazaml@gmail.com',
-        syncDelayMs: 1200,
+        syncDelayMs: 600,
         deviceKey: 'sp_sync_device_id_v1',
         emailKey: 'sp_sync_email_v1',
         metaKey: 'sp_sync_meta_v1',
+        assetCacheKey: 'sp_sync_assets_v1',
         localDbName: 'SeniorPlazAppDB',
         localStoreName: 'datos',
         localSnapshotKey: 'seniorPlazAppData'
@@ -45,6 +46,7 @@
     let aplicandoHash = '';
     let ultimoHashAplicado = '';
     const uploadCache = new Map();
+    let assetCachePersistente = null;
     const downloadCache = new Map();
     // Diagnostico discreto de fotos (Copia de seguridad): ultimo error
     // real del bucket/sesion, para no seguir a ciegas con huecos vacios.
@@ -105,6 +107,43 @@
         const nextMeta = Object.assign(loadMeta(), patch || {});
         safeStorageSet(CONFIG.metaKey, JSON.stringify(nextMeta));
         return nextMeta;
+    }
+
+    // Cache persistente de assets ya verificados en el bucket: sin
+    // ella, cada reapertura decodificaba, hasheaba, resubia (upsert) y
+    // listaba todos los archivos grandes antes de poder sincronizar.
+    // Solo se guarda una ref tras verificar el objeto (subida) o tras
+    // descargarlo de verdad; nunca una ref sin comprobar.
+    function cargarCacheAssets() {
+        if (assetCachePersistente) return assetCachePersistente;
+        try {
+            const parsed = JSON.parse(safeStorageGet(CONFIG.assetCacheKey, '{}'));
+            assetCachePersistente = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch (error) {
+            assetCachePersistente = {};
+        }
+        return assetCachePersistente;
+    }
+    function recordarAssetVerificado(userId, assetHash, mime, ref) {
+        if (!userId || !assetHash || !ref) return;
+        const cacheKey = userId + '|' + assetHash + '|' + (mime || 'application/octet-stream');
+        uploadCache.set(cacheKey, ref);
+        const cache = cargarCacheAssets();
+        if (cache[cacheKey] === ref) return;
+        cache[cacheKey] = ref;
+        const claves = Object.keys(cache);
+        while (claves.length > 600) delete cache[claves.shift()];
+        safeStorageSet(CONFIG.assetCacheKey, JSON.stringify(cache));
+    }
+    function recordarRefVerificada(ref) {
+        const asset = parseAssetRef(ref);
+        if (!asset || !asset.path) return;
+        const partes = asset.path.split('/');
+        const nombre = partes[partes.length - 1] || '';
+        const assetHash = nombre.replace(/\.[^.]+$/, '');
+        if (partes.length >= 2 && assetHash) {
+            recordarAssetVerificado(partes[0], assetHash, asset.mime, ref);
+        }
     }
 
     function getDeviceId() {
@@ -661,37 +700,61 @@
         if (aviso) aviso.remove();
     }
 
-    async function walkAsync(value, mapper) {
-        const mapped = await mapper(value);
-        if (mapped !== NO_CHANGE) return mapped;
-
-        if (Array.isArray(value)) {
-            const out = [];
-            for (let index = 0; index < value.length; index += 1) {
-                out.push(await walkAsync(value[index], mapper));
+    // Transforma valores hoja (data: grandes al subir, sbasset:// al
+    // bajar) con concurrencia limitada y deduplicando valores
+    // repetidos. Antes el recorrido era en serie: N archivos grandes
+    // eran N subidas/descargas una detras de otra en cada sync.
+    async function transformarValores(snapshot, debeTransformar, transformar) {
+        const clon = (typeof structuredClone === 'function')
+            ? structuredClone(snapshot)
+            : JSON.parse(JSON.stringify(snapshot));
+        const tareas = [];
+        const pila = [clon];
+        while (pila.length) {
+            const actual = pila.pop();
+            if (!actual || typeof actual !== 'object') continue;
+            const entradas = Array.isArray(actual)
+                ? actual.map(function (v, i) { return [i, v]; })
+                : Object.entries(actual);
+            for (let i = 0; i < entradas.length; i += 1) {
+                const clave = entradas[i][0];
+                const valor = entradas[i][1];
+                if (debeTransformar(valor)) {
+                    tareas.push({ padre: actual, clave: clave, valor: valor });
+                } else if (valor && typeof valor === 'object') {
+                    pila.push(valor);
+                }
             }
-            return out;
         }
-
-        if (value && typeof value === 'object') {
-            const out = {};
-            const entries = Object.entries(value);
-            for (let index = 0; index < entries.length; index += 1) {
-                const entry = entries[index];
-                out[entry[0]] = await walkAsync(entry[1], mapper);
+        if (!tareas.length) return clon;
+        const unicos = Array.from(new Set(tareas.map(function (t) { return t.valor; })));
+        const resultados = new Map();
+        let indice = 0;
+        async function trabajador() {
+            while (indice < unicos.length) {
+                const valor = unicos[indice];
+                indice += 1;
+                resultados.set(valor, await transformar(valor));
             }
-            return out;
         }
-
-        return value;
+        const trabajadores = [];
+        for (let i = 0; i < Math.min(4, unicos.length); i += 1) trabajadores.push(trabajador());
+        await Promise.all(trabajadores);
+        tareas.forEach(function (t) { t.padre[t.clave] = resultados.get(t.valor); });
+        return clon;
     }
 
     async function uploadDataUrlAndGetRef(dataUrl, userId) {
         const parts = dataUrlToParts(dataUrl);
         const assetHash = await sha256HexFromBytes(parts.bytes);
-        const cacheKey = assetHash + '|' + parts.mime;
+        const cacheKey = userId + '|' + assetHash + '|' + parts.mime;
         if (uploadCache.has(cacheKey)) {
             return uploadCache.get(cacheKey);
+        }
+        const refPersistente = cargarCacheAssets()[cacheKey];
+        if (refPersistente) {
+            uploadCache.set(cacheKey, refPersistente);
+            return refPersistente;
         }
 
         const path = userId + '/' + assetHash + '.' + parts.extension;
@@ -717,7 +780,7 @@
         if (!existe) {
             throw new Error('Asset no verificado en bucket ' + CONFIG.assetBucket);
         }
-        uploadCache.set(cacheKey, ref);
+        recordarAssetVerificado(userId, assetHash, parts.mime, ref);
         return ref;
     }
 
@@ -767,6 +830,7 @@
             try {
                 const url = await descargarPorRest(asset, sesion.access_token);
                 downloadCache.set(ref, url);
+                recordarRefVerificada(ref);
                 registrarFotosOk();
                 return url;
             } catch (e) {
@@ -782,6 +846,7 @@
                     try {
                         const url = await descargarPorRest(asset, sesion.access_token);
                         downloadCache.set(ref, url);
+                recordarRefVerificada(ref);
                         return url;
                     } catch (e2) { ultimoError = e2; }
                 }
@@ -802,6 +867,7 @@
                         if (r2.ok) {
                             const url = arrayBufferToDataUrl(await r2.arrayBuffer(), asset.mime);
                             downloadCache.set(ref, url);
+                recordarRefVerificada(ref);
                             return url;
                         }
                     }
@@ -818,8 +884,20 @@
                 if (result.error) throw result.error;
                 const dataUrl = arrayBufferToDataUrl(await result.data.arrayBuffer(), asset.mime);
                 downloadCache.set(ref, dataUrl);
+                recordarRefVerificada(ref);
                 return dataUrl;
             } catch (e) { ultimoError = e; }
+            // Si el objeto ya no esta en el bucket, olvidar la ref en
+            // la cache persistente: la proxima subida lo resubira desde
+            // el data: local en vez de repetir una referencia rota.
+            try {
+                const cache = cargarCacheAssets();
+                let cambio = false;
+                Object.keys(cache).forEach(function (k) {
+                    if (cache[k] === ref) { delete cache[k]; cambio = true; }
+                });
+                if (cambio) safeStorageSet(CONFIG.assetCacheKey, JSON.stringify(cache));
+            } catch (e) {}
             const errorFinal = ultimoError || new Error('No pude descargar la foto de Supabase');
             registrarErrorFotos('Descarga foto', errorFinal);
             throw errorFinal;
@@ -830,31 +908,32 @@
     }
 
     async function serializeSnapshotForCloud(snapshot, userId) {
-        return walkAsync(snapshot, async function (value) {
-            if (isDataUrl(value)) {
+        return transformarValores(snapshot,
+            function (value) { return isDataUrl(value) && value.length > 300000; },
+            async function (value) {
                 // Fotos/iconos pequenos viajan embebidos en el snapshot:
                 // no dependen del bucket ni de la sesion para verse en
                 // otra superficie. Solo lo grande (PDF, fotos pesadas)
                 // se extrae al bucket, y solo si la subida se verifica;
                 // si algo falla se conserva el data: tal cual, nunca se
                 // deja una referencia sbasset:// a un asset inexistente.
-                if (value.length <= 300000) return value;
                 try {
                     return await uploadDataUrlAndGetRef(value, userId);
                 } catch (error) {
                     registrarErrorFotos('Subida foto', error);
                     return value;
                 }
-            }
-            return NO_CHANGE;
-        });
+            });
     }
 
     async function restoreSnapshotFromCloud(snapshot) {
         let fallos = 0;
         let total = 0;
-        const restaurado = await walkAsync(snapshot, async function (value) {
-            if (typeof value === 'string' && value.indexOf(CONFIG.assetPrefix) === 0) {
+        const restaurado = await transformarValores(snapshot,
+            function (value) {
+                return typeof value === 'string' && value.indexOf(CONFIG.assetPrefix) === 0;
+            },
+            async function (value) {
                 total += 1;
                 try {
                     return await downloadRefAsDataUrl(value);
@@ -865,9 +944,7 @@
                     registrarErrorFotos('Fotos sin resolver ' + fallos + '/' + total, error);
                     return value;
                 }
-            }
-            return NO_CHANGE;
-        });
+            });
         if (total > 0 && fallos === 0) registrarFotosOk();
         return restaurado;
     }
@@ -1271,6 +1348,7 @@
                 lastDevice: row.updated_by || 'cloud',
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: lastLocalSnapshotHash,
+                lastRemoteContentCount: contarContenido(row.snapshot),
                 lastPullReason: reason || 'remote'
             });
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
@@ -1288,6 +1366,7 @@
     async function pushLocalSnapshot(reason) {
         if (!activeUser || applyingRemote) return;
         if (!isOnline()) {
+            pendingLocalSync = true;
             setStatus('offline', 'Sin internet', 'Seguimos guardando todo en local hasta recuperar conexion.');
             return;
         }
@@ -1317,7 +1396,7 @@
 
             const localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
-            
+
             if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
                 pendingLocalSync = false;
                 initialSyncDone = true;
@@ -1327,51 +1406,78 @@
 
             const cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
             const cloudHash = await sha256HexFromText(JSON.stringify(cloudSnapshot));
-            let remoteRow = null;
-            let remoteHash = lastSyncedHash || '';
+            const localCount = contarContenido(localSnapshot);
 
-            try {
-                remoteRow = await fetchRemoteSnapshotRow();
-                remoteHash = remoteRow && remoteRow.snapshot_hash
-                    ? remoteRow.snapshot_hash
-                    : (remoteRow && remoteRow.snapshot
-                        ? await sha256HexFromText(JSON.stringify(remoteRow.snapshot))
-                        : '');
-            } catch (remoteError) {
-                remoteHash = lastSyncedHash || '';
-            }
+            // Metadatos primero: antes se descargaba el snapshot remoto
+            // entero (~10 MB) en CADA subida solo para comparar el hash,
+            // detectar vaciados y quiza archivar. Ahora el snapshot
+            // completo solo baja si hay que archivar la version
+            // anterior, resolver un conflicto o confirmar un vaciado
+            // drastico (o la primera vez, para conocer el tamano remoto).
+            const remoteMeta = await fetchRemoteMetaRow();
+            let remoteHash = remoteMeta && remoteMeta.snapshot_hash
+                ? remoteMeta.snapshot_hash : '';
 
-            if (!isForce && cloudHash === remoteHash) {
+            if (!isForce && remoteHash && cloudHash === remoteHash) {
                 lastSyncedHash = remoteHash;
                 lastSeenRemoteHash = remoteHash;
                 lastLocalSnapshotHash = localHash;
+                pendingLocalSync = false;
                 initialSyncDone = true;
                 saveMeta({
-                    lastSyncedAt: remoteRow && remoteRow.updated_at ? remoteRow.updated_at : new Date().toISOString(),
-                    lastDevice: remoteRow && remoteRow.updated_by ? remoteRow.updated_by : getDeviceId(),
+                    lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
+                    lastDevice: remoteMeta.updated_by || getDeviceId(),
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
+                    lastRemoteContentCount: localCount,
                     lastPushReason: reason || 'noop'
                 });
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
                 return;
             }
 
-            const drastico = remoteRow && remoteRow.snapshot &&
-                esVaciadoDrastico(localSnapshot, remoteRow.snapshot);
+            const meta = loadMeta();
+            const knownRemoteCount = typeof meta.lastRemoteContentCount === 'number'
+                ? meta.lastRemoteContentCount : null;
+            const conflicto = !!(remoteMeta && remoteHash && lastSyncedHash &&
+                remoteHash !== lastSyncedHash);
+            const archivoToca = !!(remoteMeta && remoteHash &&
+                meta.lastArchivedHash !== remoteHash &&
+                (isForce || !meta.lastVersionAt ||
+                    Date.now() - meta.lastVersionAt >= 10 * 60 * 1000));
+            const sospechaDrastico = knownRemoteCount !== null &&
+                knownRemoteCount >= 20 && localCount < knownRemoteCount * 0.5;
+            const necesitaRemotoCompleto = !!(remoteMeta &&
+                (isForce || conflicto || sospechaDrastico ||
+                    knownRemoteCount === null || !remoteHash));
+
+            let remoteRow = null;
+            if (necesitaRemotoCompleto) {
+                remoteRow = await fetchRemoteSnapshotRow();
+                if (remoteRow && remoteRow.snapshot) {
+                    remoteHash = remoteRow.snapshot_hash ||
+                        await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+                }
+            }
+
+            const drastico = !!(remoteRow && remoteRow.snapshot &&
+                esVaciadoDrastico(localSnapshot, remoteRow.snapshot));
             if (drastico && !isForce) {
                 setStatus('error', 'Subida bloqueada por seguridad',
                     'Este dispositivo tiene muchos menos datos que la nube; no sobrescribo la copia buena. Trae la nube o usa Subir ahora si es intencionado.');
                 initialSyncDone = true;
                 return;
             }
-            if (remoteRow && remoteRow.snapshot && remoteHash !== cloudHash) {
+            if (remoteRow && remoteRow.snapshot && remoteHash !== cloudHash &&
+                (isForce || conflicto || drastico)) {
                 try {
-                    await archivarVersion(remoteRow.snapshot, remoteHash, drastico || isForce);
+                    await archivarVersion(remoteRow.snapshot, remoteHash,
+                        isForce || conflicto || drastico);
                 } catch (archError) {
-                    if (drastico || isForce) throw archError;
+                    if (isForce || conflicto || drastico) throw archError;
                 }
             }
+
             const nowIso = new Date().toISOString();
             const payload = {
                 user_id: activeUser.id,
@@ -1383,13 +1489,39 @@
             };
 
             const client = getSupabaseClient();
-            const result = await client
-                .from(CONFIG.snapshotTable)
-                .upsert(payload, { onConflict: 'user_id' })
-                .select('updated_at, snapshot_hash, updated_by')
-                .single();
-
-            if (result.error) throw result.error;
+            let result = null;
+            if (remoteMeta && remoteHash) {
+                // Escritura condicionada al hash leido: si el otro
+                // dispositivo escribio entre la lectura de metadatos y
+                // esta subida, no se pisa su cambio a ciegas; se archiva
+                // esa version y solo entonces se sobrescribe.
+                result = await client
+                    .from(CONFIG.snapshotTable)
+                    .update(payload)
+                    .eq('user_id', activeUser.id)
+                    .eq('snapshot_hash', remoteHash)
+                    .select('updated_at, snapshot_hash, updated_by')
+                    .single();
+                if (result.error) {
+                    const sinFilas = result.error.code === 'PGRST116' ||
+                        /no rows|0 rows/i.test(String(result.error.message || ''));
+                    if (!sinFilas) throw result.error;
+                    const actual = await fetchRemoteSnapshotRow();
+                    if (actual && actual.snapshot) {
+                        await archivarVersion(actual.snapshot,
+                            actual.snapshot_hash || '', true);
+                    }
+                    result = null;
+                }
+            }
+            if (!result) {
+                result = await client
+                    .from(CONFIG.snapshotTable)
+                    .upsert(payload, { onConflict: 'user_id' })
+                    .select('updated_at, snapshot_hash, updated_by')
+                    .single();
+                if (result.error) throw result.error;
+            }
 
             pendingLocalSync = false;
             lastSyncedHash = result.data && result.data.snapshot_hash ? result.data.snapshot_hash : cloudHash;
@@ -1401,10 +1533,19 @@
                 lastDevice: payload.updated_by,
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: localHash,
+                lastRemoteContentCount: localCount,
                 lastPushReason: reason || 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
+            if (archivoToca) {
+                // Historial periodico FUERA de la ruta critica: se
+                // archiva en segundo plano la version recien subida
+                // (ya en memoria, sin descargar la anterior). Forzado,
+                // conflicto y vaciado si archivan la anterior antes.
+                archivarVersion(cloudSnapshot, cloudHash, false).catch(function () {});
+            }
         } catch (error) {
+            pendingLocalSync = true;
             setStatus('error', 'No pude subir los datos', friendlyErrorMessage(error));
         } finally {
             syncInFlight = false;
@@ -1413,7 +1554,7 @@
                 const nextReason = queuedReason || 'queued';
                 queuedSync = false;
                 queuedReason = '';
-                scheduleSync(nextReason, CONFIG.syncDelayMs);
+                scheduleSync(nextReason, 250);
             }
         }
     }
@@ -1463,12 +1604,17 @@
         setStatus('syncing', 'Preparando sincronizacion...', 'Trayendo cambios de la nube.');
 
         try {
-            const [remoteRow, localSnapshot] = await Promise.all([
-                fetchRemoteSnapshotRow(),
+            // Metadatos primero: decidir por hashes sin descargar el
+            // snapshot entero (~10 MB) al abrir. El completo solo baja
+            // si de verdad hay que aplicarlo.
+            const resultados = await Promise.all([
+                fetchRemoteMetaRow(),
                 readCurrentLocalSnapshot()
             ]);
+            const remoteMeta = resultados[0];
+            const localSnapshot = resultados[1];
 
-            if (!remoteRow || !remoteRow.snapshot) {
+            if (!remoteMeta) {
                 initialSyncDone = true;
                 if (hasUsableSnapshot(localSnapshot)) {
                     await pushLocalSnapshot('initial-cloud-empty');
@@ -1478,8 +1624,23 @@
                 return;
             }
 
+            let remoteRow = null;
+            const obtenerRemoto = async function () {
+                if (!remoteRow) remoteRow = await fetchRemoteSnapshotRow();
+                return remoteRow;
+            };
+            const bajar = async function (motivo) {
+                const row = await obtenerRemoto();
+                if (row && row.snapshot) {
+                    await applyRemoteRow(row, motivo);
+                } else {
+                    initialSyncDone = true;
+                    setStatus('auth', 'Sesion lista', 'La nube esta preparada.');
+                }
+            };
+
             if (!hasUsableSnapshot(localSnapshot)) {
-                await applyRemoteRow(remoteRow, 'initial-remote-wins');
+                await bajar('initial-remote-wins');
                 return;
             }
 
@@ -1489,25 +1650,36 @@
             // fecha=ahora y parecia mas nuevo que un cambio hecho en la
             // web, asi que la APK no bajaba nada.
             const meta = loadMeta();
-            const remoteHash = remoteRow.snapshot_hash ||
-                await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+            if (meta.lastSyncedHash) lastSyncedHash = meta.lastSyncedHash;
+            let remoteHash = remoteMeta.snapshot_hash || '';
+            if (!remoteHash) {
+                // Fila antigua sin hash: hay que bajarla una vez.
+                const row = await obtenerRemoto();
+                if (!row || !row.snapshot) {
+                    initialSyncDone = true;
+                    await pushLocalSnapshot('initial-cloud-empty');
+                    return;
+                }
+                remoteHash = await sha256HexFromText(JSON.stringify(row.snapshot));
+            }
             let localHash = '';
             try { localHash = await computeLocalSnapshotHash(localSnapshot); } catch (e) {}
-            const nubeCambio = !!(meta.lastSyncedHash && remoteHash !== meta.lastSyncedHash);
+            const nubeCambio = meta.lastSyncedHash
+                ? remoteHash !== meta.lastSyncedHash : null;
             const localCambio = meta.lastLocalHash
                 ? !!(localHash && localHash !== meta.lastLocalHash)
                 : null;
 
-            const bajar = async function (motivo) {
-                await applyRemoteRow(remoteRow, motivo);
-            };
-            const subir = async function (motivo) {
-                lastSyncedHash = remoteHash;
+            const subir = async function (motivo, esConflicto) {
+                // En conflicto no se marca la nube como ya sincronizada:
+                // pushLocalSnapshot debe ver que cambio desde nuestra
+                // base para archivar la version perdedora antes de pisarla.
+                if (!esConflicto) lastSyncedHash = remoteHash;
                 lastSeenRemoteHash = remoteHash;
                 initialSyncDone = true;
-                saveMeta({
-                    lastSyncedAt: remoteRow.updated_at || new Date().toISOString(),
-                    lastDevice: remoteRow.updated_by || 'cloud',
+                if (!esConflicto) saveMeta({
+                    lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
+                    lastDevice: remoteMeta.updated_by || 'cloud',
                     lastSyncedHash: remoteHash,
                     lastSyncMode: 'auto'
                 });
@@ -1516,24 +1688,25 @@
                 await pushLocalSnapshot(motivo);
             };
 
-            if (localCambio === false && nubeCambio) {
+            if (localCambio === false && nubeCambio !== false) {
                 await bajar('initial-remote-newer');
                 return;
             }
-            if (localCambio === true && !nubeCambio) {
+            if (localCambio === true && nubeCambio === false) {
                 await subir('initial-local-newer');
                 return;
             }
-            if (localCambio === true && nubeCambio) {
+            if (localCambio === true && nubeCambio !== false) {
                 // Cambios en los dos sitios: gana el mas reciente y el
                 // perdedor queda archivado en el historial de versiones.
-                const remoteStamp = getSnapshotStamp(remoteRow.snapshot, remoteRow.updated_at);
+                const remoteStamp = remoteMeta.updated_at
+                    ? new Date(remoteMeta.updated_at).getTime() : 0;
                 const localStamp = getSnapshotStamp(localSnapshot);
                 if (remoteStamp >= localStamp) {
                     try { await archivarVersion(localSnapshot, localHash, true); } catch (e) {}
                     await bajar('initial-conflict-remote');
                 } else {
-                    await subir('initial-conflict-local');
+                    await subir('initial-conflict-local', true);
                 }
                 return;
             }
@@ -1542,14 +1715,14 @@
                 // si la nube se actualizo despues de la ultima sync de
                 // este dispositivo y desde otro, bajarla al abrir.
                 const metaStamp = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).getTime() : 0;
-                const remoteStamp = remoteRow.updated_at ? new Date(remoteRow.updated_at).getTime() : 0;
-                if (remoteRow.updated_by && remoteRow.updated_by !== getDeviceId() &&
+                const remoteStamp = remoteMeta.updated_at ? new Date(remoteMeta.updated_at).getTime() : 0;
+                if (remoteMeta.updated_by && remoteMeta.updated_by !== getDeviceId() &&
                     remoteStamp > metaStamp + 1000) {
                     await bajar('initial-remote-after-last-sync');
                     return;
                 }
                 const localStamp = getSnapshotStamp(localSnapshot);
-                if (getSnapshotStamp(remoteRow.snapshot, remoteRow.updated_at) >= localStamp) {
+                if (remoteStamp >= localStamp) {
                     await bajar('initial-remote-wins');
                 } else {
                     await subir('initial-local-newer');
@@ -1557,16 +1730,17 @@
                 return;
             }
 
-            // Sin cambios en ningun sitio.
+            // Sin cambios en ningun sitio: ni descargar ni repintar.
             lastSyncedHash = remoteHash;
             lastSeenRemoteHash = remoteHash;
             lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
             saveMeta({
-                lastSyncedAt: remoteRow.updated_at || new Date().toISOString(),
-                lastDevice: remoteRow.updated_by || 'cloud',
+                lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
+                lastDevice: remoteMeta.updated_by || 'cloud',
                 lastSyncedHash: remoteHash,
                 lastLocalHash: localHash,
+                lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
@@ -1887,7 +2061,7 @@
             if (activeUser && initialSyncDone) comprobarNube('pageshow-return');
         });
         // Red de seguridad si realtime no entrega el cambio: lectura
-        // ligera cada 15 s con la app visible.
+        // ligera de metadatos cada 5 s con la app visible.
         setInterval(function () {
             if (!document.hidden && activeUser && initialSyncDone) {
                 comprobarNube('poll');
