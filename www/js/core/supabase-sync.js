@@ -1245,34 +1245,76 @@
         }
     }
 
+    // Descarga completa SOLO cuando de verdad hace falta aplicar,
+    // archivar o confirmar un vaciado. Va por REST directo con el
+    // token de sesion (sin depender del lock interno de supabase-js),
+    // timeout amplio para respuestas de varios MB, no-store y
+    // reintentos ante cortes de red. Antes esta lectura se hacia en
+    // cada subida aunque solo hubiera que comparar el manifiesto, y
+    // una respuesta grande cortada dejaba el ERROR "Failed to fetch
+    // al leer la copia anterior".
     async function fetchRemoteSnapshotRow(opciones) {
         if (!activeUser) return null;
-        const client = getSupabaseClient();
-        const result = await llamadaConReintentosRed(function () {
-            return client
-                .from(CONFIG.snapshotTable)
-                .select('user_id, snapshot, snapshot_hash, updated_at, updated_by')
-                .eq('user_id', activeUser.id)
-                .maybeSingle();
+        var fila = await llamadaConReintentosRed(async function () {
+            var sesion = await sesionLista();
+            if (!sesion || !sesion.access_token) {
+                throw new Error('Sesion cloud no disponible para leer la copia');
+            }
+            var url = CONFIG.supabaseUrl + '/rest/v1/' + CONFIG.snapshotTable +
+                '?select=user_id,snapshot,snapshot_hash,updated_at,updated_by' +
+                '&user_id=eq.' + encodeURIComponent(activeUser.id);
+            var resp = await fetchConTimeout(url, {
+                headers: {
+                    apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + sesion.access_token,
+                    Accept: 'application/json'
+                },
+                cache: 'no-store'
+            }, 60000);
+            if (resp.status === 401) {
+                var renovada = await sesionLista(true);
+                if (renovada && renovada.access_token &&
+                    renovada.access_token !== sesion.access_token) {
+                    resp = await fetchConTimeout(url, {
+                        headers: {
+                            apikey: CONFIG.publishableKey,
+                            Authorization: 'Bearer ' + renovada.access_token,
+                            Accept: 'application/json'
+                        },
+                        cache: 'no-store'
+                    }, 60000);
+                }
+            }
+            if (!resp.ok) {
+                var detalle = '';
+                try { detalle = (await resp.text()).slice(0, 160); } catch (e) {}
+                var error = new Error('Supabase HTTP ' + resp.status +
+                    (detalle ? ': ' + detalle : ''));
+                error.status = resp.status;
+                throw error;
+            }
+            var datos = await resp.json();
+            return Array.isArray(datos) ? (datos[0] || null) : datos;
         });
-
-        if (result.error) throw result.error;
-        var fila = result.data || null;
         if (fila && !(opciones && opciones.sinResolver)) {
             fila = await resolverSnapshotFila(fila);
         }
-        return fila;
+        return fila || null;
     }
 
     // Lectura ligera (sin el snapshot entero) para comprobar si la
-    // nube cambio al abrir/volver a la app sin descargar ~10 MB.
+    // nube cambio al abrir/volver a la app y para subir sin descargar
+    // ~10 MB: hash, fecha, dispositivo y, si la nube ya esta en
+    // formato por partes, el manifiesto (partes + recuento) extraido
+    // con el operador JSON de PostgREST. En formato antiguo el
+    // manifiesto viene null y NO se baja la copia completa por ello.
     async function fetchRemoteMetaRow() {
         if (!activeUser) return null;
         const client = getSupabaseClient();
         const result = await llamadaConReintentosRed(function () {
             return client
                 .from(CONFIG.snapshotTable)
-                .select('snapshot_hash, updated_at, updated_by')
+                .select('snapshot_hash, updated_at, updated_by, manifiesto:snapshot->__sp_parts_v1')
                 .eq('user_id', activeUser.id)
                 .maybeSingle();
         });
@@ -1767,25 +1809,22 @@
             // drastico (o la primera vez, para conocer el tamano remoto).
             etapaSync = 'leer el estado de la nube';
             const remoteMeta = await fetchRemoteMetaRow();
+            const manifiestoRemoto = remoteMeta && remoteMeta.manifiesto &&
+                remoteMeta.manifiesto.parts ? remoteMeta.manifiesto : null;
             let remoteHash = remoteMeta && remoteMeta.snapshot_hash
-                ? remoteMeta.snapshot_hash : '';
+                ? remoteMeta.snapshot_hash
+                : (manifiestoRemoto && manifiestoRemoto.hash ? manifiestoRemoto.hash : '');
 
             if (!isForce && remoteHash && cloudHash === remoteHash) {
                 // Si una subida anterior llego a Supabase pero se perdio
                 // la respuesta (Failed to fetch al confirmar), este
                 // dispositivo no guardo formato/partes: se recuperan del
-                // manifiesto para no resubir todas las partes despues.
-                var metaNoop = loadMeta();
-                if (metaNoop.lastRemoteFormat !== 'parts' || !metaNoop.lastParts) {
-                    try {
-                        var filaNoop = await fetchRemoteSnapshotRow({ sinResolver: true });
-                        if (filaNoop && esManifiestoPartes(filaNoop.snapshot)) {
-                            saveMeta({ lastParts: filaNoop.snapshot.__sp_parts_v1.parts || null,
-                                lastRemoteFormat: 'parts' });
-                        } else if (filaNoop) {
-                            saveMeta({ lastRemoteFormat: 'full' });
-                        }
-                    } catch (e) { /* se reintentara en la proxima subida */ }
+                // manifiesto ligero, sin bajar la copia completa.
+                if (manifiestoRemoto) {
+                    saveMeta({ lastParts: manifiestoRemoto.parts || null,
+                        lastRemoteFormat: 'parts' });
+                } else if (remoteMeta) {
+                    saveMeta({ lastRemoteFormat: 'full' });
                 }
                 reintentosRedSync = 0;
                 lastSyncedHash = remoteHash;
@@ -1807,8 +1846,11 @@
             }
 
             const meta = loadMeta();
-            const knownRemoteCount = typeof meta.lastRemoteContentCount === 'number'
-                ? meta.lastRemoteContentCount : null;
+            const knownRemoteCount = manifiestoRemoto &&
+                    typeof manifiestoRemoto.contentCount === 'number'
+                ? manifiestoRemoto.contentCount
+                : (typeof meta.lastRemoteContentCount === 'number'
+                    ? meta.lastRemoteContentCount : null);
             const conflicto = !!(remoteMeta && remoteHash && lastSyncedHash &&
                 remoteHash !== lastSyncedHash);
             const archivoToca = !!(remoteMeta && remoteHash &&
@@ -1817,21 +1859,36 @@
                     Date.now() - meta.lastVersionAt >= 10 * 60 * 1000));
             const sospechaDrastico = knownRemoteCount !== null &&
                 knownRemoteCount >= 20 && localCount < knownRemoteCount * 0.5;
+            // La copia completa anterior SOLO baja si hay que archivarla
+            // antes de sobrescribir (forzado/conflicto) o confirmar un
+            // vaciado drastico. Que falte el recuento local o el hash
+            // ya no obliga a descargar varios MB en cada subida: eso
+            // era el "Failed to fetch al leer la copia anterior".
             const necesitaRemotoCompleto = !!(remoteMeta &&
-                (isForce || conflicto || sospechaDrastico ||
-                    knownRemoteCount === null || !remoteHash));
+                (isForce || conflicto || sospechaDrastico));
 
             let remoteRow = null;
-            let partesPrevias = null;
-            if (meta.lastRemoteFormat === 'parts' && remoteHash &&
+            let partesPrevias = manifiestoRemoto ? (manifiestoRemoto.parts || null) : null;
+            if (!partesPrevias && meta.lastRemoteFormat === 'parts' && remoteHash &&
                 remoteHash === lastSyncedHash && meta.lastParts) {
                 partesPrevias = meta.lastParts;
             }
-            if (necesitaRemotoCompleto) {
-                etapaSync = 'leer la copia anterior';
-                // Crudo: si es manifiesto no bajamos todas las partes
-                // solo para comparar; se resuelve solo si hay que
+            if (necesitaRemotoCompleto && manifiestoRemoto) {
+                // Manifiesto ligero ya leido: no hace falta bajar la
+                // fila entera; las partes solo se resuelven si hay que
                 // archivar la version anterior.
+                remoteRow = {
+                    snapshot: { __sp_parts_v1: manifiestoRemoto },
+                    snapshot_hash: remoteHash,
+                    updated_at: remoteMeta.updated_at,
+                    updated_by: remoteMeta.updated_by
+                };
+                if (isForce || conflicto) {
+                    etapaSync = 'leer la copia anterior';
+                    remoteRow = await resolverSnapshotFila(remoteRow);
+                }
+            } else if (necesitaRemotoCompleto) {
+                etapaSync = 'leer la copia anterior';
                 remoteRow = await fetchRemoteSnapshotRow({ sinResolver: true });
                 if (remoteRow && remoteRow.snapshot) {
                     remoteHash = remoteRow.snapshot_hash || remoteHash;
@@ -1846,8 +1903,11 @@
                 }
             }
 
-            const cuentaRemota = remoteRow && esManifiestoPartes(remoteRow.snapshot)
-                ? remoteRow.snapshot.__sp_parts_v1.contentCount : null;
+            const cuentaRemota = manifiestoRemoto &&
+                    typeof manifiestoRemoto.contentCount === 'number'
+                ? manifiestoRemoto.contentCount
+                : (remoteRow && esManifiestoPartes(remoteRow.snapshot)
+                    ? remoteRow.snapshot.__sp_parts_v1.contentCount : null);
             const drastico = !!((remoteRow && remoteRow.snapshot && !esManifiestoPartes(remoteRow.snapshot) &&
                 esVaciadoDrastico(localSnapshot, remoteRow.snapshot)) ||
                 (typeof cuentaRemota === 'number' && cuentaRemota >= 20 &&
@@ -2083,9 +2143,10 @@
             // web, asi que la APK no bajaba nada.
             const meta = loadMeta();
             if (meta.lastSyncedHash) lastSyncedHash = meta.lastSyncedHash;
-            let remoteHash = remoteMeta.snapshot_hash || '';
+            let remoteHash = remoteMeta.snapshot_hash ||
+                (remoteMeta.manifiesto && remoteMeta.manifiesto.hash) || '';
             if (!remoteHash) {
-                // Fila antigua sin hash: hay que bajarla una vez.
+                // Fila antigua sin hash ni manifiesto: hay que bajarla una vez.
                 const row = await obtenerRemoto();
                 if (!row || !row.snapshot) {
                     initialSyncDone = true;
