@@ -71,7 +71,29 @@
         if (actual && (!puntos.length || puntos[puntos.length - 1].v !== actual)) {
             puntos = puntos.concat([{ t: datos.fechaPrecio || ahora, v: actual }]);
         }
-        return downsample(puntos.filter(function (p) { return p && isFinite(p.t) && isFinite(p.v) && p.v > 0; }), maxPuntos || 420);
+        puntos = puntos.filter(function (p) { return p && isFinite(p.t) && isFinite(p.v) && p.v > 0; });
+        if (rango !== 'dia' || !puntos.length) return downsample(puntos, maxPuntos || 420);
+        // Algunas acciones tardan en dar su primer precio intradia
+        // (Take-Two puede empezar a las 07:23 y el S&P 500 a las
+        // 07:00): la linea debe arrancar en el borde de las 07:00
+        // plana en el cierre anterior hasta ese primer precio real,
+        // sin inventar variacion. Los puntos cada 15 min hacen que
+        // tambien la primera vela nazca a las 07:00.
+        var ini = inicioSesionDia(puntos[puntos.length - 1].t);
+        if (ahora < ini) ini -= 86400000; // antes de las 07:00: sesion anterior
+        if (puntos[0].t <= ini) return downsample(puntos, maxPuntos || 420);
+        var baseApertura = datos.prevClose > 0 ? datos.prevClose : puntos[0].v;
+        var apertura = [];
+        for (var t = ini; t < puntos[0].t; t += 900000) apertura.push({ t: t, v: baseApertura });
+        if (apertura[apertura.length - 1].t < puntos[0].t - 1000)
+            apertura.push({ t: puntos[0].t - 1000, v: baseApertura });
+        // Al reducir puntos para la linea se conservan el borde y el
+        // final del tramo plano; si no, el downsample lo dejaria en
+        // diagonal como si hubiera variado poco a poco.
+        if (puntos.length <= (maxPuntos || 420)) return apertura.concat(puntos);
+        var borde = apertura.length > 1
+            ? [apertura[0], apertura[apertura.length - 1]] : apertura;
+        return borde.concat(downsample(puntos, maxPuntos || 420));
     }
     function downsample(puntos, max) {
         if (puntos.length <= max) return puntos;
