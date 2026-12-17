@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261217-cartera-movil-compacta1';
+const VERSION = '20261217-lucecita-sync1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -46,7 +46,7 @@ const SHELL = [
     'js/features/nutricion/nutricion-chips-init.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
-    'js/core/app-main-interacciones.js?v=20261216-otros1',
+    'js/core/app-main-interacciones.js?v=20261217-lucecita-sync1',
     'js/features/otros/otros-contrasenas.js?v=20261216-contra-grupos4',
     'js/features/finanzas/finanzas-cartera.js?v=20261217-cartera-movil-compacta1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
@@ -63,7 +63,7 @@ const SHELL = [
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
     'js/core/operaciones-filtro-accordion.js?v=20261210-cache1',
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
-    'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261210-cache1',
+    'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-lucecita-sync1',
     'js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local2',
     'js/features/agenda/agenda-core-flujos.js?v=20261210-lazy',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
@@ -82,7 +82,7 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261213-catalogos3',
-    'js/core/supabase-sync.js?v=20261217-cartera-reverso1',
+    'js/core/supabase-sync.js?v=20261217-lucecita-sync1',
     'js/features/horario/horario-laboral.js?v=20261212-otros2',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',

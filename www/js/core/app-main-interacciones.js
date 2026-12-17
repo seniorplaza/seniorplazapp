@@ -6437,8 +6437,7 @@
             if (!_guardadoPendiente || _cargando) return false;
             clearTimeout(saveTimeout);
             _guardadoPendiente = false;
-            guardarDatosAhora().catch(function() {});
-            return true;
+            return guardarDatosAhora().catch(function() {});
         }
         window._flushGuardadoPendiente = _flushGuardadoPendiente;
         function _forzarGuardadoSalida() {

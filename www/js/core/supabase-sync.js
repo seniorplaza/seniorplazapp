@@ -6,11 +6,12 @@
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
         defaultEmail: 'seniorplazaml@gmail.com',
-        syncDelayMs: 600,
+        syncDelayMs: 250,
         deviceKey: 'sp_sync_device_id_v1',
         emailKey: 'sp_sync_email_v1',
         metaKey: 'sp_sync_meta_v1',
         assetCacheKey: 'sp_sync_assets_v1',
+        assetFingerprintKey: 'sp_sync_asset_fingerprints_v1',
         localDbName: 'SeniorPlazAppDB',
         localStoreName: 'datos',
         localSnapshotKey: 'seniorPlazAppData'
@@ -36,6 +37,52 @@
     let lastLocalSnapshotHash = '';
     let pendingLocalSync = false;
     let comprobandoNube = false;
+    let syncLightState = 'unknown';
+    let syncLightTimer = null;
+    const SYNC_LIGHT_LABELS = {
+        unknown: 'Sincronización: comprobando',
+        pending: 'Sincronización: cambio local pendiente de subir',
+        synced: 'Sincronización: todo sincronizado',
+        remote: 'Sincronización: recibiendo cambios de otro dispositivo',
+        applied: 'Sincronización: cambios recibidos y aplicados',
+        error: 'Sincronización: error, revisa Copia de seguridad'
+    };
+    function setSyncLight(state) {
+        if (!SYNC_LIGHT_LABELS[state]) state = 'unknown';
+        syncLightState = state;
+        clearTimeout(syncLightTimer);
+        const label = SYNC_LIGHT_LABELS[state];
+        document.querySelectorAll('[data-sync-light]').forEach(function (dot) {
+            dot.dataset.state = state;
+            dot.title = label;
+            dot.setAttribute('aria-label', label);
+        });
+        document.querySelectorAll('[data-sync-light-button]').forEach(function (btn) {
+            btn.title = 'Copia de seguridad · ' + label;
+            btn.setAttribute('aria-label', 'Copia de seguridad. ' + label);
+        });
+        if (state === 'applied') {
+            syncLightTimer = setTimeout(function () {
+                if (syncLightState === 'applied' && !pendingLocalSync && !syncInFlight) {
+                    setSyncLight('synced');
+                }
+            }, 3500);
+        }
+    }
+    function mostrarToastCambiosRecibidos() {
+        let toast = byId('cloudSyncToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'cloudSyncToast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            document.body.appendChild(toast);
+        }
+        toast.textContent = 'Cambios recibidos';
+        toast.classList.add('visible');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(function () { toast.classList.remove('visible'); }, 2600);
+    }
     // Anti-reinicios: al refrescar, la sesion se anuncia dos veces
     // (onAuthStateChange + getSession) y varios disparadores
     // (realtime/focus/pageshow/poll) pueden pedir aplicar la misma
@@ -247,6 +294,11 @@
             pill.style.borderColor = mode === 'error' ? 'rgba(248,113,113,0.28)' : 'rgba(96,165,250,0.24)';
             pill.style.background = mode === 'error' ? 'rgba(127,29,29,0.24)' : 'rgba(30,64,175,0.14)';
         }
+        if (mode === 'error') setSyncLight('error');
+        else if (mode === 'offline') setSyncLight(pendingLocalSync ? 'pending' : 'error');
+        else if (mode === 'auth' || mode === 'disconnected') setSyncLight('unknown');
+        // 'syncing'/'synced' no fuerzan luz aqui: subir, bajar y
+        // aplicado tienen estados propios y reales mas abajo.
     }
 
     function isOnline() {
@@ -744,16 +796,41 @@
         return clon;
     }
 
+    function huellaDataUrl(value) {
+        const raw = String(value || '');
+        return raw.length + ':' + raw.slice(0, 256) + ':' + raw.slice(-256);
+    }
+    function refPorHuella(userId, dataUrl) {
+        try {
+            const mapa = JSON.parse(safeStorageGet(CONFIG.assetFingerprintKey, '{}')) || {};
+            return mapa[userId + '|' + huellaDataUrl(dataUrl)] || '';
+        } catch (e) { return ''; }
+    }
+    function recordarHuella(userId, dataUrl, ref) {
+        try {
+            const mapa = JSON.parse(safeStorageGet(CONFIG.assetFingerprintKey, '{}')) || {};
+            mapa[userId + '|' + huellaDataUrl(dataUrl)] = ref;
+            const claves = Object.keys(mapa);
+            while (claves.length > 600) delete mapa[claves.shift()];
+            safeStorageSet(CONFIG.assetFingerprintKey, JSON.stringify(mapa));
+        } catch (e) {}
+    }
     async function uploadDataUrlAndGetRef(dataUrl, userId) {
+        // Asset grande ya verificado en sesiones anteriores: ni
+        // decodificar ni hashear megabytes otra vez en cada subida.
+        const refHuella = refPorHuella(userId, dataUrl);
+        if (refHuella) return refHuella;
         const parts = dataUrlToParts(dataUrl);
         const assetHash = await sha256HexFromBytes(parts.bytes);
         const cacheKey = userId + '|' + assetHash + '|' + parts.mime;
         if (uploadCache.has(cacheKey)) {
+            recordarHuella(userId, dataUrl, uploadCache.get(cacheKey));
             return uploadCache.get(cacheKey);
         }
         const refPersistente = cargarCacheAssets()[cacheKey];
         if (refPersistente) {
             uploadCache.set(cacheKey, refPersistente);
+            recordarHuella(userId, dataUrl, refPersistente);
             return refPersistente;
         }
 
@@ -781,6 +858,7 @@
             throw new Error('Asset no verificado en bucket ' + CONFIG.assetBucket);
         }
         recordarAssetVerificado(userId, assetHash, parts.mime, ref);
+            recordarHuella(userId, dataUrl, ref);
         return ref;
     }
 
@@ -1341,6 +1419,7 @@
         pendingLocalSync = false;
         applyingRemote = true;
         aplicandoHash = hashEntrante;
+        setSyncLight('remote');
         setStatus('syncing', 'Aplicando datos remotos...', 'Descargando cambios desde Supabase.');
 
         try {
@@ -1363,6 +1442,11 @@
                 lastPullReason: reason || 'remote'
             });
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
+            setSyncLight('applied');
+            if (reason && reason !== 'manual-pull' && reason !== 'restore-version' &&
+                reason.indexOf('initial-') !== 0) {
+                mostrarToastCambiosRecibidos();
+            }
         } catch (error) {
             setStatus('error', 'No pude aplicar la nube', friendlyErrorMessage(error));
         } finally {
@@ -1370,6 +1454,7 @@
             setTimeout(function () {
                 applyingRemote = false;
                 aplicandoHash = '';
+                if (pendingLocalSync) scheduleSync('pending-after-remote', 0);
             }, 700);
         }
     }
@@ -1388,14 +1473,16 @@
         }
 
         syncInFlight = true;
+        pendingLocalSync = true;
+        setSyncLight('pending');
         setStatus('syncing', 'Subiendo cambios...', 'Guardando la ultima version en Supabase.');
 
         try {
             if (typeof window._flushGuardadoPendiente === 'function') {
                 try {
-                    if (window._flushGuardadoPendiente()) {
-                        await new Promise(function (r) { setTimeout(r, 400); });
-                    }
+                    const volcado = window._flushGuardadoPendiente();
+                    if (volcado && typeof volcado.then === 'function') await volcado;
+                    else if (volcado) await new Promise(function (r) { setTimeout(r, 120); });
                 } catch (e) {}
             }
             const localSnapshot = await readCurrentLocalSnapshot();
@@ -1412,6 +1499,7 @@
                 pendingLocalSync = false;
                 initialSyncDone = true;
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios reales para subir.');
+                setSyncLight('synced');
                 return;
             }
 
@@ -1444,6 +1532,7 @@
                     lastPushReason: reason || 'noop'
                 });
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
+                setSyncLight('synced');
                 return;
             }
 
@@ -1548,6 +1637,7 @@
                 lastPushReason: reason || 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
+            setSyncLight(queuedSync ? 'pending' : 'synced');
             if (archivoToca) {
                 // Historial periodico FUERA de la ruta critica: se
                 // archiva en segundo plano la version recien subida
@@ -1571,7 +1661,9 @@
     }
 
     function scheduleSync(reason, delayMs) {
-        if (applyingRemote) return;
+        pendingLocalSync = true;
+        setSyncLight('pending');
+        if (applyingRemote) return; // subira al terminar de aplicar
         if (!activeUser || !initialSyncDone) {
             // Cambio hecho antes de que la sync inicial termine (o sin
             // sesion aun): no se pierde, sube en cuanto este lista.
@@ -1592,6 +1684,7 @@
     async function pullLatestRemote(reason) {
         if (!activeUser) return;
         try {
+            setSyncLight('remote');
             setStatus('syncing', 'Leyendo nube...', 'Buscando la ultima version remota.');
             const row = await fetchRemoteSnapshotRow();
             if (!row || !row.snapshot) {
@@ -1755,6 +1848,7 @@
                 lastSyncMode: 'auto'
             });
             setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
+            setSyncLight(pendingLocalSync ? 'pending' : 'synced');
             if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
         } catch (error) {
             setStatus('error', 'No pude arrancar la sincronizacion', friendlyErrorMessage(error));
@@ -1772,6 +1866,7 @@
         if (row.snapshot_hash && row.snapshot_hash === lastSyncedHash) return;
         if (row.snapshot_hash && row.snapshot_hash === lastSeenRemoteHash) return;
         lastSeenRemoteHash = row.snapshot_hash || '';
+        setSyncLight('remote');
         await applyRemoteRow(row, 'realtime');
     }
 
@@ -1991,9 +2086,7 @@
         const originalSave = window.guardarDatos;
         const wrappedSave = function () {
             const result = originalSave.apply(this, arguments);
-            if (!applyingRemote) {
-                scheduleSync('auto-local', CONFIG.syncDelayMs);
-            }
+            scheduleSync('auto-local', CONFIG.syncDelayMs);
             return result;
         };
 
@@ -2077,7 +2170,7 @@
             if (!document.hidden && activeUser && initialSyncDone) {
                 comprobarNube('poll');
             }
-        }, 15000);
+        }, 5000);
     }
 
     async function comprobarNube(reason) {
@@ -2088,6 +2181,7 @@
             if (metaRow && metaRow.snapshot_hash &&
                 metaRow.snapshot_hash !== lastSyncedHash &&
                 metaRow.updated_by !== getDeviceId()) {
+                setSyncLight('remote');
                 var row = await fetchRemoteSnapshotRow();
                 if (row && row.snapshot) {
                     await applyRemoteRow(row, reason || 'auto-check');
@@ -2100,6 +2194,7 @@
     }
 
     window.cloudSyncVerVersiones = function () { pintarVersiones(); };
+    window._cloudSyncLightState = function () { return syncLightState; };
 
     window.cloudSyncEnviarCodigo = function (button) {
         sendOtp(button);

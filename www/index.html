@@ -414,7 +414,8 @@
                         <!-- Botón calendario laboral (móvil) -->
                         <button onclick="abrirCalendarioLaboral()"
                             class="tab-button mobile-menu-button-inline flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold transition-all"
-                            title="Horario laboral">
+                            style="position:relative; overflow:visible;" title="Horario laboral">
+                            <span class="cloud-sync-dot cloud-sync-dot-mobile" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
                             <span class="material-symbols-rounded opacity-70" style="font-size: 18px;">calendar_month</span>
                         </button>
                         <!-- Botón menú móvil integrado -->
@@ -453,10 +454,11 @@
                         <div class="w-px h-8 bg-slate-700/50"></div>
 
                         <!-- Backup -->
-                        <button onclick="abrirModalBackup()" title="Copia de seguridad"
-                            style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, rgba(30, 58, 138, 0.4) 0%, rgba(29, 78, 216, 0.3) 50%, rgba(37, 99, 235, 0.4) 100%);  border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);">
+                        <button onclick="abrirModalBackup()" title="Copia de seguridad" aria-label="Copia de seguridad" data-sync-light-button
+                            style="position:relative; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, rgba(30, 58, 138, 0.4) 0%, rgba(29, 78, 216, 0.3) 50%, rgba(37, 99, 235, 0.4) 100%);  border: 1px solid rgba(59, 130, 246, 0.2); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);">
                             <span class="material-symbols-rounded text-white"
                                 style="font-size: 20px; line-height: 1; display: flex;">backup</span>
+                            <span class="cloud-sync-dot" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
                         </button>
                         <input type="file" id="importFile"
                             accept=".json,.txt,application/json,text/plain,text/*,application/*" style="display: none;"
@@ -612,9 +614,10 @@
 
         <!-- Menú desplegable móvil (fuera del nav) -->
         <div id="mobileDropdown" class="mobile-dropdown" style="display: none;">
-            <button onclick="abrirModalBackup(); toggleMobileMenu();">
+            <button onclick="abrirModalBackup(); toggleMobileMenu();" data-sync-light-button style="position:relative;">
                 <span class="material-symbols-rounded" style="font-size: 20px;">backup</span>
                 <span>Copia de seguridad</span>
+                <span class="cloud-sync-dot cloud-sync-dot-menu" data-sync-light role="status" aria-live="polite" aria-label="Sincronización: comprobando" title="Sincronización: comprobando"></span>
             </button>
             <button onclick="toggleFullscreen(); toggleMobileMenu();">
                 <span class="material-symbols-rounded" id="fullscreenIcon" style="font-size: 20px;">fullscreen</span>
@@ -5060,7 +5063,7 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261216-otros1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261217-lucecita-sync1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261216-contra-grupos4"></script>
@@ -7142,7 +7145,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261210-cache1">
+    <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-lucecita-sync1">
 
     <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local2"></script>
 
@@ -7683,7 +7686,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261217-cartera-reverso1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261217-lucecita-sync1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
