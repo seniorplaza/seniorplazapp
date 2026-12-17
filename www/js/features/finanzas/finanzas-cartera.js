@@ -126,7 +126,7 @@
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
         var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + (esMovil() ? 472 : 418) + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + (esMovil() ? 424 : 418) + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
@@ -151,7 +151,8 @@
     window.renderCartera = function () {
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
-        pila.style.height = (esMovil() ? 484 : 430) + 'px';
+        pila.style.height = (esMovil() ? 436 : 430) + 'px';
+        if (pila.parentElement) pila.parentElement.style.marginTop = esMovil() ? '12px' : '24px';
         var items = lista();
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
@@ -165,6 +166,7 @@
         }
         var puntos = document.getElementById('cartera-puntos');
         if (puntos) {
+            puntos.style.margin = esMovil() ? '4px 0 10px' : '6px 0 16px';
             var actual = Math.round(_pos);
             puntos.innerHTML = items.map(function (_, i) {
                 return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
