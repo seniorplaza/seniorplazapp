@@ -1875,6 +1875,90 @@
             }
         }
 
+        /* ── Reformas/Mobiliario: zoom fluido + reflejo restaurado ──
+           El zoom animaba box-shadow 0.5s (repintado en cada frame),
+           todas las tarjetas llevaban will-change (una capa por tarjeta)
+           y el contenedor difuminaba el fondo con backdrop-filter
+           mientras las tarjetas se movían encima. Ahora solo se anima
+           transform/opacity en la tarjeta tocada; la sombra es estática
+           (se pinta una vez en su capa) y el reflejo diagonal que había
+           vuelve como barrido de gradiente con transform, sin blur. */
+        .reformas-mobiliario-container {
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            background: rgba(15,23,42,0.55);
+        }
+        #listaReformas .reforma-preview-card[data-tipo-reforma],
+        #listaMobiliario .reforma-preview-card[data-tipo-reforma] {
+            will-change: auto;
+            backface-visibility: hidden;
+            transition: transform 0.32s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        opacity 0.25s ease;
+        }
+        #listaReformas .reforma-preview-card[data-tipo-reforma] .card-shine::before,
+        #listaMobiliario .reforma-preview-card[data-tipo-reforma] .card-shine::before {
+            transform: translate3d(-140%, 0, 0);
+            opacity: 0;
+            transition: transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+                        opacity 0.25s ease;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            #listaReformas .reforma-preview-card[data-tipo-reforma]:hover,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma]:hover,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].active-card,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card {
+                transform: translate3d(0, -16px, 0) scale(1.03);
+                box-shadow: 0 12px 20px -4px rgba(0,0,0,0.6);
+                z-index: 50 !important;
+                will-change: transform;
+            }
+            #listaReformas .reforma-preview-card[data-tipo-reforma]:hover .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma]:hover .card-shine::before,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before {
+                transform: translate3d(140%, 0, 0);
+                opacity: 1;
+            }
+        }
+        @media (hover: none) {
+            #listaReformas .reforma-preview-card[data-tipo-reforma].touch-active,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].touch-active,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].active-card,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card {
+                transform: translate3d(0, -12px, 0) scale(1.025);
+                box-shadow: 0 12px 20px -4px rgba(0,0,0,0.6);
+                z-index: 50 !important;
+                will-change: transform;
+            }
+            #listaReformas .reforma-preview-card[data-tipo-reforma].touch-active .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].touch-active .card-shine::before,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card .card-shine::before {
+                transform: translate3d(140%, 0, 0);
+                opacity: 1;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #listaReformas .reforma-preview-card[data-tipo-reforma],
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma],
+            #listaReformas .reforma-preview-card[data-tipo-reforma] .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma] .card-shine::before {
+                transition: none;
+            }
+            #listaReformas .reforma-preview-card[data-tipo-reforma]:hover,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma]:hover,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].touch-active,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].touch-active,
+            #listaReformas .reforma-preview-card[data-tipo-reforma].active-card,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma].active-card {
+                transform: none;
+            }
+            #listaReformas .reforma-preview-card[data-tipo-reforma] .card-shine::before,
+            #listaMobiliario .reforma-preview-card[data-tipo-reforma] .card-shine::before {
+                opacity: 0;
+            }
+        }
+
         /* Imagen de fondo ocupa toda la card */
         .card-bg-img {
             position: absolute;
