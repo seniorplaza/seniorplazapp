@@ -48,7 +48,7 @@
 
     // ---------- Series puras (probables en harness) ----------
     // puntos: [{t: ms, v: precio}]
-    function serieRango(datos, rango, ahora) {
+    function serieRango(datos, rango, ahora, maxPuntos) {
         ahora = ahora || Date.now();
         var hist = (datos.history || []).slice();
         var intra = (datos.intraday || []).slice();
@@ -71,7 +71,7 @@
         if (actual && (!puntos.length || puntos[puntos.length - 1].v !== actual)) {
             puntos = puntos.concat([{ t: datos.fechaPrecio || ahora, v: actual }]);
         }
-        return downsample(puntos.filter(function (p) { return p && isFinite(p.t) && isFinite(p.v) && p.v > 0; }), 420);
+        return downsample(puntos.filter(function (p) { return p && isFinite(p.t) && isFinite(p.v) && p.v > 0; }), maxPuntos || 420);
     }
     function downsample(puntos, max) {
         if (puntos.length <= max) return puntos;
@@ -97,6 +97,41 @@
             return { t: t, v: total };
         });
     }
+    // Velas agregando puntos reales de Lang & Schwarz (solo da cierres,
+    // tambien con type=candlestick): apertura=primer punto del intervalo
+    // (o cierre anterior si el intervalo tiene un solo cierre diario),
+    // maximo/minimo/cierre de los puntos reales del intervalo.
+    var INTERVALO_VELA = { dia: '15 min', semana: 'día', mes: 'día', ano: 'semana', max: 'mes' };
+    function claveVela(t, rango) {
+        var d = new Date(t);
+        if (rango === 'dia') return Math.floor(t / 900000);
+        if (rango === 'semana' || rango === 'mes')
+            return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+        if (rango === 'ano') {
+            var lunes = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7));
+            return lunes.getTime();
+        }
+        return d.getFullYear() * 100 + d.getMonth();
+    }
+    function velasDeSerie(serie, rango) {
+        var velas = [], prev = null;
+        (serie || []).forEach(function (pt) {
+            var k = claveVela(pt.t, rango);
+            var v = velas[velas.length - 1];
+            if (!v || v.k !== k) {
+                v = { k: k, t: pt.t, o: prev != null && (rango === 'semana' || rango === 'mes') ? prev : pt.v,
+                      h: pt.v, l: pt.v, c: pt.v, n: 0 };
+                if (v.o > v.h) v.h = v.o;
+                if (v.o < v.l) v.l = v.o;
+                velas.push(v);
+            }
+            v.h = Math.max(v.h, pt.v); v.l = Math.min(v.l, pt.v);
+            v.c = pt.v; v.n++;
+            prev = pt.v;
+        });
+        return velas;
+    }
     function variacion(actual, base) {
         var eur = actual - base;
         return { eur: eur, pct: base ? (eur / Math.abs(base)) * 100 : 0, sube: eur >= 0 };
@@ -111,7 +146,8 @@
         actualizado: 0,
         cargando: false,
         generacion: 0,
-        ajustesAbiertos: false
+        ajustesAbiertos: false,
+        modo: (function () { try { return localStorage.getItem('invTR:modo') === 'velas' ? 'velas' : 'linea'; } catch (e) { return 'linea'; } })()
     };
 
     function tarjetas() {
@@ -180,9 +216,24 @@
             return INSTRUMENTOS[isin];
         });
     }
+    // Lang & Schwarz codifica la hora de pared europea como epoch UTC:
+    // un precio de las 08:13 (Madrid) llega con timestamp que leido como
+    // epoch son las 09:13 en Madrid. Se resta el desplazamiento de
+    // Europe/Madrid en esa fecha (CET +1 / CEST +2, cambio horario OK).
+    function desplazamientoMadrid(t) {
+        var partes = {};
+        new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        }).formatToParts(new Date(t)).forEach(function (x) { partes[x.type] = x.value; });
+        var comoUtc = Date.UTC(+partes.year, +partes.month - 1, +partes.day,
+            +partes.hour % 24, +partes.minute, +partes.second);
+        return comoUtc - Math.floor(t / 1000) * 1000;
+    }
+    function corregirHora(t) { return t - desplazamientoMadrid(t); }
     function normalizar(j) {
         function serie(s) {
-            return ((s && s.data) || []).map(function (p) { return { t: p[0], v: p[1] }; })
+            return ((s && s.data) || []).map(function (p) { return { t: corregirHora(p[0]), v: p[1] }; })
                 .filter(function (p) { return isFinite(p.t) && isFinite(p.v) && p.v > 0; });
         }
         var intra = serie(j.series && j.series.intraday);
@@ -200,12 +251,12 @@
     }
     function cacheLeer(isin) {
         try {
-            var raw = localStorage.getItem('invTR:' + isin);
+            var raw = localStorage.getItem('invTR2:' + isin);
             return raw ? JSON.parse(raw) : null;
         } catch (e) { return null; }
     }
     function cacheGuardar(isin, datos) {
-        try { localStorage.setItem('invTR:' + isin, JSON.stringify(datos)); } catch (e) { /* lleno: sin caché */ }
+        try { localStorage.setItem('invTR2:' + isin, JSON.stringify(datos)); } catch (e) { /* lleno: sin caché */ }
     }
 
     function actualizarPrecios() {
@@ -266,15 +317,19 @@
             else {
                 var d = estado.datos[p.isin];
                 if (!d) return { pos: pos, p: p, sinDatos: true };
+                var factor = p.cantidad ? p.cantidad : 1;
                 var serieP = serieRango(d, rango).map(function (pt) {
-                    return { t: pt.t, v: p.cantidad ? pt.v * p.cantidad : pt.v };
+                    return { t: pt.t, v: pt.v * factor };
+                });
+                var serieCrudaP = serieRango(d, rango, null, 100000).map(function (pt) {
+                    return { t: pt.t, v: pt.v * factor };
                 });
                 var actual = p.cantidad ? d.precioActual * p.cantidad : d.precioActual;
                 var base = rango === 'dia' && d.prevClose
                     ? (p.cantidad ? d.prevClose * p.cantidad : d.prevClose)
                     : (serieP.length ? serieP[0].v : actual);
                 return {
-                    pos: pos, p: p, serie: serieP, actual: actual,
+                    pos: pos, p: p, serie: serieP, serieCruda: serieCrudaP, actual: actual,
                     variacion: variacion(actual, base),
                     coste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
                     precioActual: d.precioActual, fechaPrecio: d.fechaPrecio,
@@ -291,6 +346,9 @@
             return { cantidad: p.cantidad, puntos: serieRango(estado.datos[p.isin], rango) };
         });
         var serie = combinar(lista, constante);
+        var serieCruda = combinar(conDatos.map(function (p) {
+            return { cantidad: p.cantidad, puntos: serieRango(estado.datos[p.isin], rango, null, 100000) };
+        }), constante);
         var actualT = constante + conDatos.reduce(function (s, p) {
             return s + p.cantidad * estado.datos[p.isin].precioActual;
         }, 0);
@@ -307,7 +365,7 @@
         var valorConCoste = conDatos.filter(function (p) { return p.precioMedio; })
             .reduce(function (s, p) { return s + p.cantidad * estado.datos[p.isin].precioActual; }, 0);
         return {
-            pos: pos, serie: serie, actual: actualT,
+            pos: pos, serie: serie, serieCruda: serieCruda, actual: actualT,
             variacion: variacion(actualT, baseT),
             coste: costeT, valorConCoste: valorConCoste,
             parcial: constante > 0,
@@ -346,11 +404,57 @@
             '<circle cx="' + x(serie.length - 1).toFixed(1) + '" cy="' + y(serie[serie.length - 1].v).toFixed(1) + '" r="4" fill="' + color + '" stroke="#0f172a" stroke-width="2"/>' +
             '</svg>';
     }
+    // Hora siempre Europe/Madrid: los timestamps de Lang & Schwarz son
+    // epoch correctos; sin timeZone explicito un dispositivo con otra
+    // zona mostraba +1 h (9:08 siendo las 8:14).
+    var TZ = 'Europe/Madrid';
     function fechaCorta(t, rango) {
         var d = new Date(t);
-        if (rango === 'dia') return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-        if (rango === 'max' || rango === 'ano') return d.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
-        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+        if (rango === 'dia') return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+        if (rango === 'max' || rango === 'ano') return d.toLocaleDateString('es-ES', { month: 'short', year: 'numeric', timeZone: TZ });
+        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: TZ });
+    }
+    function fechaTooltip(t, rango) {
+        var d = new Date(t);
+        if (rango === 'dia') return d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
+        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
+    }
+    function svgVelas(velas, lineaCoste) {
+        var W = 640, H = 220, PX = 8, PR = 64, PT = 14, PB = 10;
+        var min = Math.min.apply(null, velas.map(function (v) { return v.l; }));
+        var max = Math.max.apply(null, velas.map(function (v) { return v.h; }));
+        if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
+        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+        var mg = (max - min) * 0.08; max += mg; min -= mg;
+        var paso = (W - PX - PR) / velas.length;
+        var ancho = Math.max(2, Math.min(26, paso * 0.62));
+        var x = function (i) { return PX + paso * (i + 0.5); };
+        var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
+        var rejilla = [0, 0.5, 1].map(function (f) {
+            var val = min + (max - min) * f, yy = y(val);
+            return '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) +
+                '" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>' +
+                '<text x="' + (W - PR + 6) + '" y="' + (yy + 4).toFixed(1) + '" fill="#64748b" font-size="11" font-weight="600">' +
+                Math.round(val).toLocaleString('es-ES') + ' €</text>';
+        }).join('');
+        var coste = lineaCoste
+            ? '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + y(lineaCoste).toFixed(1) + '" y2="' + y(lineaCoste).toFixed(1) +
+              '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>' +
+              '<text x="' + (W - PR) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="end">tu coste</text>'
+            : '';
+        var cuerpos = velas.map(function (v, i) {
+            var color = v.c >= v.o ? '#10b981' : '#f43f5e';
+            var yO = y(v.o), yC = y(v.c);
+            return '<line x1="' + x(i).toFixed(1) + '" x2="' + x(i).toFixed(1) + '" y1="' + y(v.h).toFixed(1) +
+                '" y2="' + y(v.l).toFixed(1) + '" stroke="' + color + '" stroke-width="1.6"/>' +
+                '<rect x="' + (x(i) - ancho / 2).toFixed(1) + '" y="' + Math.min(yO, yC).toFixed(1) +
+                '" width="' + ancho.toFixed(1) + '" height="' + Math.max(1.6, Math.abs(yC - yO)).toFixed(1) +
+                '" rx="1" fill="' + color + '"/>';
+        }).join('');
+        return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de velas de la inversión">' +
+            rejilla + coste + cuerpos +
+            '<line class="invtr-cursor" y1="' + PT + '" y2="' + (H - PB) + '" stroke="#94a3b8" stroke-width="1" opacity="0"/>' +
+            '<circle class="invtr-punto" r="4.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="2" opacity="0"/></svg>';
     }
 
     function panel() { return document.getElementById('panelInversionesTR'); }
@@ -374,6 +478,14 @@
                 esc(c.nombre) + '</button>';
         }).join('');
 
+        var toggleModo = ['linea', 'velas'].map(function (m) {
+            var activa = estado.modo === m;
+            return '<button type="button" data-modo="' + m + '" aria-pressed="' + activa + '" style="padding:6px 12px;border-radius:999px;border:1px solid ' +
+                (activa ? 'rgba(16,185,129,0.55)' : 'rgba(148,163,184,0.22)') + ';background:' +
+                (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
+                (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;">' +
+                (m === 'linea' ? 'Línea' : 'Velas') + '</button>';
+        }).join('');
         var rangos = RANGOS.map(function (r) {
             var activa = estado.rango === r.id;
             return '<button type="button" data-rango="' + r.id + '" style="flex:1;padding:7px 0;border-radius:9px;border:1px solid ' +
@@ -382,6 +494,7 @@
                 (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;">' + r.label + '</button>';
         }).join('');
 
+        if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango);
         var cuerpo;
         if (v.sinDatos || !v.serie || v.serie.length < 2) {
             var faltaCantidad = pos.some(function (p) { return p.isin && !p.cantidad; });
@@ -412,7 +525,10 @@
                 fmtSigno(varc.eur) + ' (' + (varc.eur > 0 ? '+' : '') +
                 varc.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div>' +
                 personal + notaMax +
-                '<div class="invtr-grafica" style="position:relative;">' + svgGrafica(v.serie, varc.sube, v.lineaCoste || 0) +
+                '<div class="invtr-grafica" style="position:relative;">' +
+                (estado.modo === 'velas' && v.velas && v.velas.length
+                    ? svgVelas(v.velas, v.lineaCoste || 0)
+                    : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0)) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
                 '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
                 '<span>' + fechaCorta(v.serie[0].t, estado.rango) + '</span>' +
@@ -421,8 +537,9 @@
 
         var fuente = '<div style="color:#64748b;font-size:11.5px;margin-top:8px;line-height:1.5;">' +
             'Lang &amp; Schwarz · precio medio en € · se consulta cada 30 s' +
-            (v.fechaPrecio ? ' · último precio ' + new Date(v.fechaPrecio).toLocaleString('es-ES',
-                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') +
+            (v.fechaPrecio ? ' · último precio ' + new Date(Math.min(v.fechaPrecio, Date.now())).toLocaleString('es-ES',
+                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '') +
+            (estado.modo === 'velas' ? ' · velas de ' + INTERVALO_VELA[estado.rango] + ' agregadas de precios reales' : '') +
             (v.parcial ? ' · incluye posiciones sin configurar a valor manual' : '') +
             (estado.error ? '<br><span style="color:#f59e0b;">' + esc(estado.error) + '</span>' : '') + '</div>';
 
@@ -434,6 +551,7 @@
             'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
             '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
             '<div style="display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none;">' + chips + '</div>' +
+            '<div style="display:flex;gap:6px;justify-content:flex-end;padding:2px 0 6px;">' + toggleModo + '</div>' +
             cuerpo +
             '<div style="display:flex;gap:6px;margin-top:12px;">' + rangos + '</div>' +
             fuente +
@@ -442,6 +560,13 @@
 
         el.querySelectorAll('[data-sel]').forEach(function (b) {
             b.addEventListener('click', function () { estado.seleccion = b.dataset.sel; pintar(); });
+        });
+        el.querySelectorAll('[data-modo]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                estado.modo = b.dataset.modo;
+                try { localStorage.setItem('invTR:modo', estado.modo); } catch (e) { /* sin persistencia */ }
+                pintar();
+            });
         });
         el.querySelectorAll('[data-rango]').forEach(function (b) {
             b.addEventListener('click', function () { estado.rango = b.dataset.rango; pintar(); });
@@ -494,27 +619,42 @@
     function enlazarTooltip(el, v) {
         var svg = el.querySelector('.invtr-svg');
         if (!svg || !v.serie || v.serie.length < 2) return;
+        var esVelas = estado.modo === 'velas' && v.velas && v.velas.length;
         var tooltip = el.querySelector('.invtr-tooltip');
         var cursor = svg.querySelector('.invtr-cursor');
         var punto = svg.querySelector('.invtr-punto');
-        var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
-        var vals = v.serie.map(function (p) { return p.v; });
+        var W = 640, H = 220, PX = 8, PT = 14, PB = 10, PR = esVelas ? 64 : PX;
+        var vals = esVelas
+            ? v.velas.reduce(function (a, c) { return a.concat([c.h, c.l]); }, [])
+            : v.serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (v.lineaCoste) { min = Math.min(min, v.lineaCoste); max = Math.max(max, v.lineaCoste); }
         if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
-        var mg = (max - min) * 0.1; max += mg; min -= mg;
+        var mg = (max - min) * (esVelas ? 0.08 : 0.1); max += mg; min -= mg;
         function mover(ev) {
             var rect = svg.getBoundingClientRect();
             var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
             var frac = (clientX - rect.left) / rect.width;
-            var i = Math.round(frac * (v.serie.length - 1));
-            i = Math.max(0, Math.min(v.serie.length - 1, i));
-            var p = v.serie[i];
-            var x = PX + (W - PX * 2) * (i / (v.serie.length - 1));
+            var n = esVelas ? v.velas.length : v.serie.length;
+            var i = esVelas
+                ? Math.floor(frac * n)
+                : Math.round(frac * (n - 1));
+            i = Math.max(0, Math.min(n - 1, i));
+            var p = esVelas ? { t: v.velas[i].t, v: v.velas[i].c } : v.serie[i];
+            var x = esVelas
+                ? PX + (W - PX - PR) * ((i + 0.5) / n)
+                : PX + (W - PX * 2) * (i / (n - 1));
             var y = PT + (H - PT - PB) * (1 - (p.v - min) / (max - min));
             cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.setAttribute('opacity', '0.6');
             punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('opacity', '1');
-            tooltip.textContent = fechaCorta(p.t, estado.rango) + ' · ' + fmt(p.v);
+            if (esVelas) {
+                var c = v.velas[i];
+                tooltip.innerHTML = fechaTooltip(c.t, estado.rango) + '<br>Apertura ' + fmt(c.o) +
+                    '<br>Máximo ' + fmt(c.h) + '<br>Mínimo ' + fmt(c.l) +
+                    '<br>Cierre ' + fmt(c.c);
+            } else {
+                tooltip.textContent = fechaTooltip(p.t, estado.rango) + ' · ' + fmt(p.v);
+            }
             tooltip.style.left = (x / W * 100) + '%';
             tooltip.style.top = (y / H * 100) + '%';
             tooltip.style.opacity = '1';
@@ -567,6 +707,7 @@
 
     window._inversionesTR = {
         serieRango: serieRango, combinar: combinar, variacion: variacion,
-        detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios
+        detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
+        velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar
     };
 })();
