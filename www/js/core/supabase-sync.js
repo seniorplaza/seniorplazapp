@@ -37,6 +37,7 @@
     let lastLocalSnapshotHash = '';
     let pendingLocalSync = false;
     let comprobandoNube = false;
+    let comprobandoDesde = 0;
     let syncLightState = 'unknown';
     let etapaSync = '';
     let reintentosRedSync = 0;
@@ -63,6 +64,20 @@
             btn.title = 'Copia de seguridad · ' + label;
             btn.setAttribute('aria-label', 'Copia de seguridad. ' + label);
         });
+        if (state === 'remote') {
+            // Azul infinito prohibido: si en 75 s no se ha aplicado ni
+            // ha dado error, se marca error y se reintenta la
+            // comprobacion (el poll tambien sigue cada 5 s).
+            syncLightTimer = setTimeout(function () {
+                if (syncLightState !== 'remote') return;
+                setStatus('error', 'La recepcion tarda demasiado',
+                    'No hubo respuesta completa de Supabase' +
+                    (etapaSync ? ' al ' + etapaSync : '') +
+                    '. Reintento automatico en curso; tus datos locales estan intactos.');
+                setSyncLight('error');
+                if (!applyingRemote) comprobarNube('watchdog-recepcion');
+            }, 75000);
+        }
         if (state === 'applied') {
             syncLightTimer = setTimeout(function () {
                 if (syncLightState === 'applied' && !pendingLocalSync && !syncInFlight) {
@@ -260,13 +275,26 @@
     function esperarSync(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
+    // Timeout duro para promesas del SDK: storage.download() y las
+    // lecturas PostgREST no aceptan AbortSignal en esta version, y una
+    // promesa colgada (lock de auth, conexion muerta) dejaba la
+    // lucecita azul "recibiendo" para siempre sin error ni reintento.
+    function conTimeoutSync(promesa, ms, etiqueta) {
+        return Promise.race([promesa, new Promise(function (_, rej) {
+            setTimeout(function () {
+                rej(new Error('timeout ' + (etiqueta || 'sync') + ' (' + Math.round(ms / 1000) + ' s)'));
+            }, ms);
+        })]);
+    }
     // Reintenta una llamada del SDK que devuelve {error} (o lanza).
-    async function llamadaConReintentosRed(fn, intentos) {
+    async function llamadaConReintentosRed(fn, intentos, timeoutMs) {
         var total = intentos || 3;
         var ultimoError = null;
         for (var i = 0; i < total; i++) {
             try {
-                var resultado = await fn();
+                var resultado = timeoutMs
+                    ? await conTimeoutSync(fn(), timeoutMs, etapaSync || 'red')
+                    : await fn();
                 if (!resultado || !resultado.error || !esErrorRedTransitorio(resultado.error)) {
                     return resultado;
                 }
@@ -1317,7 +1345,7 @@
                 .select('snapshot_hash, updated_at, updated_by, manifiesto:snapshot->__sp_parts_v1')
                 .eq('user_id', activeUser.id)
                 .maybeSingle();
-        });
+        }, 3, 15000);
         if (result.error) throw result.error;
         return result.data || null;
     }
@@ -1447,49 +1475,88 @@
         var tamano = parte.gz || parte.bytes || 0;
         etapaSync = 'descargar la parte ' + nombreParte +
             (tamano ? ' (' + Math.max(1, Math.round(tamano / 1024)) + ' KB)' : '');
+        // Timeout por intento segun tamano: una parte pequena no puede
+        // colgar la recepcion minutos; una grande tiene margen.
+        var timeoutParte = Math.min(60000, 15000 + Math.round(tamano / 1024) * 20);
         var bytes = null;
+        var ruta = parte.path.split('/').map(encodeURIComponent).join('/');
         try {
-            var r = await llamadaConReintentosRed(function () {
-                return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+            // Via principal REST directo con token y AbortController:
+            // el download() del SDK no tiene timeout y en el Chrome de
+            // David las descargas de partes se cortaban/colgaban,
+            // dejando la lucecita azul sin aplicar nada.
+            bytes = await llamadaConReintentosRed(async function () {
+                var sesion = await sesionLista();
+                if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
+                var resp = await fetchConTimeout(
+                    CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
+                        headers: { apikey: CONFIG.publishableKey,
+                            Authorization: 'Bearer ' + sesion.access_token },
+                        cache: 'no-store'
+                    }, timeoutParte);
+                if (resp.status === 401) {
+                    var renovada = await sesionLista(true);
+                    if (renovada && renovada.access_token &&
+                        renovada.access_token !== sesion.access_token) {
+                        resp = await fetchConTimeout(
+                            CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
+                                headers: { apikey: CONFIG.publishableKey,
+                                    Authorization: 'Bearer ' + renovada.access_token },
+                                cache: 'no-store'
+                            }, timeoutParte);
+                    }
+                }
+                if (!resp.ok) {
+                    var e = new Error('Storage HTTP ' + resp.status);
+                    e.status = resp.status;
+                    throw e;
+                }
+                return new Uint8Array(await resp.arrayBuffer());
             });
-            if (r.error) throw r.error;
-            bytes = new Uint8Array(await r.data.arrayBuffer());
         } catch (errorPrincipal) {
             // Respaldo por URL firmada: otra ruta HTTP para la misma
             // parte inmutable, con reintentos y sin cache.
-            var firmada = await llamadaConReintentosRed(async function () {
-                var sesion = await sesionLista();
-                if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
-                var ruta = parte.path.split('/').map(encodeURIComponent).join('/');
-                var respFirma = await fetchConTimeout(
-                    CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
-                        method: 'POST',
-                        headers: { apikey: CONFIG.publishableKey,
-                            Authorization: 'Bearer ' + sesion.access_token,
-                            'Content-Type': 'application/json' },
-                        body: JSON.stringify({ expiresIn: 3600 }),
-                        cache: 'no-store'
-                    }, 30000);
-                if (!respFirma.ok) {
-                    var eFirma = new Error('Storage HTTP ' + respFirma.status);
-                    eFirma.status = respFirma.status;
-                    throw eFirma;
-                }
-                var datosFirma = await respFirma.json();
-                var rutaFirmada = datosFirma && (datosFirma.signedURL || datosFirma.signedUrl);
-                if (!rutaFirmada) throw new Error('Supabase no devolvio URL firmada');
-                var resp = await fetchConTimeout(
-                    CONFIG.supabaseUrl + '/storage/v1' +
-                    (rutaFirmada.charAt(0) === '/' ? rutaFirmada : '/' + rutaFirmada),
-                    { cache: 'no-store' }, 60000);
-                if (!resp.ok) {
-                    var eDescarga = new Error('Storage HTTP ' + resp.status);
-                    eDescarga.status = resp.status;
-                    throw eDescarga;
-                }
-                return { data: await resp.arrayBuffer(), error: null };
-            });
-            bytes = new Uint8Array(firmada.data);
+            try {
+                var firmada = await llamadaConReintentosRed(async function () {
+                    var sesion = await sesionLista();
+                    if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
+                    var respFirma = await fetchConTimeout(
+                        CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
+                            method: 'POST',
+                            headers: { apikey: CONFIG.publishableKey,
+                                Authorization: 'Bearer ' + sesion.access_token,
+                                'Content-Type': 'application/json' },
+                            body: JSON.stringify({ expiresIn: 3600 }),
+                            cache: 'no-store'
+                        }, 20000);
+                    if (!respFirma.ok) {
+                        var eFirma = new Error('Storage HTTP ' + respFirma.status);
+                        eFirma.status = respFirma.status;
+                        throw eFirma;
+                    }
+                    var datosFirma = await respFirma.json();
+                    var rutaFirmada = datosFirma && (datosFirma.signedURL || datosFirma.signedUrl);
+                    if (!rutaFirmada) throw new Error('Supabase no devolvio URL firmada');
+                    var resp = await fetchConTimeout(
+                        CONFIG.supabaseUrl + '/storage/v1' +
+                        (rutaFirmada.charAt(0) === '/' ? rutaFirmada : '/' + rutaFirmada),
+                        { cache: 'no-store' }, timeoutParte);
+                    if (!resp.ok) {
+                        var eDescarga = new Error('Storage HTTP ' + resp.status);
+                        eDescarga.status = resp.status;
+                        throw eDescarga;
+                    }
+                    return { data: await resp.arrayBuffer(), error: null };
+                });
+                bytes = new Uint8Array(firmada.data);
+            } catch (errorFirmada) {
+                // Ultimo respaldo: SDK con timeout duro.
+                var r = await llamadaConReintentosRed(function () {
+                    return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
+                }, 2, timeoutParte);
+                if (r.error) throw r.error;
+                bytes = new Uint8Array(await r.data.arrayBuffer());
+            }
         }
         var texto = await descomprimirBytes(bytes);
         var hash = await sha256HexFromText(texto);
@@ -1498,41 +1565,85 @@
         cachePartesDescargadas.set(parte.path, valor);
         return valor;
     }
+    // ¿El valor local de una clave es exactamente la parte remota?
+    // Comparacion por hash de la parte; si local trae fotos grandes
+    // re-embebidas como data: y la parte guarda su sbasset://, se
+    // sustituyen por la ref conocida por huella antes de hashear.
+    async function valorLocalEsParte(valorLocal, parte) {
+        if (!parte || !parte.h) return false;
+        try {
+            if (await sha256HexFromText(JSON.stringify(
+                valorLocal === undefined ? null : valorLocal)) === parte.h) return true;
+            var clon = JSON.parse(JSON.stringify(
+                valorLocal === undefined ? null : valorLocal));
+            var pila = [clon];
+            var cambio = false;
+            while (pila.length) {
+                var actual = pila.pop();
+                if (!actual || typeof actual !== 'object') continue;
+                var entradas = Array.isArray(actual)
+                    ? actual.map(function (v, i) { return [i, v]; })
+                    : Object.entries(actual);
+                for (var i = 0; i < entradas.length; i++) {
+                    var v = entradas[i][1];
+                    if (isDataUrl(v) && v.length > 300000) {
+                        var ref = refPorHuella(activeUser.id, v);
+                        if (ref) { actual[entradas[i][0]] = ref; cambio = true; }
+                    } else if (v && typeof v === 'object') pila.push(v);
+                }
+            }
+            if (!cambio) return false;
+            return await sha256HexFromText(JSON.stringify(clon)) === parte.h;
+        } catch (e) { return false; }
+    }
     async function resolverSnapshotFila(fila) {
         if (!fila || !esManifiestoPartes(fila.snapshot)) return fila;
         var manifiesto = fila.snapshot.__sp_parts_v1;
         var parts = manifiesto.parts || {};
-        // Reutilizar en local las partes que no cambiaron desde la
-        // ultima sync de este dispositivo: solo baja lo cambiado.
+        var claves = Object.keys(parts);
+        // Reutilizar en local las partes que no cambiaron: antes se
+        // exigia que TODO el snapshot local coincidiera con el ultimo
+        // hash sincronizado; cualquier normalizacion al guardar
+        // (fecha, fotos re-embebidas) invalidaba la reutilizacion y
+        // la web descargaba TODAS las partes en serie para un cambio
+        // de un numero en la APK. Ahora se verifica parte a parte.
         var reutilizables = {};
         try {
-            var meta = loadMeta();
-            if (meta.lastParts && meta.lastLocalHash) {
-                var local = await readCurrentLocalSnapshot();
-                if (hasUsableSnapshot(local)) {
-                    var hashLocal = await computeLocalSnapshotHash(local);
-                    if (hashLocal === meta.lastLocalHash) {
-                        Object.keys(parts).forEach(function (k) {
-                            if (meta.lastParts[k] && meta.lastParts[k].h === parts[k].h &&
-                                Object.prototype.hasOwnProperty.call(local, k)) {
-                                reutilizables[k] = local[k];
-                            }
-                        });
+            var local = await readCurrentLocalSnapshot();
+            if (hasUsableSnapshot(local)) {
+                for (var r = 0; r < claves.length; r++) {
+                    var kr = claves[r];
+                    if (Object.prototype.hasOwnProperty.call(local, kr) &&
+                        await valorLocalEsParte(local[kr], parts[kr])) {
+                        reutilizables[kr] = local[kr];
                     }
                 }
             }
         } catch (e) { reutilizables = {}; }
         var snapshot = { fecha: manifiesto.fecha || fila.updated_at || new Date().toISOString() };
-        var claves = Object.keys(parts);
-        // Concurrencia 1: aplicar/restaurar si necesita las partes,
-        // pero descargarlas en paralelo saturaba la conexion y un
-        // corte dejaba Failed to fetch sin decir que parte era.
-        for (var i = 0; i < claves.length; i++) {
-            var clave = claves[i];
-            snapshot[clave] = Object.prototype.hasOwnProperty.call(reutilizables, clave)
-                ? reutilizables[clave]
-                : await descargarParte(parts[clave], clave);
+        var pendientes = claves.filter(function (k) {
+            return !Object.prototype.hasOwnProperty.call(reutilizables, k);
+        });
+        claves.forEach(function (k) {
+            if (Object.prototype.hasOwnProperty.call(reutilizables, k)) {
+                snapshot[k] = reutilizables[k];
+                cachePartesDescargadas.set(parts[k].path, reutilizables[k]);
+            }
+        });
+        // Solo bajan las partes cambiadas, con concurrencia 3 y
+        // timeout por parte: ni serie eterna ni saturar la conexion.
+        var indice = 0;
+        async function trabajadorParte() {
+            while (indice < pendientes.length) {
+                var clave = pendientes[indice++];
+                snapshot[clave] = await descargarParte(parts[clave], clave);
+            }
         }
+        var trabajadores = [];
+        for (var i = 0; i < Math.min(3, pendientes.length); i++) {
+            trabajadores.push(trabajadorParte());
+        }
+        await Promise.all(trabajadores);
         return Object.assign({}, fila, {
             snapshot: snapshot,
             _parts: parts,
@@ -1893,7 +2004,20 @@
         setStatus('syncing', 'Aplicando datos remotos...', 'Descargando cambios desde Supabase.');
 
         try {
-            const restoredSnapshot = await restoreSnapshotFromCloud(row.snapshot);
+            etapaSync = 'aplicar los cambios recibidos';
+            // Los datos se aplican y repintan YA: re-embebir assets
+            // grandes (sbasset:// -> data:) no puede bloquear la
+            // recepcion minutos con la lucecita azul. Si resuelven en
+            // 4 s se aplican embebidos; si no, se aplica con refs (la
+            // UI las resuelve al pintar) y el re-embebido sigue en
+            // segundo plano.
+            var promesaRestore = restoreSnapshotFromCloud(row.snapshot);
+            var restoredSnapshot = await Promise.race([
+                promesaRestore,
+                esperarSync(4000).then(function () { return null; })
+            ]);
+            var restoreEnSegundoPlano = !restoredSnapshot;
+            if (restoreEnSegundoPlano) restoredSnapshot = row.snapshot;
             await applySnapshotLocally(restoredSnapshot);
             lastSyncedHash = row.snapshot_hash || await sha256HexFromText(JSON.stringify(row.snapshot));
             lastSeenRemoteHash = lastSyncedHash;
@@ -1913,14 +2037,25 @@
                 lastRemoteFormat: row._formato || 'full',
                 lastPullReason: reason || 'remote'
             });
+            etapaSync = '';
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
             setSyncLight('applied');
+            if (restoreEnSegundoPlano) {
+                promesaRestore.then(function () { reembeberSbassetsLocales(); })
+                    .catch(function () {});
+                setTimeout(function () { reembeberSbassetsLocales(); }, 5000);
+            }
             if (reason && reason !== 'manual-pull' && reason !== 'restore-version' &&
                 reason.indexOf('initial-') !== 0) {
                 mostrarToastCambiosRecibidos();
             }
         } catch (error) {
-            setStatus('error', 'No pude aplicar la nube', friendlyErrorMessage(error));
+            // Nunca dejar la lucecita azul tras un fallo de recepcion.
+            setStatus('error', 'No pude aplicar la nube',
+                friendlyErrorMessage(error) + ' Reintento automatico en curso.');
+            setSyncLight('error');
+            lastSeenRemoteHash = '';
+            setTimeout(function () { comprobarNube('reintento-recepcion'); }, 5000);
         } finally {
             renderMeta();
             setTimeout(function () {
@@ -2208,6 +2343,11 @@
                 lastRemoteFormat: formatoNube,
                 lastPushReason: reason || 'auto'
             });
+            if (formatoNube === 'parts') {
+                Object.keys(infoPartes.parts).forEach(function (k) {
+                    cachePartesDescargadas.set(infoPartes.parts[k].path, cloudSnapshot[k]);
+                });
+            }
             setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
             setSyncLight(queuedSync ? 'pending' : 'synced');
             if (formatoNube === 'parts') limpiarPartesAntiguas(infoPartes);
@@ -2220,6 +2360,7 @@
             }
         } catch (error) {
             pendingLocalSync = true;
+            setSyncLight('error');
             if (esErrorRedTransitorio(error) && reintentosRedSync < 6) {
                 reintentosRedSync += 1;
                 var espera = Math.min(60000, 15000 * reintentosRedSync);
@@ -2276,7 +2417,10 @@
             }
             await applyRemoteRow(row, reason || 'manual-pull');
         } catch (error) {
-            setStatus('error', 'No pude leer la nube', friendlyErrorMessage(error));
+            setStatus('error', 'No pude leer la nube',
+                friendlyErrorMessage(error) + ' Reintento automatico en curso.');
+            setSyncLight('error');
+            setTimeout(function () { comprobarNube('reintento-recepcion'); }, 5000);
         }
     }
 
@@ -2435,7 +2579,11 @@
             setSyncLight(pendingLocalSync ? 'pending' : 'synced');
             if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
         } catch (error) {
-            setStatus('error', 'No pude arrancar la sincronizacion', friendlyErrorMessage(error));
+            setStatus('error', 'No pude arrancar la sincronizacion',
+                friendlyErrorMessage(error) + ' Reintento automatico en curso.');
+            setSyncLight('error');
+            initialSyncDone = true;
+            setTimeout(function () { comprobarNube('reintento-recepcion'); }, 5000);
         } finally {
             renderMeta();
             initialSyncRunning = false;
@@ -2451,7 +2599,16 @@
         if (row.snapshot_hash && row.snapshot_hash === lastSeenRemoteHash) return;
         lastSeenRemoteHash = row.snapshot_hash || '';
         setSyncLight('remote');
-        await applyRemoteRow(await resolverSnapshotFila(row), 'realtime');
+        try {
+            etapaSync = 'recibir los cambios de otro dispositivo';
+            await applyRemoteRow(await resolverSnapshotFila(row), 'realtime');
+        } catch (error) {
+            setStatus('error', 'No pude recibir los cambios',
+                friendlyErrorMessage(error) + ' Reintento automatico en curso.');
+            setSyncLight('error');
+            lastSeenRemoteHash = '';
+            setTimeout(function () { comprobarNube('reintento-recepcion'); }, 5000);
+        }
     }
 
     async function subscribeToRealtime() {
@@ -2758,22 +2915,56 @@
     }
 
     async function comprobarNube(reason) {
-        if (!activeUser || applyingRemote || syncInFlight || comprobandoNube) return;
+        if (!activeUser || applyingRemote || syncInFlight) return;
+        if (comprobandoNube) {
+            // Una comprobacion colgada no bloquea la recepcion para
+            // siempre: pasados 45 s se da por muerta y se reintenta
+            // (applyRemoteRow deduplica por hash si la vieja vuelve).
+            if (Date.now() - comprobandoDesde < 45000) return;
+            comprobandoNube = false;
+        }
         comprobandoNube = true;
+        comprobandoDesde = Date.now();
         try {
+            etapaSync = 'comprobar si hay cambios en la nube';
             var metaRow = await fetchRemoteMetaRow();
             if (metaRow && metaRow.snapshot_hash &&
                 metaRow.snapshot_hash !== lastSyncedHash &&
                 metaRow.updated_by !== getDeviceId()) {
                 setSyncLight('remote');
-                var row = await fetchRemoteSnapshotRow();
+                etapaSync = 'recibir los cambios de otro dispositivo';
+                var row;
+                if (metaRow.manifiesto && metaRow.manifiesto.parts) {
+                    // El manifiesto ligero ya trae las partes: no hace
+                    // falta descargar la fila completa otra vez.
+                    row = await resolverSnapshotFila({
+                        snapshot: { __sp_parts_v1: metaRow.manifiesto },
+                        snapshot_hash: metaRow.snapshot_hash,
+                        updated_at: metaRow.updated_at,
+                        updated_by: metaRow.updated_by
+                    });
+                } else {
+                    row = await fetchRemoteSnapshotRow();
+                }
                 if (row && row.snapshot) {
                     await applyRemoteRow(row, reason || 'auto-check');
                     return;
                 }
+                throw new Error('La nube no devolvio la copia recibida');
             }
+            etapaSync = '';
             if (pendingLocalSync) scheduleSync(reason || 'auto-check', 0);
-        } catch (e) { /* reintentara al guardar o al volver */ }
+            else if (syncLightState === 'remote' || syncLightState === 'error') {
+                setSyncLight('synced');
+            }
+        } catch (e) {
+            // Antes este catch tragaba el error y la lucecita se
+            // quedaba azul parpadeando sin actualizar ni avisar.
+            setStatus('error', 'No pude recibir los cambios',
+                friendlyErrorMessage(e) + ' Reintento automatico en curso.');
+            setSyncLight('error');
+            lastSeenRemoteHash = '';
+        }
         finally { comprobandoNube = false; }
     }
 
