@@ -818,6 +818,24 @@
     // repetidos. Antes el recorrido era en serie: N archivos grandes
     // eran N subidas/descargas una detras de otra en cada sync.
     async function transformarValores(snapshot, debeTransformar, transformar) {
+        // Escaneo previo sin clonar: si no hay nada que transformar
+        // (caso normal al subir: ningun data: grande nuevo), se evita
+        // clonar el snapshot entero (~10 MB) en cada subida.
+        const pilaEscaneo = [snapshot];
+        let hayTransformables = false;
+        while (pilaEscaneo.length && !hayTransformables) {
+            const actualEscaneo = pilaEscaneo.pop();
+            if (!actualEscaneo || typeof actualEscaneo !== 'object') continue;
+            const valores = Array.isArray(actualEscaneo)
+                ? actualEscaneo : Object.values(actualEscaneo);
+            for (let i = 0; i < valores.length; i += 1) {
+                if (debeTransformar(valores[i])) { hayTransformables = true; break; }
+                if (valores[i] && typeof valores[i] === 'object') {
+                    pilaEscaneo.push(valores[i]);
+                }
+            }
+        }
+        if (!hayTransformables) return snapshot;
         const clon = (typeof structuredClone === 'function')
             ? structuredClone(snapshot)
             : JSON.parse(JSON.stringify(snapshot));
@@ -1528,6 +1546,17 @@
     // cae al formato entero. Un cliente antiguo ve el manifiesto
     // como snapshot no usable y no aplica ni borra nada.
     const cachePartesDescargadas = new Map();
+    // Inline ya construido/recibido por hash de parte: una parte que
+    // no cambio no se vuelve a comprimir ni a pasar a base64 en cada
+    // subida. El formato y el contenido inline no cambian.
+    const cacheInlineB64 = new Map();
+    function recordarInlineB64(hash, b64) {
+        if (!hash || !b64) return;
+        cacheInlineB64.set(hash, b64);
+        while (cacheInlineB64.size > 40) {
+            cacheInlineB64.delete(cacheInlineB64.keys().next().value);
+        }
+    }
     // Transporte inline por PostgREST: las descargas GET de Storage
     // se cortan en los navegadores/red de David (Failed to fetch en
     // partes de 109-274 KB pese a Range, URL firmada y SDK), mientras
@@ -1564,19 +1593,23 @@
         var claves = Object.keys(cloudSnapshot).filter(function (k) { return k !== 'fecha'; }).sort();
         var parts = {};
         var totalBytes = 0;
-        for (var i = 0; i < claves.length; i++) {
-            var clave = claves[i];
+        // Hash de cada parte en paralelo (antes en serie: la suma de
+        // todos los SHA-256 del snapshot en cada subida).
+        var preparadas = await Promise.all(claves.map(async function (clave) {
             var valor = cloudSnapshot[clave] === undefined ? null : cloudSnapshot[clave];
             var texto = JSON.stringify(valor);
             var hash = await sha256HexFromText(texto);
-            var bytes = new TextEncoder().encode(texto).length;
-            totalBytes += bytes;
-            parts[clave] = {
-                h: hash,
-                path: carpetaPartes() + '/' + clave.replace(/[^a-zA-Z0-9_-]/g, '_') + '-' + hash + '.json.gz',
-                bytes: bytes
+            return { clave: clave, hash: hash,
+                bytes: new TextEncoder().encode(texto).length };
+        }));
+        preparadas.forEach(function (preparada) {
+            totalBytes += preparada.bytes;
+            parts[preparada.clave] = {
+                h: preparada.hash,
+                path: carpetaPartes() + '/' + preparada.clave.replace(/[^a-zA-Z0-9_-]/g, '_') + '-' + preparada.hash + '.json.gz',
+                bytes: preparada.bytes
             };
-        }
+        });
         var compuesto = claves.map(function (k) { return k + ':' + parts[k].h; }).join('|');
         var hashTotal = await sha256HexFromText('sp-parts-v1|' + compuesto);
         return { parts: parts, hash: hashTotal, totalBytes: totalBytes };
@@ -1620,17 +1653,21 @@
         if (cambiadas.length) {
             // Verificar que los objetos existen antes de apuntar el
             // manifiesto a ellos (misma regla que con las fotos).
-            var listado = await llamadaConReintentosRed(function () {
-                return client.storage.from(CONFIG.assetBucket)
-                    .list(carpetaPartes(), { limit: 1000 });
-            });
-            if (listado.error) throw listado.error;
-            var nombres = {};
-            (listado.data || []).forEach(function (o) { if (o) nombres[o.name] = true; });
-            for (var j = 0; j < cambiadas.length; j++) {
-                var nombre = info.parts[cambiadas[j]].path.split('/').pop();
-                if (!nombres[nombre]) throw new Error('Parte no verificada en el bucket: ' + cambiadas[j]);
-            }
+            // Verificacion por busqueda exacta de cada parte cambiada
+            // en paralelo, en vez de listar hasta 1000 objetos de la
+            // carpeta en cada subida.
+            await Promise.all(cambiadas.map(async function (claveCambiada) {
+                var nombre = info.parts[claveCambiada].path.split('/').pop();
+                var listado = await llamadaConReintentosRed(function () {
+                    return client.storage.from(CONFIG.assetBucket)
+                        .list(carpetaPartes(), { limit: 10, search: nombre });
+                });
+                if (listado.error) throw listado.error;
+                var existe = (listado.data || []).some(function (o) {
+                    return o && o.name === nombre;
+                });
+                if (!existe) throw new Error('Parte no verificada en el bucket: ' + claveCambiada);
+            }));
         }
         return { cambiadas: cambiadas, bytesSubidos: bytesSubidos };
     }
@@ -1790,34 +1827,67 @@
     async function construirInline(cloudSnapshot, info, cambiadas) {
         var claves = Object.keys(info.parts);
         var candidatas = [];
+        var porComprimir = [];
         for (var i = 0; i < claves.length; i++) {
             var clave = claves[i];
             var parte = info.parts[clave];
             delete parte.inl;
-            var gz = parte._gzBytes || null;
-            if (!gz) {
-                if (parte.gz && parte.gz > INLINE_MAX_GZ) continue;
-                if (!parte.gz && parte.bytes > 2500000) continue;
-                try {
-                    gz = await comprimirTexto(JSON.stringify(
-                        cloudSnapshot[clave] === undefined
-                            ? null : cloudSnapshot[clave]));
-                } catch (e) { gz = null; }
-                if (!gz) continue;
-                parte.gz = gz.length;
+            var cambiada = (cambiadas || []).indexOf(clave) !== -1;
+            var b64Cache = cacheInlineB64.get(parte.h);
+            if (b64Cache && !parte._gzBytes) {
+                candidatas.push({ clave: clave, b64: b64Cache,
+                    gzLength: Math.floor(b64Cache.length * 3 / 4),
+                    cambiada: cambiada });
+                continue;
             }
-            if (gz.length > INLINE_MAX_GZ) continue;
-            candidatas.push({ clave: clave, gz: gz,
-                cambiada: (cambiadas || []).indexOf(clave) !== -1 });
+            var gz = parte._gzBytes || null;
+            if (gz) {
+                if (gz.length <= INLINE_MAX_GZ) {
+                    candidatas.push({ clave: clave, gz: gz,
+                        gzLength: gz.length, cambiada: cambiada });
+                }
+                continue;
+            }
+            if (parte.gz && parte.gz > INLINE_MAX_GZ) continue;
+            if (!parte.gz && parte.bytes > 2500000) continue;
+            porComprimir.push({ clave: clave, cambiada: cambiada });
         }
+        // Gzip de las partes sin cache en paralelo (antes en serie:
+        // todas las partes pequenas se recomprimian una tras otra en
+        // cada subida aunque no hubieran cambiado).
+        var indiceCompresion = 0;
+        async function trabajadorCompresion() {
+            while (indiceCompresion < porComprimir.length) {
+                var pendiente = porComprimir[indiceCompresion++];
+                var partePendiente = info.parts[pendiente.clave];
+                var gzPendiente = null;
+                try {
+                    gzPendiente = await comprimirTexto(JSON.stringify(
+                        cloudSnapshot[pendiente.clave] === undefined
+                            ? null : cloudSnapshot[pendiente.clave]));
+                } catch (e) { gzPendiente = null; }
+                if (!gzPendiente) continue;
+                partePendiente.gz = gzPendiente.length;
+                if (gzPendiente.length > INLINE_MAX_GZ) continue;
+                candidatas.push({ clave: pendiente.clave, gz: gzPendiente,
+                    gzLength: gzPendiente.length,
+                    cambiada: pendiente.cambiada });
+            }
+        }
+        var trabajadoresCompresion = [];
+        for (var t = 0; t < Math.min(4, porComprimir.length); t++) {
+            trabajadoresCompresion.push(trabajadorCompresion());
+        }
+        await Promise.all(trabajadoresCompresion);
         candidatas.sort(function (a, b) {
             if (a.cambiada !== b.cambiada) return a.cambiada ? -1 : 1;
-            return a.gz.length - b.gz.length;
+            return a.gzLength - b.gzLength;
         });
         var inline = {};
         var usado = 0;
         candidatas.forEach(function (c) {
-            var b64 = bytesABase64(c.gz);
+            var b64 = c.b64 || bytesABase64(c.gz);
+            recordarInlineB64(info.parts[c.clave].h, b64);
             if (usado + b64.length > INLINE_PRESUPUESTO_B64) return;
             inline[c.clave] = b64;
             info.parts[c.clave].inl = 1;
@@ -1879,6 +1949,7 @@
         if (parte.h && hash !== parte.h) return undefined;
         var valor = JSON.parse(texto);
         cachePartesDescargadas.set(parte.path, valor);
+        recordarInlineB64(parte.h, b64);
         return valor;
     }
     async function limpiarPartesAntiguas(info) {
@@ -2317,6 +2388,11 @@
                 return;
             }
 
+            // Metadatos remotos en paralelo con el trabajo local
+            // (hash, serializar, preparar partes): antes la lectura
+            // esperaba a todo eso y sumaba su latencia al final.
+            const promesaMetaRemota = fetchRemoteMetaRow();
+            promesaMetaRemota.catch(function () {});
             const localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
@@ -2341,7 +2417,7 @@
             // anterior, resolver un conflicto o confirmar un vaciado
             // drastico (o la primera vez, para conocer el tamano remoto).
             etapaSync = 'leer el estado de la nube';
-            const remoteMeta = await fetchRemoteMetaRow();
+            const remoteMeta = await promesaMetaRemota;
             const manifiestoRemoto = remoteMeta && remoteMeta.manifiesto &&
                 remoteMeta.manifiesto.parts ? remoteMeta.manifiesto : null;
             let remoteHash = remoteMeta && remoteMeta.snapshot_hash
