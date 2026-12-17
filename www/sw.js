@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261217-sync-manifiesto1';
+const VERSION = '20261217-sync-version-manifiesto1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -64,7 +64,7 @@ const SHELL = [
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
     'js/core/operaciones-filtro-accordion.js?v=20261210-cache1',
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
-    'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-manifiesto1',
+    'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-version-manifiesto1',
     'js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local2',
     'js/features/agenda/agenda-core-flujos.js?v=20261210-lazy',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
@@ -83,7 +83,7 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261213-catalogos3',
-    'js/core/supabase-sync.js?v=20261217-sync-manifiesto1',
+    'js/core/supabase-sync.js?v=20261217-sync-version-manifiesto1',
     'js/features/horario/horario-laboral.js?v=20261212-otros2',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',
