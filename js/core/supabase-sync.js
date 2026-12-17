@@ -1148,8 +1148,9 @@
 
     // ===== Historial de versiones (bucket privado app-assets) =====
     // Antes de sobrescribir la nube se archiva la version anterior en
-    // <userId>/versiones/<fecha>-<hash>.json.gz . Poda: 12 recientes +
-    // 1 por dia hasta 30 dias (max 40), comprimidas: no ocupan apenas.
+    // <userId>/versiones/<fecha>-<hash>.json.gz . Poda drastica:
+    // maximo 10 en total (5 recientes + 1 por dia de los ultimos
+    // 5 dias, sin duplicar). Nunca se borra la mas reciente.
     function contarContenido(snapshot) {
         if (!snapshot || typeof snapshot !== 'object') return 0;
         var total = 0;
@@ -1188,25 +1189,35 @@
         if (r.error) throw r.error;
         return (r.data || []).filter(function (o) { return o && /\.json(\.gz)?$/.test(o.name); });
     }
-    async function podarVersiones() {
-        try {
-            var lista = await listarVersiones(); // desc por nombre=fecha
-            var conservar = {}, dias = {};
-            lista.forEach(function (o, i) {
-                var dia = o.name.slice(0, 10);
-                if (i < 12 || !dias[dia]) conservar[o.name] = true;
-                dias[dia] = true;
-            });
-            var sobran = lista.filter(function (o) { return !conservar[o.name]; })
-                .slice(0, Math.max(0, lista.length - 40) + 100)
-                .map(function (o) { return carpetaVersiones() + '/' + o.name; });
-            // nunca mas de 40 en total
-            var quedan = lista.filter(function (o) { return conservar[o.name]; });
-            if (quedan.length > 40) {
-                sobran = sobran.concat(quedan.slice(40).map(function (o) { return carpetaVersiones() + '/' + o.name; }));
+    function seleccionarVersionesConservar(lista) {
+        var conservar = {}, dias = {};
+        var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+        lista.forEach(function (o, i) {
+            if (i < 5) { conservar[o.name] = true; dias[o.name.slice(0, 10)] = true; }
+        });
+        lista.forEach(function (o) {
+            if (Object.keys(conservar).length >= 10 || conservar[o.name]) return;
+            var dia = o.name.slice(0, 10);
+            var fecha = new Date(dia + 'T00:00:00');
+            var edadDias = Math.floor((hoy - fecha) / 86400000);
+            if (!dias[dia] && edadDias >= 0 && edadDias < 5) {
+                conservar[o.name] = true; dias[dia] = true;
             }
-            if (sobran.length) await getSupabaseClient().storage.from(CONFIG.assetBucket).remove(sobran);
-        } catch (e) { /* poda best-effort */ }
+        });
+        return lista.filter(function (o) { return conservar[o.name]; }).slice(0, 10);
+    }
+    async function podarVersiones() {
+        var lista = await listarVersiones(); // desc por nombre=fecha
+        var quedan = seleccionarVersionesConservar(lista);
+        var nombres = {};
+        quedan.forEach(function (o) { nombres[o.name] = true; });
+        var sobran = lista.filter(function (o) { return !nombres[o.name]; })
+            .map(function (o) { return carpetaVersiones() + '/' + o.name; });
+        if (sobran.length) {
+            var r = await getSupabaseClient().storage.from(CONFIG.assetBucket).remove(sobran);
+            if (r && r.error) throw r.error;
+        }
+        return quedan;
     }
     async function archivarVersion(snapshot, hash, forzar) {
         if (!activeUser || !snapshot || !hasUsableSnapshot(snapshot)) return false;
@@ -1224,7 +1235,7 @@
             });
         if (r.error) throw r.error;
         saveMeta({ lastVersionAt: Date.now(), lastArchivedHash: hash || '' });
-        podarVersiones();
+        try { await podarVersiones(); } catch (e) { /* poda best-effort tras archivar */ }
         return true;
     }
     async function restaurarVersion(nombre) {
@@ -1264,13 +1275,13 @@
         caja.style.display = '';
         caja.innerHTML = '<div style="color:#94a3b8;font-size:11px;">Cargando versiones...</div>';
         try {
-            var lista = await listarVersiones();
+            var lista = await podarVersiones();
             if (!lista.length) {
                 caja.innerHTML = '<div style="color:#94a3b8;font-size:11px;">Todavia no hay versiones guardadas. Se crea una al sincronizar cambios.</div>';
                 return;
             }
-            caja.innerHTML = '';
-            lista.slice(0, 20).forEach(function (o) {
+            caja.innerHTML = '<div style="color:#94a3b8;font-size:11px;font-weight:700;padding-bottom:4px;">' + lista.length + '/10 versiones guardadas (máximo 10)</div>';
+            lista.slice(0, 10).forEach(function (o) {
                 var fila = document.createElement('div');
                 fila.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,0.06);';
                 var fecha = o.name.slice(0, 10) + ' ' + o.name.slice(11, 16).replace('-', ':');
