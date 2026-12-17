@@ -51,3 +51,20 @@
 }
 .backup-copia-item:last-child { border-bottom:none; }
 
+
+/* Lucecita de sincronización sobre copias (PC) y a la izquierda del
+   calendario (móvil/APK, absoluta: no desplaza la cabecera). */
+.cloud-sync-dot{position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:#94a3b8;border:2px solid rgba(2,6,23,.9);box-shadow:0 0 0 1px rgba(255,255,255,.25);pointer-events:none;z-index:3}
+.cloud-sync-dot[data-state="pending"]{background:#f59e0b;animation:cloudSyncDotPulse 1s ease-in-out infinite}
+.cloud-sync-dot[data-state="synced"]{background:#22c55e}
+.cloud-sync-dot[data-state="remote"]{background:#38bdf8;animation:cloudSyncDotPulse .8s ease-in-out infinite}
+.cloud-sync-dot[data-state="applied"]{background:#4ade80;box-shadow:0 0 10px 3px rgba(74,222,128,.75)}
+.cloud-sync-dot[data-state="error"]{background:#ef4444;box-shadow:0 0 8px 2px rgba(239,68,68,.55)}
+.cloud-sync-dot-mobile{left:-7px;right:auto;top:50%;transform:translateY(-50%)}
+.cloud-sync-dot-menu{position:relative;top:auto;right:auto;margin-left:auto;flex-shrink:0}
+@keyframes cloudSyncDotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
+.cloud-sync-dot-mobile[data-state="pending"],.cloud-sync-dot-mobile[data-state="remote"]{animation-name:cloudSyncDotPulseMobile}
+@keyframes cloudSyncDotPulseMobile{0%,100%{opacity:1;transform:translateY(-50%) scale(1)}50%{opacity:.45;transform:translateY(-50%) scale(.78)}}
+#cloudSyncToast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,12px);z-index:9999;background:rgba(8,47,73,.94);color:#e0f2fe;border:1px solid rgba(56,189,248,.45);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+#cloudSyncToast.visible{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.cloud-sync-dot{animation:none!important}}
