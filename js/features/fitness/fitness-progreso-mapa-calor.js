@@ -41,11 +41,13 @@
         var lunesActual = lunesDe(hoy);
         var inicio = new Date(lunesActual); inicio.setDate(inicio.getDate() - 51 * 7);
 
+        var esNativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        var mostrarNumeros = !esNativo && window.innerWidth > 640;
         var dias = 0, esteMes = 0, celdas = '';
         for (var w = 0; w < 52; w++) {
             var numSemana = 52 - w;
             celdas += '<div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;">'
-                + '<div aria-hidden="true" style="height:12px;line-height:12px;text-align:center;font-size:8px;font-weight:' + (numSemana === 1 ? '800' : '600') + ';color:' + (numSemana === 1 ? '#10b981' : '#64748b') + ';">' + numSemana + '</div>';
+                + (mostrarNumeros ? '<div data-semana-numero aria-hidden="true" style="height:12px;line-height:12px;text-align:center;font-size:8px;font-weight:' + (numSemana === 1 ? '800' : '600') + ';color:' + (numSemana === 1 ? '#10b981' : '#64748b') + ';">' + numSemana + '</div>' : '');
             for (var d = 0; d < 7; d++) {
                 var fecha = new Date(inicio); fecha.setDate(inicio.getDate() + w * 7 + d);
                 var k = clave(fecha), futuro = fecha > hoy;
@@ -134,6 +136,14 @@
             if (sec.classList.contains('active') && firma(window._gymSesionesHistorial || {}) !== _firma) render();
         }, 2000);
     }
+    var _resizeTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(_resizeTimer);
+        _resizeTimer = setTimeout(function () {
+            var sec = document.getElementById('fitness-progreso');
+            if (sec && sec.classList.contains('active')) render();
+        }, 150);
+    });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vigilar);
     else vigilar();
     window._renderMapaCalorEntrenos = render;
