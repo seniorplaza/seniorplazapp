@@ -254,6 +254,17 @@
         if (dias) return { desde: ahora - dias * 86400000, hasta: ahora };
         return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
     }
+    // Escala vertical simetrica centrada en la referencia (cierre
+    // anterior en Dia, inicio del periodo en el resto): la referencia
+    // queda en la linea media horizontal, subida arriba y bajada abajo,
+    // con margen para percibir la magnitud sin pegarse a los bordes.
+    function escalaSimetrica(min, max, base, extra) {
+        if (!base) return { min: min, max: max };
+        var dev = Math.max(Math.abs(max - base), Math.abs(base - min),
+            extra ? Math.abs(extra - base) : 0);
+        dev = Math.max(dev * 1.3, Math.abs(base) * 0.0015, 0.5);
+        return { min: base - dev, max: base + dev };
+    }
     function fraccionEnDominio(t, dominio) {
         var f = (t - dominio.desde) / Math.max(1, dominio.hasta - dominio.desde);
         return Math.max(0, Math.min(1, f));
@@ -401,14 +412,17 @@
     }
 
     // ---------- Pintado ----------
-    function svgGrafica(serie, sube, lineaCoste, dominio, baseRef) {
+    function svgGrafica(serie, sube, lineaCoste, dominio, baseRef, etiquetaRef) {
         var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
         var vals = serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
         if (baseRef) { min = Math.min(min, baseRef); max = Math.max(max, baseRef); }
-        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
-        var mg = (max - min) * 0.1; max += mg; min -= mg;
+        if (baseRef) { var esc1 = escalaSimetrica(min, max, baseRef, lineaCoste); min = esc1.min; max = esc1.max; }
+        else {
+            if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+            var mg = (max - min) * 0.1; max += mg; min -= mg;
+        }
         var x = function (i) {
             return PX + (W - PX * 2) * (dominio ? fraccionEnDominio(serie[i].t, dominio)
                 : (serie.length === 1 ? 0.5 : i / (serie.length - 1)));
@@ -427,7 +441,7 @@
         var ref = baseRef
             ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
               '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
-              '<text x="' + (W - PX) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">cierre anterior</text>'
+              '<text x="' + (W - PX) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
             : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de la inversión">' +
             '<defs><linearGradient id="invtrGrad" x1="0" y1="0" x2="0" y2="1">' +
@@ -455,14 +469,17 @@
         if (rango === 'dia') return d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
         return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
     }
-    function svgVelas(velas, lineaCoste, dominio, baseRef) {
+    function svgVelas(velas, lineaCoste, dominio, baseRef, etiquetaRef) {
         var W = 640, H = 220, PX = 8, PR = 64, PT = 14, PB = 10;
         var min = Math.min.apply(null, velas.map(function (v) { return v.l; }));
         var max = Math.max.apply(null, velas.map(function (v) { return v.h; }));
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
         if (baseRef) { min = Math.min(min, baseRef); max = Math.max(max, baseRef); }
-        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
-        var mg = (max - min) * 0.08; max += mg; min -= mg;
+        if (baseRef) { var esc2 = escalaSimetrica(min, max, baseRef, lineaCoste); min = esc2.min; max = esc2.max; }
+        else {
+            if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+            var mg = (max - min) * 0.08; max += mg; min -= mg;
+        }
         var durVela = velas.length > 1 ? Math.max(60000, velas[1].t - velas[0].t) : 900000;
         var paso = dominio
             ? (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde)
@@ -498,7 +515,7 @@
         var refV = baseRef
             ? '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
               '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
-              '<text x="' + (W - PR) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">cierre anterior</text>'
+              '<text x="' + (W - PR) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
             : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de velas de la inversión">' +
             rejilla + refV + coste + cuerpos +
@@ -577,8 +594,8 @@
                 personal + notaMax +
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
-                    ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, estado.rango === 'dia' ? v.base : 0)
-                    : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0, v.dominio, estado.rango === 'dia' ? v.base : 0)) +
+                    ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')
+                    : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
                 '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
                 (estado.rango === 'dia' && v.dominio
@@ -684,9 +701,12 @@
             : v.serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (v.lineaCoste) { min = Math.min(min, v.lineaCoste); max = Math.max(max, v.lineaCoste); }
-        if (estado.rango === 'dia' && v.base) { min = Math.min(min, v.base); max = Math.max(max, v.base); }
-        if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
-        var mg = (max - min) * (esVelas ? 0.08 : 0.1); max += mg; min -= mg;
+        if (v.base) { min = Math.min(min, v.base); max = Math.max(max, v.base); }
+        if (v.base) { var esc3 = escalaSimetrica(min, max, v.base, v.lineaCoste); min = esc3.min; max = esc3.max; }
+        else {
+            if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
+            var mg = (max - min) * (esVelas ? 0.08 : 0.1); max += mg; min -= mg;
+        }
         function mover(ev) {
             var rect = svg.getBoundingClientRect();
             var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
@@ -776,6 +796,6 @@
         serieRango: serieRango, combinar: combinar, variacion: variacion,
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
-        dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio
+        dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica
     };
 })();
