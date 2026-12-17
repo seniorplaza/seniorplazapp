@@ -38,6 +38,8 @@
     let pendingLocalSync = false;
     let comprobandoNube = false;
     let comprobandoDesde = 0;
+    let fallosRecepcion = 0;
+    let recepcionNoAntesDe = 0;
     let syncLightState = 'unknown';
     let etapaSync = '';
     let reintentosRedSync = 0;
@@ -303,7 +305,7 @@
                 if (!esErrorRedTransitorio(error)) throw error;
                 ultimoError = error;
             }
-            if (i < total - 1) await esperarSync(700 * Math.pow(2, i));
+            if (i < total - 1) await esperarSync(1200 * Math.pow(2, i));
         }
         throw ultimoError || new Error('Failed to fetch');
     }
@@ -950,7 +952,7 @@
         return fetch(url, opts);
     }
 
-    // Descarga de objetos Storage en trozos Range de 64 KB.
+    // Descarga de objetos Storage en trozos Range de 32 KB.
     // En los navegadores de David, bajar de una vez una parte de
     // ~274 KB cortaba con Failed to fetch en las tres vias antiguas,
     // aunque REST/CORS respondian. Ademas la via REST usaba
@@ -959,7 +961,7 @@
     // se reintenta y se reanuda desde el offset ya recibido; si el
     // servidor ignora Range y devuelve 200 entero, tambien vale.
     // Compatibilidad total: las partes .gz ya guardadas no cambian.
-    const TAMANO_TROZO_STORAGE = 65536;
+    const TAMANO_TROZO_STORAGE = 32768;
     function rutaStorageCodificada(path) {
         return String(path || '').split('/').map(encodeURIComponent).join('/');
     }
@@ -975,7 +977,7 @@
                 Range: 'bytes=' + inicio + '-' + fin
             }),
             cache: 'no-store'
-        }, 20000);
+        }, 30000);
         if (resp.status === 416) {
             var cr416 = parseContentRange(
                 resp.headers && resp.headers.get
@@ -1079,7 +1081,7 @@
             try {
                 resultado = await llamadaConReintentosRed(function () {
                     return trozoAutenticado(inicio, fin);
-                }, 3);
+                }, 4);
             } catch (errorAutenticado) {
                 ultimoError = errorAutenticado;
                 if (errorAutenticado && errorAutenticado.status === 416 &&
@@ -1540,6 +1542,33 @@
     // cae al formato entero. Un cliente antiguo ve el manifiesto
     // como snapshot no usable y no aplica ni borra nada.
     const cachePartesDescargadas = new Map();
+    // Transporte inline por PostgREST: las descargas GET de Storage
+    // se cortan en los navegadores/red de David (Failed to fetch en
+    // partes de 109-274 KB pese a Range, URL firmada y SDK), mientras
+    // que PostgREST (metadatos, manifiesto, escritura) responde y la
+    // SUBIDA a Storage desde APK/PC funciona. Por eso las partes
+    // pequenas viajan tambien dentro de la propia fila, en
+    // snapshot.__sp_inline_v1 como gzip en base64, y el receptor las
+    // lee con un select JSON ligero sin tocar Storage. Storage sigue
+    // siendo la copia de las partes grandes y del historial.
+    const INLINE_MAX_GZ = 393216;       // 384 KB gzip por parte
+    const INLINE_PRESUPUESTO_B64 = 983040; // 960 KB base64 en la fila
+    function bytesABase64(bytes) {
+        var binario = '';
+        for (var i = 0; i < bytes.length; i += 0x8000) {
+            binario += String.fromCharCode.apply(null,
+                bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(binario);
+    }
+    function base64ABytes(b64) {
+        var binario = atob(String(b64 || ''));
+        var bytes = new Uint8Array(binario.length);
+        for (var i = 0; i < binario.length; i++) {
+            bytes[i] = binario.charCodeAt(i);
+        }
+        return bytes;
+    }
     function esManifiestoPartes(snapshot) {
         return !!(snapshot && typeof snapshot === 'object' &&
             snapshot.__sp_parts_v1 && snapshot.__sp_parts_v1.parts);
@@ -1590,6 +1619,7 @@
                 var gz = await comprimirTexto(JSON.stringify(valor));
                 if (!gz) throw new Error('CompressionStream no disponible');
                 parte.gz = gz.length;
+                parte._gzBytes = gz;
                 var r = await llamadaConReintentosRed(function () {
                     return client.storage.from(CONFIG.assetBucket)
                         .upload(parte.path, gz, { contentType: 'application/gzip', upsert: true });
@@ -1625,7 +1655,7 @@
         var etiquetaBase = 'descargar la parte ' + nombreParte +
             (tamano ? ' (' + Math.max(1, Math.round(tamano / 1024)) + ' KB)' : '');
         etapaSync = etiquetaBase;
-        // Range de 64 KB reanudable sobre la parte .gz ya guardada:
+        // Range de 32 KB reanudable sobre la parte .gz ya guardada:
         // compatible con partes existentes de 274 KB sin migrar nada.
         // Solo se da por buena tras descomprimir y verificar el hash.
         var bytes = await descargarObjetoStorage(parte.path, {
@@ -1711,8 +1741,41 @@
                 cachePartesDescargadas.set(parts[k].path, reutilizables[k]);
             }
         });
-        // Solo bajan las partes cambiadas, con concurrencia 3 y
-        // timeout por parte: ni serie eterna ni saturar la conexion.
+        // Primero las pendientes que viajan inline en la fila: un
+        // solo select PostgREST y cero descargas Storage.
+        var conInline = pendientes.filter(function (k) {
+            return parts[k] && parts[k].inl;
+        });
+        if (conInline.length) {
+            try {
+                // Si la fila ya trae el inline (realtime o lectura
+                // completa), no pedirlo otra vez.
+                var inline = fila.snapshot.__sp_inline_v1 ||
+                    await llamadaConReintentosRed(
+                        function () { return fetchInlinePartes(); }, 3);
+                for (var ci = 0; ci < conInline.length; ci++) {
+                    var ck = conInline[ci];
+                    try {
+                        var valorInline = await valorDesdeInline(
+                            parts[ck], ck, inline);
+                        if (valorInline !== undefined) {
+                            snapshot[ck] = valorInline;
+                        }
+                    } catch (e) { /* esa parte ira por Storage */ }
+                }
+                pendientes = pendientes.filter(function (k) {
+                    return !Object.prototype.hasOwnProperty.call(snapshot, k);
+                });
+            } catch (e) {
+                // Sin inline se sigue por Storage como antes.
+            }
+        }
+        // Solo bajan las partes cambiadas, DE UNA EN UNA: con
+        // concurrencia 3 y el poll reintentando cada 5 s, la web
+        // movil de David saturaba su propia conexion y cada parte
+        // cortaba con Failed to fetch (finanzasData si, cuentas no).
+        // Las partes pequenas llegan inline por PostgREST (abajo);
+        // Storage queda para las grandes, sin competencia.
         var indice = 0;
         async function trabajadorParte() {
             while (indice < pendientes.length) {
@@ -1721,7 +1784,7 @@
             }
         }
         var trabajadores = [];
-        for (var i = 0; i < Math.min(3, pendientes.length); i++) {
+        for (var i = 0; i < Math.min(1, pendientes.length); i++) {
             trabajadores.push(trabajadorParte());
         }
         await Promise.all(trabajadores);
@@ -1732,14 +1795,105 @@
             _contentCount: manifiesto.contentCount
         });
     }
-    function manifiestoDesdeInfo(info, cloudSnapshot) {
-        return { __sp_parts_v1: {
+    // Elige que partes viajan inline en la fila: primero las que
+    // acaban de cambiar (lo que el otro dispositivo va a pedir ya),
+    // despues las demas de menor a mayor, hasta el presupuesto.
+    // Asi un receptor atrasado tambien resuelve sin Storage las
+    // partes pequenas que le faltan. Marca parte.inl=1 en el
+    // manifiesto para que el receptor sepa que puede pedirlas.
+    async function construirInline(cloudSnapshot, info, cambiadas) {
+        var claves = Object.keys(info.parts);
+        var candidatas = [];
+        for (var i = 0; i < claves.length; i++) {
+            var clave = claves[i];
+            var parte = info.parts[clave];
+            delete parte.inl;
+            var gz = parte._gzBytes || null;
+            if (!gz) {
+                if (parte.gz && parte.gz > INLINE_MAX_GZ) continue;
+                if (!parte.gz && parte.bytes > 2500000) continue;
+                try {
+                    gz = await comprimirTexto(JSON.stringify(
+                        cloudSnapshot[clave] === undefined
+                            ? null : cloudSnapshot[clave]));
+                } catch (e) { gz = null; }
+                if (!gz) continue;
+                parte.gz = gz.length;
+            }
+            if (gz.length > INLINE_MAX_GZ) continue;
+            candidatas.push({ clave: clave, gz: gz,
+                cambiada: (cambiadas || []).indexOf(clave) !== -1 });
+        }
+        candidatas.sort(function (a, b) {
+            if (a.cambiada !== b.cambiada) return a.cambiada ? -1 : 1;
+            return a.gz.length - b.gz.length;
+        });
+        var inline = {};
+        var usado = 0;
+        candidatas.forEach(function (c) {
+            var b64 = bytesABase64(c.gz);
+            if (usado + b64.length > INLINE_PRESUPUESTO_B64) return;
+            inline[c.clave] = b64;
+            info.parts[c.clave].inl = 1;
+            usado += b64.length;
+        });
+        claves.forEach(function (k) { delete info.parts[k]._gzBytes; });
+        return inline;
+    }
+    function manifiestoDesdeInfo(info, cloudSnapshot, inline) {
+        var salida = { __sp_parts_v1: {
             version: 1,
             fecha: cloudSnapshot.fecha || new Date().toISOString(),
             hash: info.hash,
             contentCount: contarContenido(cloudSnapshot),
             parts: info.parts
         } };
+        if (inline && Object.keys(inline).length) {
+            salida.__sp_inline_v1 = inline;
+        }
+        return salida;
+    }
+    // Lee las partes inline de la fila por PostgREST (la via que si
+    // responde en sus navegadores) sin bajar la fila entera: el
+    // operador JSON extrae solo __sp_inline_v1.
+    async function fetchInlinePartes() {
+        var sesion = await sesionLista();
+        if (!sesion || !sesion.access_token) return null;
+        var url = CONFIG.supabaseUrl + '/rest/v1/' + CONFIG.snapshotTable +
+            '?select=inline:snapshot->__sp_inline_v1' +
+            '&user_id=eq.' + encodeURIComponent(activeUser.id);
+        async function pedir(token) {
+            return fetchConTimeout(url, {
+                headers: { apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + token,
+                    Accept: 'application/json' },
+                cache: 'no-store'
+            }, 30000);
+        }
+        var resp = await pedir(sesion.access_token);
+        if (resp.status === 401) {
+            var renovada = await sesionLista(true);
+            if (renovada && renovada.access_token &&
+                renovada.access_token !== sesion.access_token) {
+                resp = await pedir(renovada.access_token);
+            }
+        }
+        if (!resp.ok) throw new Error('Supabase HTTP ' + resp.status);
+        var datos = await resp.json();
+        var fila = Array.isArray(datos) ? datos[0] : datos;
+        return fila && fila.inline && typeof fila.inline === 'object'
+            ? fila.inline : null;
+    }
+    async function valorDesdeInline(parte, clave, inline) {
+        var b64 = inline && inline[clave];
+        if (!b64) return undefined;
+        etapaSync = 'recibir la parte ' + clave + ' en la fila';
+        var texto = await descomprimirBytes(base64ABytes(b64));
+        var hash = await sha256HexFromText(texto);
+        if (parte.h && hash !== parte.h) return undefined;
+        var valor = JSON.parse(texto);
+        cachePartesDescargadas.set(parte.path, valor);
+        return valor;
     }
     async function limpiarPartesAntiguas(info) {
         // Poda best-effort en segundo plano: objetos que ya no estan
@@ -1981,9 +2135,13 @@
             var snapshotNube = snapshot;
             try {
                 etapaSync = 'subir las partes cambiadas';
-                await subirPartesCambiadas(snapshot, infoRestaurar,
+                var subidaRestaurar = await subirPartesCambiadas(
+                    snapshot, infoRestaurar,
                     partesRestauradas || loadMeta().lastParts || null);
-                snapshotNube = manifiestoDesdeInfo(infoRestaurar, snapshot);
+                var inlineRestaurar = await construirInline(
+                    snapshot, infoRestaurar, subidaRestaurar.cambiadas);
+                snapshotNube = manifiestoDesdeInfo(
+                    infoRestaurar, snapshot, inlineRestaurar);
             } catch (e) { snapshotNube = snapshot; }
             etapaSync = 'confirmar la restauracion';
             var up = await llamadaConReintentosRed(function () {
@@ -2324,8 +2482,12 @@
             let formatoNube = 'full';
             try {
                 etapaSync = 'subir las partes cambiadas';
-                await subirPartesCambiadas(cloudSnapshot, infoPartes, partesPrevias);
-                snapshotParaNube = manifiestoDesdeInfo(infoPartes, cloudSnapshot);
+                var subidaPartes = await subirPartesCambiadas(
+                    cloudSnapshot, infoPartes, partesPrevias);
+                var inlinePartes = await construirInline(
+                    cloudSnapshot, infoPartes, subidaPartes.cambiadas);
+                snapshotParaNube = manifiestoDesdeInfo(
+                    infoPartes, cloudSnapshot, inlinePartes);
                 formatoNube = 'parts';
             } catch (partesError) {
                 // Respaldo seguro: formato entero de siempre.
@@ -2993,6 +3155,10 @@
 
     async function comprobarNube(reason) {
         if (!activeUser || applyingRemote || syncInFlight) return;
+        // Tras un fallo de recepcion, esperar de verdad (10/20/40/60 s)
+        // en vez de reintentar la descarga completa cada 5 s de poll:
+        // ese martilleo saturaba la conexion y cada reintento cortaba.
+        if (reason !== 'online' && Date.now() < recepcionNoAntesDe) return;
         if (comprobandoNube) {
             // Una comprobacion colgada no bloquea la recepcion para
             // siempre: pasados 45 s se da por muerta y se reintenta
@@ -3030,6 +3196,8 @@
                 throw new Error('La nube no devolvio la copia recibida');
             }
             etapaSync = '';
+            fallosRecepcion = 0;
+            recepcionNoAntesDe = 0;
             if (pendingLocalSync) scheduleSync(reason || 'auto-check', 0);
             else if (syncLightState === 'remote' || syncLightState === 'error') {
                 setSyncLight('synced');
@@ -3037,8 +3205,13 @@
         } catch (e) {
             // Antes este catch tragaba el error y la lucecita se
             // quedaba azul parpadeando sin actualizar ni avisar.
+            fallosRecepcion += 1;
+            var esperaRecepcion = Math.min(60000,
+                10000 * Math.pow(2, fallosRecepcion - 1));
+            recepcionNoAntesDe = Date.now() + esperaRecepcion;
             setStatus('error', 'No pude recibir los cambios',
-                friendlyErrorMessage(e) + ' Reintento automatico en curso.');
+                friendlyErrorMessage(e) + ' Reintento automatico en ' +
+                Math.round(esperaRecepcion / 1000) + ' s.');
             setSyncLight('error');
             lastSeenRemoteHash = '';
         }
