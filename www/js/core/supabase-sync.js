@@ -949,23 +949,218 @@
         }
         return fetch(url, opts);
     }
-    async function descargarPorRest(asset, token) {
-        const ruta = asset.path.split('/').map(encodeURIComponent).join('/');
-        const resp = await fetchConTimeout(
-            CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
-                headers: {
-                    apikey: CONFIG.publishableKey,
-                    Authorization: 'Bearer ' + token
-                }
-            }, 12000);
-        if (!resp.ok) {
-            let cuerpo = '';
-            try { cuerpo = (await resp.text()).slice(0, 120); } catch (e) {}
-            const err = new Error('Storage ' + resp.status + (cuerpo ? ' ' + cuerpo : ''));
-            err.status = resp.status;
-            throw err;
+
+    // Descarga de objetos Storage en trozos Range de 64 KB.
+    // En los navegadores de David, bajar de una vez una parte de
+    // ~274 KB cortaba con Failed to fetch en las tres vias antiguas,
+    // aunque REST/CORS respondian. Ademas la via REST usaba
+    // /object/<bucket>/ (la que usa el SDK) en vez del endpoint
+    // explicito /object/authenticated/<bucket>/. Ahora cada trozo
+    // se reintenta y se reanuda desde el offset ya recibido; si el
+    // servidor ignora Range y devuelve 200 entero, tambien vale.
+    // Compatibilidad total: las partes .gz ya guardadas no cambian.
+    const TAMANO_TROZO_STORAGE = 65536;
+    function rutaStorageCodificada(path) {
+        return String(path || '').split('/').map(encodeURIComponent).join('/');
+    }
+    function parseContentRange(valor) {
+        var m = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(String(valor || '').trim());
+        if (!m) return null;
+        return { inicio: Number(m[1]), fin: Number(m[2]),
+            total: m[3] === '*' ? null : Number(m[3]) };
+    }
+    async function pedirTrozoStorage(url, headers, inicio, fin) {
+        var resp = await fetchConTimeout(url, {
+            headers: Object.assign({}, headers || {}, {
+                Range: 'bytes=' + inicio + '-' + fin
+            }),
+            cache: 'no-store'
+        }, 20000);
+        if (resp.status === 416) {
+            var cr416 = parseContentRange(
+                resp.headers && resp.headers.get
+                    ? (resp.headers.get('content-range') || '').replace('bytes */', 'bytes 0-0/')
+                    : '');
+            var e416 = new Error('Storage HTTP 416');
+            e416.status = 416;
+            e416.total = cr416 ? cr416.total : null;
+            throw e416;
         }
-        return arrayBufferToDataUrl(await resp.arrayBuffer(), asset.mime);
+        if (!resp.ok) {
+            var detalle = '';
+            try { detalle = (await resp.text()).slice(0, 120); } catch (e) {}
+            var error = new Error('Storage HTTP ' + resp.status +
+                (detalle ? ' ' + detalle : ''));
+            error.status = resp.status;
+            throw error;
+        }
+        var bytes = new Uint8Array(await resp.arrayBuffer());
+        var rango = parseContentRange(resp.headers && resp.headers.get
+            ? resp.headers.get('content-range') : '');
+        return { bytes: bytes, status: resp.status, rango: rango };
+    }
+    async function crearUrlFirmadaStorage(path) {
+        var sesion = await sesionLista();
+        if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
+        var url = CONFIG.supabaseUrl + '/storage/v1/object/sign/' +
+            CONFIG.assetBucket + '/' + rutaStorageCodificada(path);
+        async function firmar(token) {
+            return fetchConTimeout(url, {
+                method: 'POST',
+                headers: { apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + token,
+                    'Content-Type': 'application/json' },
+                body: JSON.stringify({ expiresIn: 3600 }),
+                cache: 'no-store'
+            }, 20000);
+        }
+        var resp = await firmar(sesion.access_token);
+        if (resp.status === 401 || resp.status === 403) {
+            var renovada = await sesionLista(true);
+            if (renovada && renovada.access_token &&
+                renovada.access_token !== sesion.access_token) {
+                resp = await firmar(renovada.access_token);
+            }
+        }
+        if (!resp.ok) {
+            var error = new Error('Storage HTTP ' + resp.status);
+            error.status = resp.status;
+            throw error;
+        }
+        var datos = await resp.json();
+        var firmada = datos && (datos.signedURL || datos.signedUrl);
+        if (!firmada) throw new Error('Supabase no devolvio URL firmada');
+        return CONFIG.supabaseUrl + '/storage/v1' +
+            (firmada.charAt(0) === '/' ? firmada : '/' + firmada);
+    }
+    async function descargarObjetoStorage(path, opciones) {
+        var opts = opciones || {};
+        var esperado = Number(opts.bytesEsperados || 0) || null;
+        var trozos = [];
+        var recibido = 0;
+        var total = esperado;
+        var urlFirmada = null;
+        var ultimoError = null;
+        function avisarTrozo() {
+            if (typeof opts.onTrozo === 'function') {
+                try { opts.onTrozo(recibido, total); } catch (e) {}
+            }
+        }
+        async function trozoAutenticado(inicio, fin) {
+            var sesion = await sesionLista();
+            if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
+            var url = CONFIG.supabaseUrl + '/storage/v1/object/authenticated/' +
+                CONFIG.assetBucket + '/' + rutaStorageCodificada(path);
+            try {
+                return await pedirTrozoStorage(url, {
+                    apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + sesion.access_token
+                }, inicio, fin);
+            } catch (error) {
+                if (!error || (error.status !== 401 && error.status !== 403)) throw error;
+                var renovada = await sesionLista(true);
+                if (!renovada || !renovada.access_token ||
+                    renovada.access_token === sesion.access_token) throw error;
+                return pedirTrozoStorage(url, {
+                    apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + renovada.access_token
+                }, inicio, fin);
+            }
+        }
+        async function trozoFirmado(inicio, fin) {
+            if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
+            return pedirTrozoStorage(urlFirmada, {}, inicio, fin);
+        }
+        while (total === null || recibido < total) {
+            var inicio = recibido;
+            var fin = inicio + TAMANO_TROZO_STORAGE - 1;
+            if (total !== null) fin = Math.min(fin, total - 1);
+            var resultado = null;
+            try {
+                resultado = await llamadaConReintentosRed(function () {
+                    return trozoAutenticado(inicio, fin);
+                }, 3);
+            } catch (errorAutenticado) {
+                ultimoError = errorAutenticado;
+                if (errorAutenticado && errorAutenticado.status === 416 &&
+                    errorAutenticado.total !== null &&
+                    inicio >= errorAutenticado.total) {
+                    total = errorAutenticado.total;
+                    break;
+                }
+                try {
+                    resultado = await llamadaConReintentosRed(function () {
+                        return trozoFirmado(inicio, fin);
+                    }, 3);
+                } catch (errorFirmado) {
+                    ultimoError = errorFirmado;
+                    if (errorFirmado && errorFirmado.status === 416 &&
+                        errorFirmado.total !== null &&
+                        inicio >= errorFirmado.total) {
+                        total = errorFirmado.total;
+                        break;
+                    }
+                }
+            }
+            if (!resultado) break;
+            var bytes = resultado.bytes;
+            if (resultado.rango && resultado.rango.total !== null) {
+                total = resultado.rango.total;
+            }
+            if (resultado.status === 200 && inicio > 0) {
+                // El servidor ignoro Range y mando el objeto entero:
+                // quedarse solo con lo que falta, sin duplicar.
+                if (total === null) total = bytes.length;
+                bytes = bytes.slice(inicio);
+                if (!bytes.length) break;
+            } else if (resultado.status === 200 && total === null) {
+                total = bytes.length;
+            }
+            if (!bytes.length) {
+                if (total !== null && recibido >= total) break;
+                ultimoError = new Error('Storage devolvio un trozo vacio');
+                break;
+            }
+            // Nunca aceptar mas alla del total conocido.
+            if (total !== null && recibido + bytes.length > total) {
+                bytes = bytes.slice(0, total - recibido);
+            }
+            trozos.push(bytes);
+            recibido += bytes.length;
+            avisarTrozo();
+            if (total === null && bytes.length < TAMANO_TROZO_STORAGE) {
+                total = recibido;
+                break;
+            }
+        }
+        if (total !== null && recibido < total) {
+            // Ultimo respaldo: SDK entero con timeout duro. Si ya
+            // habia trozos, solo se usa si trae el objeto completo.
+            try {
+                var r = await llamadaConReintentosRed(function () {
+                    return getSupabaseClient().storage.from(CONFIG.assetBucket).download(path);
+                }, 2, 60000);
+                if (r.error) throw r.error;
+                var enteros = new Uint8Array(await r.data.arrayBuffer());
+                if (enteros.length >= total) return enteros.slice(0, total);
+                throw new Error('Storage devolvio el objeto incompleto');
+            } catch (errorSdk) {
+                throw ultimoError || errorSdk;
+            }
+        }
+        var salida = new Uint8Array(recibido);
+        var desplazamiento = 0;
+        trozos.forEach(function (trozo) {
+            salida.set(trozo, desplazamiento);
+            desplazamiento += trozo.length;
+        });
+        return salida;
+    }
+
+    async function descargarPorRest(asset, token) {
+        var bytes = await descargarObjetoStorage(asset.path, {});
+        return arrayBufferToDataUrl(bytes.buffer.slice(
+            bytes.byteOffset, bytes.byteOffset + bytes.byteLength), asset.mime);
     }
     async function downloadRefAsDataUrl(ref) {
         if (downloadCache.has(ref)) return downloadCache.get(ref);
@@ -979,83 +1174,29 @@
                 err.code = 'SIN_SESION';
                 throw err;
             }
-            let ultimoError = null;
-            // Via principal: REST directo con token fresco (no depende del
-            // estado interno/locks del cliente en el WebView de la APK).
             try {
                 const url = await descargarPorRest(asset, sesion.access_token);
                 downloadCache.set(ref, url);
                 recordarRefVerificada(ref);
                 registrarFotosOk();
                 return url;
-            } catch (e) {
-                ultimoError = e;
-                if (e && (e.status === 401 || e.status === 403)) {
-                    // Token rechazado: refrescar una vez y reintentar.
-                    sesion = await sesionLista(true);
-                    if (!sesion) {
-                        const err = new Error('Sesion de Supabase caducada en este dispositivo');
-                        err.code = 'SIN_SESION';
-                        throw err;
-                    }
+            } catch (errorFinal) {
+                // Si el objeto ya no esta, olvidar la ref cacheada para
+                // que la proxima subida lo resuba desde el data: local.
+                if (errorFinal && (errorFinal.status === 400 ||
+                    errorFinal.status === 404)) {
                     try {
-                        const url = await descargarPorRest(asset, sesion.access_token);
-                        downloadCache.set(ref, url);
-                recordarRefVerificada(ref);
-                        return url;
-                    } catch (e2) { ultimoError = e2; }
+                        const cache = cargarCacheAssets();
+                        let cambio = false;
+                        Object.keys(cache).forEach(function (k) {
+                            if (cache[k] === ref) { delete cache[k]; cambio = true; }
+                        });
+                        if (cambio) safeStorageSet(CONFIG.assetCacheKey, JSON.stringify(cache));
+                    } catch (e) {}
                 }
+                registrarErrorFotos('Descarga foto', errorFinal);
+                throw errorFinal;
             }
-            // Respaldo 1: URL firmada por REST con el mismo token.
-            try {
-                const ruta = asset.path.split('/').map(encodeURIComponent).join('/');
-                const r = await fetchConTimeout(CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
-                    method: 'POST',
-                    headers: { apikey: CONFIG.publishableKey, Authorization: 'Bearer ' + sesion.access_token, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ expiresIn: 3600 })
-                }, 10000);
-                if (r.ok) {
-                    const j = await r.json();
-                    const firmada = j && (j.signedURL || j.signedUrl);
-                    if (firmada) {
-                        const r2 = await fetchConTimeout(CONFIG.supabaseUrl + '/storage/v1' + (firmada.charAt(0) === '/' ? firmada : '/' + firmada), {}, 12000);
-                        if (r2.ok) {
-                            const url = arrayBufferToDataUrl(await r2.arrayBuffer(), asset.mime);
-                            downloadCache.set(ref, url);
-                recordarRefVerificada(ref);
-                            return url;
-                        }
-                    }
-                }
-            } catch (e) { ultimoError = e; }
-            // Respaldo 2: cliente supabase-js con timeout (si su lock se
-            // cuelga en el WebView, no bloquea el resto de fotos).
-            try {
-                const client = getSupabaseClient();
-                const result = await Promise.race([
-                    client.storage.from(CONFIG.assetBucket).download(asset.path),
-                    new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout descarga')); }, 12000); })
-                ]);
-                if (result.error) throw result.error;
-                const dataUrl = arrayBufferToDataUrl(await result.data.arrayBuffer(), asset.mime);
-                downloadCache.set(ref, dataUrl);
-                recordarRefVerificada(ref);
-                return dataUrl;
-            } catch (e) { ultimoError = e; }
-            // Si el objeto ya no esta en el bucket, olvidar la ref en
-            // la cache persistente: la proxima subida lo resubira desde
-            // el data: local en vez de repetir una referencia rota.
-            try {
-                const cache = cargarCacheAssets();
-                let cambio = false;
-                Object.keys(cache).forEach(function (k) {
-                    if (cache[k] === ref) { delete cache[k]; cambio = true; }
-                });
-                if (cambio) safeStorageSet(CONFIG.assetCacheKey, JSON.stringify(cache));
-            } catch (e) {}
-            const errorFinal = ultimoError || new Error('No pude descargar la foto de Supabase');
-            registrarErrorFotos('Descarga foto', errorFinal);
-            throw errorFinal;
         })();
         descargasEnCurso.set(ref, promesa);
         try { return await promesa; }
@@ -1430,6 +1571,14 @@
         var cambiadas = claves.filter(function (k) {
             return !partesPrevias || !partesPrevias[k] || partesPrevias[k].h !== info.parts[k].h;
         });
+        // Conservar el tamano gzip conocido de las partes intactas:
+        // el manifiesto lo necesita para descargar por Range exacto.
+        claves.forEach(function (k) {
+            if (partesPrevias && partesPrevias[k] &&
+                partesPrevias[k].h === info.parts[k].h && partesPrevias[k].gz) {
+                info.parts[k].gz = partesPrevias[k].gz;
+            }
+        });
         var bytesSubidos = 0;
         var indice = 0;
         var client = getSupabaseClient();
@@ -1473,91 +1622,23 @@
         if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
         var nombreParte = clave || String(parte.path || '').split('/').pop() || 'desconocida';
         var tamano = parte.gz || parte.bytes || 0;
-        etapaSync = 'descargar la parte ' + nombreParte +
+        var etiquetaBase = 'descargar la parte ' + nombreParte +
             (tamano ? ' (' + Math.max(1, Math.round(tamano / 1024)) + ' KB)' : '');
-        // Timeout por intento segun tamano: una parte pequena no puede
-        // colgar la recepcion minutos; una grande tiene margen.
-        var timeoutParte = Math.min(60000, 15000 + Math.round(tamano / 1024) * 20);
-        var bytes = null;
-        var ruta = parte.path.split('/').map(encodeURIComponent).join('/');
-        try {
-            // Via principal REST directo con token y AbortController:
-            // el download() del SDK no tiene timeout y en el Chrome de
-            // David las descargas de partes se cortaban/colgaban,
-            // dejando la lucecita azul sin aplicar nada.
-            bytes = await llamadaConReintentosRed(async function () {
-                var sesion = await sesionLista();
-                if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
-                var resp = await fetchConTimeout(
-                    CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
-                        headers: { apikey: CONFIG.publishableKey,
-                            Authorization: 'Bearer ' + sesion.access_token },
-                        cache: 'no-store'
-                    }, timeoutParte);
-                if (resp.status === 401) {
-                    var renovada = await sesionLista(true);
-                    if (renovada && renovada.access_token &&
-                        renovada.access_token !== sesion.access_token) {
-                        resp = await fetchConTimeout(
-                            CONFIG.supabaseUrl + '/storage/v1/object/' + CONFIG.assetBucket + '/' + ruta, {
-                                headers: { apikey: CONFIG.publishableKey,
-                                    Authorization: 'Bearer ' + renovada.access_token },
-                                cache: 'no-store'
-                            }, timeoutParte);
-                    }
-                }
-                if (!resp.ok) {
-                    var e = new Error('Storage HTTP ' + resp.status);
-                    e.status = resp.status;
-                    throw e;
-                }
-                return new Uint8Array(await resp.arrayBuffer());
-            });
-        } catch (errorPrincipal) {
-            // Respaldo por URL firmada: otra ruta HTTP para la misma
-            // parte inmutable, con reintentos y sin cache.
-            try {
-                var firmada = await llamadaConReintentosRed(async function () {
-                    var sesion = await sesionLista();
-                    if (!sesion || !sesion.access_token) throw new Error('Sesion cloud no disponible');
-                    var respFirma = await fetchConTimeout(
-                        CONFIG.supabaseUrl + '/storage/v1/object/sign/' + CONFIG.assetBucket + '/' + ruta, {
-                            method: 'POST',
-                            headers: { apikey: CONFIG.publishableKey,
-                                Authorization: 'Bearer ' + sesion.access_token,
-                                'Content-Type': 'application/json' },
-                            body: JSON.stringify({ expiresIn: 3600 }),
-                            cache: 'no-store'
-                        }, 20000);
-                    if (!respFirma.ok) {
-                        var eFirma = new Error('Storage HTTP ' + respFirma.status);
-                        eFirma.status = respFirma.status;
-                        throw eFirma;
-                    }
-                    var datosFirma = await respFirma.json();
-                    var rutaFirmada = datosFirma && (datosFirma.signedURL || datosFirma.signedUrl);
-                    if (!rutaFirmada) throw new Error('Supabase no devolvio URL firmada');
-                    var resp = await fetchConTimeout(
-                        CONFIG.supabaseUrl + '/storage/v1' +
-                        (rutaFirmada.charAt(0) === '/' ? rutaFirmada : '/' + rutaFirmada),
-                        { cache: 'no-store' }, timeoutParte);
-                    if (!resp.ok) {
-                        var eDescarga = new Error('Storage HTTP ' + resp.status);
-                        eDescarga.status = resp.status;
-                        throw eDescarga;
-                    }
-                    return { data: await resp.arrayBuffer(), error: null };
-                });
-                bytes = new Uint8Array(firmada.data);
-            } catch (errorFirmada) {
-                // Ultimo respaldo: SDK con timeout duro.
-                var r = await llamadaConReintentosRed(function () {
-                    return getSupabaseClient().storage.from(CONFIG.assetBucket).download(parte.path);
-                }, 2, timeoutParte);
-                if (r.error) throw r.error;
-                bytes = new Uint8Array(await r.data.arrayBuffer());
+        etapaSync = etiquetaBase;
+        // Range de 64 KB reanudable sobre la parte .gz ya guardada:
+        // compatible con partes existentes de 274 KB sin migrar nada.
+        // Solo se da por buena tras descomprimir y verificar el hash.
+        var bytes = await descargarObjetoStorage(parte.path, {
+            bytesEsperados: parte.gz || null,
+            onTrozo: function (recibido, total) {
+                var trozo = Math.max(1, Math.ceil(recibido / TAMANO_TROZO_STORAGE));
+                var trozos = total
+                    ? Math.max(1, Math.ceil(total / TAMANO_TROZO_STORAGE)) : null;
+                etapaSync = etiquetaBase + ', trozo ' + trozo +
+                    (trozos ? '/' + trozos : '');
             }
-        }
+        });
+        etapaSync = etiquetaBase;
         var texto = await descomprimirBytes(bytes);
         var hash = await sha256HexFromText(texto);
         if (parte.h && hash !== parte.h) throw new Error('Parte corrupta (hash no coincide): ' + parte.path);
@@ -1855,12 +1936,8 @@
         return null;
     }
     async function descargarVersionGuardada(nombre) {
-        var r = await llamadaConReintentosRed(function () {
-            return getSupabaseClient().storage.from(CONFIG.assetBucket)
-                .download(carpetaVersiones() + '/' + nombre);
-        });
-        if (r.error) throw r.error;
-        var bytes = new Uint8Array(await r.data.arrayBuffer());
+        var bytes = await descargarObjetoStorage(
+            carpetaVersiones() + '/' + nombre, {});
         var texto = /\.gz$/.test(nombre) ? await descomprimirBytes(bytes)
             : new TextDecoder().decode(bytes);
         return JSON.parse(texto);
