@@ -3336,7 +3336,7 @@
     };
 
     window.cloudSyncVerificarCodigo = function (button, origen) {
-        verifyOtp(button, origen);
+        return verifyOtp(button, origen);
     };
 
     window.cloudSyncCerrarSesion = function () {
