@@ -36,7 +36,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-campos1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-login-centrado-cartera-webmovil1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -64,8 +64,11 @@
         html.sesion-pendiente body { background:radial-gradient(120% 90% at 50% 0%, #13233f 0%, #070d1a 62%); }
         html.sesion-pendiente body > *:not(#sesionOverlay):not(#bloqueoOverlay),
         html.app-bloqueada body > *:not(#bloqueoOverlay):not(#sesionOverlay) { visibility:hidden !important; }
-        #sesionOverlay { display:none; }
+        #sesionOverlay { display:none; position:fixed; inset:0; height:100dvh; align-items:center; justify-content:center; padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px)); box-sizing:border-box; overflow-y:auto; }
         html.sesion-pendiente #sesionOverlay { display:flex; }
+        /* La tarjeta es un <main>: sin esto el margen superior móvil
+           global (93px) la empujaba hacia abajo y no quedaba centrada. */
+        #sesionOverlay > main { margin:auto !important; max-height:100%; overflow-y:auto; }
         /* Mientras se comprueba/renueva la sesión solo marca y carga:
            el formulario de acceso no aparece hasta saber que no hay
            sesión válida (sin flash de login al reiniciar). */
@@ -222,7 +225,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-pull-arriba-cartera-compacta1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -244,7 +247,7 @@
             <button type="button" id="sesionEnviarBtn" onclick="cloudSyncEnviarCodigo(this,'sesion')"
                 style="width:100%;margin-top:12px;border:1px solid rgba(96,165,250,.5);border-radius:14px;padding:14px 16px;background:rgba(37,99,235,.16);color:#bfdbfe;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">Enviar código</button>
             <label for="sesionOtp" style="display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:20px 0 7px;">Código recibido</label>
-            <div class="sesion-otp-fila" id="sesionOtpFila"><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 1 del código" autocomplete="one-time-code"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 2 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 3 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 4 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 5 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="text" maxlength="1" aria-label="Dígito 6 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><span class="sesion-otp-cursor" id="sesionOtpCursor" aria-hidden="true" style="display:none;"></span></div>
+            <div class="sesion-otp-fila" id="sesionOtpFila"><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 1 del código" autocomplete="one-time-code"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 2 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 3 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 4 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 5 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 6 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><span class="sesion-otp-cursor" id="sesionOtpCursor" aria-hidden="true" style="display:none;"></span></div>
             <input id="sesionOtp" type="hidden" value="">
             <p style="margin:20px 0 0;color:#64748b;font-size:12px;line-height:1.5;">Tu información permanece oculta hasta confirmar la sesión.</p>
             </div>
@@ -5316,11 +5319,11 @@
         </div>
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261218-cartera-campos1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-login-centrado-cartera-webmovil1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-campos1"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-login-centrado-cartera-webmovil1"></script>
         <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
