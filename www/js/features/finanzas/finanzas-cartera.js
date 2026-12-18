@@ -168,6 +168,15 @@
         // hasta 456px cuando la altura lo permite (844px -> 440px).
         return Math.max(424, Math.min(456, window.innerHeight - 404));
     }
+    function mascaraVertical() {
+        var total = lista().length;
+        var arriba = _pos > 0.02;
+        var abajo = _pos < total - 1 - 0.02;
+        if (arriba && abajo) return 'linear-gradient(180deg,transparent 0,#000 7%,#000 93%,transparent 100%)';
+        if (arriba) return 'linear-gradient(180deg,transparent 0,#000 7%,#000 100%)';
+        if (abajo) return 'linear-gradient(180deg,#000 0,#000 93%,transparent 100%)';
+        return 'none';
+    }
     function tarjetaHTML(it, i) {
         var t = tipo(it), d = i - _pos, modo = vista();
         var nivel = Math.abs(d);
@@ -179,6 +188,8 @@
         var frente = modo === 'todas' || Math.abs(d) < 0.4;
         var posicion = modo === 'todas'
             ? 'position:relative;width:100%;height:auto;min-height:' + Math.min(altoTarjeta(), 400) + 'px;'
+            : modo === 'vertical'
+            ? 'position:absolute;left:calc(50% - ' + (esMovil() ? 18 : 24) + 'px);top:8px;width:min(520px,calc(100% - ' + (esMovil() ? 48 : 64) + 'px));height:' + altoTarjeta() + 'px;'
             : 'position:absolute;left:50%;top:8px;width:min(560px,' + (esMovil() ? '94%' : '88%') + ');height:' + altoTarjeta() + 'px;';
         var movil = esMovil(), otraMovil = movil && it.tipo === 'otra';
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
@@ -188,7 +199,7 @@
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' +
-            '<button type="button" data-cartera-asa="' + it.id + '" title="Arrastra para ordenar" aria-label="Arrastra para ordenar esta tarjeta" onpointerdown="iniciarReordenCartera(event,\'' + it.id + '\')" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;cursor:grab;touch-action:none;display:flex;padding:7px 3px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">drag_indicator</span></button>' + logoBancoHTML(it) +
+            (modo === 'todas' ? '<button type="button" data-cartera-asa="' + it.id + '" title="Arrastra para ordenar" aria-label="Arrastra para ordenar esta tarjeta" onpointerdown="iniciarReordenCartera(event,\'' + it.id + '\')" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;cursor:grab;touch-action:none;display:flex;padding:7px 3px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">drag_indicator</span></button>' : '') + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
             (it.tipo === 'debito' ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
             (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
@@ -233,8 +244,9 @@
         pila.style.gap = modo === 'todas' ? '18px' : '';
         pila.style.overflow = modo === 'todas' ? 'visible' : 'hidden';
         pila.style.touchAction = modo === 'vertical' ? 'none' : 'pan-y';
+        pila.style.marginBottom = modo === 'vertical' ? '26px' : '';
         pila.style.webkitMaskImage = pila.style.maskImage = modo === 'vertical'
-            ? 'linear-gradient(180deg,transparent 0,#000 7%,#000 93%,transparent 100%)'
+            ? mascaraVertical()
             : modo === 'todas' ? 'none'
             : 'linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)';
         var items = lista();
@@ -252,7 +264,7 @@
         if (puntos) {
             var actual = Math.round(_pos);
             if (modo === 'vertical') {
-                puntos.style.cssText = 'position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:130;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 5px;border-radius:999px;background:rgba(15,23,42,.55);';
+                puntos.style.cssText = 'position:absolute;right:0;top:' + Math.round((altoTarjeta() + 12) / 2) + 'px;transform:translateY(-50%);z-index:130;width:28px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 4px;border-radius:999px;background:rgba(15,23,42,.55);';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#cbd5e1;font-size:10px;font-weight:800;writing-mode:vertical-rl;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
@@ -274,6 +286,7 @@
     function pintarPosicion() {
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
+        if (vista() === 'vertical') pila.style.webkitMaskImage = pila.style.maskImage = mascaraVertical();
         var tarjetas = pila.querySelectorAll('[data-cartera-i]');
         for (var k = 0; k < tarjetas.length; k++) {
             var el = tarjetas[k], i = parseInt(el.getAttribute('data-cartera-i'), 10), d = i - _pos, nivel = Math.abs(d);

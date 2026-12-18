@@ -338,7 +338,7 @@
         };
 
         const variant = variants[mode] || variants.disconnected;
-        if (!window._sesionConfirmada) {
+        if (!window._sesionConfirmada && !document.documentElement.classList.contains('sesion-comprobando')) {
             setText('sesionEstado', detail || title || 'Inicia sesión para acceder a tu espacio privado.');
         }
         setText('cloudSyncStatusText', title || 'Sincronizacion local');
@@ -2960,8 +2960,11 @@
         activeUser = activeSession && activeSession.user ? activeSession.user : null;
         renderMeta();
 
+        let mensajeSinSesion = 'Inicia sesión para acceder a tu espacio privado.';
         if (activeUser && !sesionEsValida(activeSession)) {
-            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+            // Sesión caducada pero quizá renovable: seguir en pantalla
+            // neutra de carga y solo mostrar el login si renovar falla.
+            mensajeSinSesion = 'Tu sesión ha caducado. Vuelve a iniciar sesión.';
             activeSession = null;
             activeUser = null;
             renderMeta();
@@ -2982,7 +2985,7 @@
         }
 
         if (!activeUser) {
-            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Inicia sesión para acceder a tu espacio privado.');
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta(mensajeSinSesion);
             if (typeof window._cancelarNotificacionesSesion === 'function') window._cancelarNotificacionesSesion();
             initialSyncDone = false;
             lastSyncedHash = '';
@@ -3056,6 +3059,7 @@
         try {
             await ensureSupabaseLibrary();
         } catch (error) {
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
             setStatus('error', 'Supabase no se ha cargado', friendlyErrorMessage(error));
             return;
         }
@@ -3144,7 +3148,7 @@
     async function signOutCloud() {
         // Ocultar primero, sin esperar red: ningún dato personal debe
         // seguir visible mientras Supabase confirma el cierre.
-        if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Cerrando sesión…');
+        if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Cerrando sesión…', true);
         if (typeof window._cancelarNotificacionesSesion === 'function') {
             try { await window._cancelarNotificacionesSesion(); } catch (error) {}
         }
@@ -3188,6 +3192,7 @@
 
         const client = getSupabaseClient();
         if (!client) {
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
             setStatus('error', 'Supabase no se ha cargado', 'La app seguira funcionando en local hasta que haya conexion.');
             return;
         }
