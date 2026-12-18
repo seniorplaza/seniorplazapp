@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-hub-sesion-instant1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-hub-sesion-hogar1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -464,7 +464,7 @@
                             class="material-symbols-rounded" style="color:#94a3b8;font-size:22px;">home</span></div>
                     <div class="wc-text">
                         <div class="wc-section" style="color:#94a3b8;">Vivienda</div>
-                        <div class="wc-label">Vivienda</div>
+                        <div class="wc-label">Hogar</div>
                         <div class="wc-sub">Obras y mobiliario</div>
                     </div>
                 </button>
@@ -5479,7 +5479,7 @@
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261218-hub-sesion-instant1"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261218-hub-sesion-hogar1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
 
