@@ -325,6 +325,7 @@
     }
     
     function cargarFinanzasData() {
+        if (!window._sesionConfirmada) return;
         if (Array.isArray(window.finanzasData.categorias) && window.finanzasData.categorias.length > 0) return;
         if (Array.isArray(window.finanzasData.operaciones) && window.finanzasData.operaciones.length > 0) return;
         try {
@@ -360,6 +361,7 @@
         window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
     }
     function cargarAgendaData() {
+        if (!window._sesionConfirmada) return;
         const a = window.agendaData;
         if ((a.habitos && a.habitos.length > 0) || (a.tareas && a.tareas.length > 0) || (a.tareasRecurrentes && a.tareasRecurrentes.length > 0)) return;
         try {
@@ -469,6 +471,10 @@
         abrirModalActividadConEstado();
     }
     cargarAgendaData();
+    document.addEventListener('seniorplazapp:sesion-confirmada', function () {
+        cargarAgendaData();
+        if (typeof cargarFinanzasData === 'function') cargarFinanzasData();
+    });
         (function() {
             function blockCtx(e) {
                 var t = e.target ? e.target.tagName.toLowerCase() : '';

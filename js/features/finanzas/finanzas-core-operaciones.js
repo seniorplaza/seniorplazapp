@@ -533,9 +533,15 @@
             } catch(e) {}
         }
     };
-    _VL.load().then(() => renderVidaLaboral());
+    function _arrancarVidaLaboralTrasSesion() {
+        if (!window._sesionConfirmada) return;
+        _VL.load().then(() => renderVidaLaboral());
+    }
+    document.addEventListener('seniorplazapp:sesion-confirmada', _arrancarVidaLaboralTrasSesion);
+    _arrancarVidaLaboralTrasSesion();
 
     function renderVidaLaboral() {
+        if (!window._sesionConfirmada) return;
         const diasAlta = _VL.getDiasAlta();
         const diasComp = _VL.getDiasComp();
         const activas = _VL.state.activas;
@@ -659,6 +665,7 @@
     }
 
     function abrirEstadisticasVidaLaboral() {
+        if (!window._sesionConfirmada) return;
         const existing = document.getElementById('modalEstadisticasVidaLaboral');
         if (existing) { existing.remove(); return; }
 
@@ -765,6 +772,7 @@
     }
 
     function abrirEmpresasVidaLaboral() {
+        if (!window._sesionConfirmada) return;
         const existing = document.getElementById('modalEmpresasVidaLaboral');
         if (existing) { existing.remove(); return; }
 

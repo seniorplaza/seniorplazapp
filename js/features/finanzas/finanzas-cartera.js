@@ -158,6 +158,7 @@
             '</div>';
     }
     window.renderCartera = function () {
+        if (!window._sesionConfirmada) return;
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
         pila.style.height = (altoTarjeta() + 12) + 'px';

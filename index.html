@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="sesion-pendiente">
 
 <head>
     <meta charset="UTF-8">
@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261210-ocultar-donacion', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-privacidad-sesion1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -56,16 +56,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <style id="bloqueo-sin-flash">
-        /* Con bloqueo activo, nada de la app se ve hasta desbloquear. */
-        html.app-bloqueada body > *:not(#bloqueoOverlay) { visibility: hidden !important; }
+        /* Privacidad: desde el primer paint solo se ve la puerta neutra
+           de sesión (y, debajo, el bloqueo PIN si está activo). Ningún
+           dato personal se pinta antes de confirmar sesión Supabase. */
+        html.sesion-pendiente { background:#070d1a; }
+        html.sesion-pendiente body { background:radial-gradient(120% 90% at 50% 0%, #13233f 0%, #070d1a 62%); }
+        html.sesion-pendiente body > *:not(#sesionOverlay):not(#bloqueoOverlay),
+        html.app-bloqueada body > *:not(#bloqueoOverlay):not(#sesionOverlay) { visibility:hidden !important; }
+        #sesionOverlay { display:none; }
+        html.sesion-pendiente #sesionOverlay { display:flex; }
     </style>
     <script>
+        window._sesionConfirmada = false;
+        window._cargarDatosPendienteSesion = false;
+        window._onloadPendienteSesion = false;
+        window._confirmarSesionPuerta = function () {
+            if (window._sesionConfirmada) return;
+            window._sesionConfirmada = true;
+            document.documentElement.classList.remove('sesion-pendiente');
+            try { document.dispatchEvent(new CustomEvent('seniorplazapp:sesion-confirmada')); } catch (e) {}
+            if (window._onloadPendienteSesion && typeof window.onload === 'function') {
+                window._onloadPendienteSesion = false;
+                try { window.onload(); } catch (e) {}
+            }
+            if (window._cargarDatosPendienteSesion && typeof window.cargarDatos === 'function') {
+                window._cargarDatosPendienteSesion = false;
+                try { window.cargarDatos(); } catch (e) {}
+            }
+        };
+        window._cerrarSesionPuerta = function (mensaje) {
+            window._sesionConfirmada = false;
+            document.documentElement.classList.add('sesion-pendiente');
+            var estado = document.getElementById('sesionEstado');
+            if (estado) estado.textContent = mensaje || 'Inicia sesión para acceder a tu espacio privado.';
+            ['sesionEmail','sesionOtp','cloudSyncOtp'].forEach(function (id) {
+                var el = document.getElementById(id); if (el) el.value = '';
+            });
+            try { document.dispatchEvent(new CustomEvent('seniorplazapp:sesion-cerrada')); } catch (e) {}
+        };
         try {
             var _bp = JSON.parse(localStorage.getItem('_bloqueoPin') || 'null');
             if (_bp && _bp.hash) document.documentElement.classList.add('app-bloqueada');
         } catch (e) {}
     </script>
-    <script src="js/core/app-bootstrap-globals.js?v=20261216-otros2"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261218-privacidad-sesion1"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -102,7 +136,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261217-reflejo-suave1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-privacidad-sesion1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -110,6 +144,25 @@
 </head>
 
 <body>
+    <div id="sesionOverlay" role="dialog" aria-modal="true" aria-labelledby="sesionTitulo"
+        style="position:fixed;inset:0;z-index:1000000;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 90% at 50% 0%, #13233f 0%, #070d1a 62%);color:#e2e8f0;font-family:Manrope,system-ui,sans-serif;">
+        <main style="width:min(390px,100%);box-sizing:border-box;background:rgba(15,23,42,.88);border:1px solid rgba(148,163,184,.22);border-radius:28px;padding:34px 28px 28px;box-shadow:0 28px 80px rgba(0,0,0,.45);text-align:center;">
+            <div aria-hidden="true" style="width:58px;height:58px;margin:0 auto 18px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(59,130,246,.28),rgba(16,185,129,.18));border:1px solid rgba(147,197,253,.35);font-size:28px;font-weight:900;color:#dbeafe;">SP</div>
+            <h1 id="sesionTitulo" style="margin:0;font-size:25px;line-height:1.15;font-weight:900;letter-spacing:-.02em;">seniorplazapp</h1>
+            <p id="sesionEstado" style="margin:12px 0 24px;color:#94a3b8;font-size:14px;line-height:1.55;">Comprobando tu sesión…</p>
+            <label for="sesionEmail" style="display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:0 0 7px;">Correo electrónico</label>
+            <input id="sesionEmail" type="email" autocomplete="email" inputmode="email" placeholder="tu@correo.es"
+                style="width:100%;box-sizing:border-box;border:1px solid rgba(148,163,184,.3);background:rgba(2,6,23,.55);color:#f8fafc;border-radius:14px;padding:14px 15px;font:inherit;font-size:15px;outline:none;">
+            <button type="button" id="sesionEnviarBtn" onclick="cloudSyncEnviarCodigo(this,'sesion')"
+                style="width:100%;margin-top:12px;border:0;border-radius:14px;padding:14px 16px;background:linear-gradient(135deg,#2563eb,#0891b2);color:white;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">Enviar código</button>
+            <label for="sesionOtp" style="display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:20px 0 7px;">Código recibido</label>
+            <input id="sesionOtp" type="text" autocomplete="one-time-code" inputmode="numeric" placeholder="Código de acceso"
+                style="width:100%;box-sizing:border-box;border:1px solid rgba(148,163,184,.3);background:rgba(2,6,23,.55);color:#f8fafc;border-radius:14px;padding:14px 15px;font:inherit;font-size:15px;outline:none;text-align:center;letter-spacing:.12em;">
+            <button type="button" id="sesionVerificarBtn" onclick="cloudSyncVerificarCodigo(this,'sesion')"
+                style="width:100%;margin-top:12px;border:1px solid rgba(52,211,153,.45);border-radius:14px;padding:14px 16px;background:rgba(16,185,129,.16);color:#a7f3d0;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">Entrar</button>
+            <p style="margin:20px 0 0;color:#64748b;font-size:12px;line-height:1.5;">Tu información permanece oculta hasta confirmar la sesión.</p>
+        </main>
+    </div>
     <canvas id="bg-canvas"
         style="position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
 
@@ -123,7 +176,7 @@
         </div>
         <div
             style="position:relative;z-index:10;display:flex;flex-direction:column;align-items:center;width:100%;padding:60px 0 40px;box-sizing:border-box;">
-            <div class="welcome-saludo" id="welcomeSaludo">¡Buenas tardes, David!</div>
+            <div class="welcome-saludo" id="welcomeSaludo">¡Buenas tardes!</div>
 
             <div class="welcome-fecha" id="welcomeFecha">SÁBADO, 7 DE MARZO DE 2026</div>
             <div class="welcome-grid" id="welcomeGrid">
@@ -689,11 +742,11 @@
                                     <span class="material-symbols-rounded" style="font-size:18px;">archive</span>
                                     <span class="archive-badge" style="display:none;"></span>
                                 </button>
-                                <a href="https://docs.google.com/spreadsheets/d/1ooGIDbyAH_4YDra0jJZP5XIWhGHaW5nDoA651v6pCx4/edit?usp=sharing" target="_blank" rel="noopener noreferrer"
+                                <button type="button" onclick="abrirSheetsPrivado()"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
                                     style="height:36px;width:36px;" title="Abrir Google Sheets" aria-label="Abrir Google Sheets">
                                     <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Google_Sheets_icon_%282026%29.svg/960px-Google_Sheets_icon_%282026%29.svg.png" alt="" style="width:20px;height:20px;object-fit:contain;">
-                                </a>
+                                </button>
                                 <button
                                     onclick="addRow('listaCuentas', 'Nueva Cuenta', 0, 'text-emerald-400', 'account_balance')"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
@@ -725,11 +778,11 @@
                                     <span class="material-symbols-rounded" style="font-size:17px;">archive</span>
                                     <span class="archive-badge" style="display:none;"></span>
                                 </button>
-                                <a href="https://docs.google.com/spreadsheets/d/1ooGIDbyAH_4YDra0jJZP5XIWhGHaW5nDoA651v6pCx4/edit?usp=sharing" target="_blank" rel="noopener noreferrer"
+                                <button type="button" onclick="abrirSheetsPrivado()"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
                                     style="height:34px;width:34px;" title="Abrir Google Sheets" aria-label="Abrir Google Sheets">
                                     <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Google_Sheets_icon_%282026%29.svg/960px-Google_Sheets_icon_%282026%29.svg.png" alt="" style="width:19px;height:19px;object-fit:contain;">
-                                </a>
+                                </button>
                                 <button
                                     onclick="addRow('listaCuentas', 'Nueva Cuenta', 0, 'text-emerald-400', 'account_balance')"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
@@ -5068,12 +5121,12 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261217-inversiones-directo1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-privacidad-sesion1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
-        <script defer src="js/features/otros/otros-contrasenas.js?v=20261216-contra-grupos4"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-movil-aire1"></script>
-        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261217-inversiones-apertura1"></script>
+        <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-privacidad-sesion1"></script>
+        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
@@ -5213,10 +5266,10 @@
         </button>
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
-    <script defer src="js/core/welcome-screen-carruseles.js?v=20261212-cabecera-texto"></script>
+    <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
     <script defer src="js/core/hub-fijo.js?v=20261216-otros1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
-    <script defer src="js/core/bloqueo-pin.js?v=20261216-teclado1"></script>
+    <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL EXPLORAR REFORMA / MOBILIARIO
@@ -5377,7 +5430,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261217-ajuste-revertir1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -7008,8 +7061,7 @@
 
                         <div id="cloudSyncLoggedOut">
                             <div style="display:flex;gap:8px;align-items:center;">
-                                <input id="cloudSyncEmail" type="email" value="seniorplazaml@gmail.com"
-                                    placeholder="Tu email"
+                                <input id="cloudSyncEmail" type="email" placeholder="tu@correo.es"
                                     style="flex:1;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 12px;color:white;font-size:13px;outline:none;">
                                 <button onclick="cloudSyncEnviarCodigo(this)"
                                     style="background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.45);border-radius:8px;color:#93c5fd;font-size:13px;font-weight:700;padding:8px 14px;cursor:pointer;white-space:nowrap;transition:all 0.2s;"
@@ -7057,6 +7109,16 @@
                                     style="grid-column:span 2;padding:10px 12px;border-radius:10px;border:1px solid rgba(167,139,250,0.35);background:rgba(139,92,246,0.12);color:#ddd6fe;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;">Versiones
                                     anteriores</button>
                                 <div id="cloudSyncVersiones" style="grid-column:span 2;display:none;"></div>
+                                <div style="grid-column:span 2;margin-top:4px;padding:12px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:rgba(15,23,42,.38);">
+                                    <div style="color:#e2e8f0;font-size:12px;font-weight:800;margin-bottom:4px;">Enlaces privados</div>
+                                    <div style="color:#64748b;font-size:11px;line-height:1.45;margin-bottom:10px;">Se guardan solo en tu copia privada. Si están vacíos, Sheets abre la página general y el portal laboral no abre ningún enlace personal.</div>
+                                    <label for="enlaceSheetsPrivado" style="display:block;color:#94a3b8;font-size:11px;font-weight:700;margin-bottom:5px;">URL de tu hoja de cálculo</label>
+                                    <input id="enlaceSheetsPrivado" type="url" autocomplete="off" placeholder="Pega aquí tu enlace privado" oninput="guardarEnlacesPrivados()"
+                                        style="width:100%;box-sizing:border-box;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px 11px;color:white;font-size:12px;outline:none;">
+                                    <label for="enlacePortalPrivado" style="display:block;color:#94a3b8;font-size:11px;font-weight:700;margin:10px 0 5px;">URL de tu portal laboral</label>
+                                    <input id="enlacePortalPrivado" type="url" autocomplete="off" placeholder="Pega aquí tu enlace privado" oninput="guardarEnlacesPrivados()"
+                                        style="width:100%;box-sizing:border-box;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px 11px;color:white;font-size:12px;outline:none;">
+                                </div>
                                 <button onclick="cloudSyncCerrarSesion()"
                                     style="grid-column:span 2;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.2);background:rgba(15,23,42,0.5);color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;">Cerrar
                                     sesion cloud</button>
@@ -7207,8 +7269,8 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261210-lazy"></script>
-    <script defer src="js/features/agenda/compra.js?v=20261214-fotos-sbasset1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261218-privacidad-sesion1"></script>
+    <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
     <div id="modalEstadisticasHabito"
@@ -7688,11 +7750,11 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261213-catalogos3"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261218-privacidad-sesion1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261217-sync-subida1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261218-privacidad-sesion1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
@@ -7719,7 +7781,7 @@
                         style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">
                         <span class="material-symbols-rounded" style="font-size:18px;">badge</span>
                     </button>
-                    <button onclick="window.open('https://personal.panelais.com/', '_system')" title="Portal Panelais"
+                    <button onclick="abrirPortalLaboralPrivado()" title="Portal laboral"
                         style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
                         <span class="material-symbols-rounded" style="font-size:18px;">open_in_new</span>
                     </button>
@@ -7859,7 +7921,7 @@
         <div style="color:#dbf4ff;font-size:15px;font-weight:600;line-height:1.5;white-space:pre-wrap;word-break:break-word;" id="textoBocadilloLaboral"></div>
     </div>
 
-    <script defer src="js/features/horario/horario-laboral.js?v=20261212-otros2"></script>
+    <script defer src="js/features/horario/horario-laboral.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL SOCKETS TUYA -->
     <div id="modalSockets" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10060;align-items:center;justify-content:center;">

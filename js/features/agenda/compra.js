@@ -597,6 +597,7 @@
   }
   function fotoPintable(foto){ return foto&&(/^(data:image\/|https:\/\/)/i.test(foto))?foto:''; }
   window.renderCompra=function(){
+    if(!window._sesionConfirmada) return;
     var cont=document.getElementById('compraContenido'); if(!cont) return;
     var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
     precios(); activarBuscador(); resolverFotosSbasset();

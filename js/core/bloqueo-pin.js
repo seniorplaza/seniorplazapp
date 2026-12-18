@@ -100,7 +100,7 @@
             publicKey: {
                 challenge: reto,
                 rp: { name: 'seniorplazapp', id: location.hostname },
-                user: { id: new Uint8Array([1, 2, 3, 4]), name: 'david', displayName: 'David' },
+                user: { id: new Uint8Array([1, 2, 3, 4]), name: 'usuario', displayName: 'Usuario' },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
                 authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
                 timeout: 60000
@@ -398,7 +398,7 @@
     document.addEventListener('visibilitychange', function () {
         if (!_activo()) return;
         if (document.hidden) { ocultoDesde = Date.now(); return; }
-        if (desbloqueado && ocultoDesde && Date.now() - ocultoDesde > REBLOQUEO_MS) _mostrarBloqueo();
+        if (window._sesionConfirmada && desbloqueado && ocultoDesde && Date.now() - ocultoDesde > REBLOQUEO_MS) _mostrarBloqueo();
         ocultoDesde = null;
     });
 
@@ -566,8 +566,9 @@
     function _iniciar() {
         _limpiarCapasAtascadas();
         _iniciarAjustes();
-        if (_activo() && !desbloqueado) _mostrarBloqueo();
+        if (window._sesionConfirmada && _activo() && !desbloqueado) _mostrarBloqueo();
     }
+    document.addEventListener('seniorplazapp:sesion-confirmada', _iniciar);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', _iniciar);
     } else {

@@ -334,7 +334,7 @@
     }
 
     function programarNotificacionesAgenda() {
-        if (!window.agendaData) return;
+        if (!window._sesionConfirmada || !window.agendaData) return;
         try {
             var android = _getAndroid();
             var prevIds = _getIds();
@@ -502,6 +502,32 @@
     }
 
     window.programarNotificacionesAgenda = programarNotificacionesAgenda;
+    window._cancelarNotificacionesSesion = async function () {
+        var prevIds = _getIds();
+        try {
+            var android = _getAndroid();
+            if (android && prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
+            var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+            if (ln && ln.cancel) {
+                var pendientes = [];
+                try {
+                    var resultado = ln.getPending ? await ln.getPending() : null;
+                    pendientes = (resultado && resultado.notifications) || [];
+                } catch (e) {}
+                var ids = pendientes.map(function (n) { return n.id; }).filter(Boolean);
+                prevIds.forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+                if (ids.length) await ln.cancel({ notifications: ids.map(function (id) { return { id: id }; }) });
+            }
+        } catch (e) {}
+        _guardarIds([]);
+    };
+    document.addEventListener('seniorplazapp:sesion-confirmada', function () {
+        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); });
+    else window._cancelarNotificacionesSesion();
+    });
+    document.addEventListener('seniorplazapp:sesion-cerrada', function () {
+        window._cancelarNotificacionesSesion();
+    });
 
     var _origGuardar = window.guardarAgendaData;
     window.guardarAgendaData = function () {

@@ -1388,7 +1388,7 @@ const _MEDALLAS_LABEL = { 1: "¡Primer día!", 7: "¡1 semana!", 15: "¡15 días
 })();
 
 async function _notificarHito(dias, nombreHabito) {
-    if (!("Notification" in window)) return;
+    if (!window._sesionConfirmada || !("Notification" in window)) return;
     if (Notification.permission === "denied") return;
     if (Notification.permission === "default") {
         const perm = await Notification.requestPermission();

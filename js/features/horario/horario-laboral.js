@@ -6,6 +6,7 @@ window._horarioLaboral = {};
 window._calLaboral = { anio: new Date().getFullYear(), mes: new Date().getMonth(), turnoSeleccionado: null };
 
 function _cargarHorarioLaboral() {
+    if (!window._sesionConfirmada) return;
     try { var s = localStorage.getItem('horarioLaboral'); if (s) window._horarioLaboral = JSON.parse(s); } catch(e) {}
 }
 function _guardarHorarioLaboral() {
@@ -300,6 +301,7 @@ function mostrarBocadilloNota(dateKey, nota) {
 }
 
 function _renderCalendarioLaboral() {
+    if (!window._sesionConfirmada) return;
     var mes = window._calLaboral.mes;
     var anio = window._calLaboral.anio;
     var hoy = new Date(); hoy.setHours(0,0,0,0);
@@ -450,3 +452,5 @@ function _renderCalendarioLaboral() {
 }
 
 _cargarHorarioLaboral();
+
+document.addEventListener('seniorplazapp:sesion-confirmada', function () { _cargarHorarioLaboral(); });

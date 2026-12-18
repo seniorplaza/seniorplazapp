@@ -24,6 +24,7 @@
     function guardar() { if (typeof window.guardarDatos === 'function') window.guardarDatos(); }
 
     window.renderContrasenas = function () {
+        if (!window._sesionConfirmada) return;
         var grid = document.getElementById('contrasenas-grid');
         if (!grid) return;
         var todos = lista();

@@ -5,7 +5,7 @@
         snapshotTable: 'user_snapshots',
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
-        defaultEmail: 'seniorplazaml@gmail.com',
+        defaultEmail: '',
         syncDelayMs: 250,
         deviceKey: 'sp_sync_device_id_v1',
         emailKey: 'sp_sync_email_v1',
@@ -310,8 +310,11 @@
     function renderMeta() {
         const meta = loadMeta();
         const emailInput = byId('cloudSyncEmail');
-        if (emailInput && !emailInput.value) {
-            emailInput.value = safeStorageGet(CONFIG.emailKey, CONFIG.defaultEmail);
+        if (emailInput && !activeUser) emailInput.value = '';
+        if (!activeUser) {
+            ['enlaceSheetsPrivado','enlacePortalPrivado'].forEach(function (id) {
+                const el = byId(id); if (el) el.value = '';
+            });
         }
         setText('cloudSyncCurrentEmail', activeUser ? (activeUser.email || '') : '');
         setText('cloudSyncLastSync', formatTimestamp(meta.lastSyncedAt));
@@ -335,6 +338,9 @@
         };
 
         const variant = variants[mode] || variants.disconnected;
+        if (!window._sesionConfirmada) {
+            setText('sesionEstado', detail || title || 'Inicia sesión para acceder a tu espacio privado.');
+        }
         setText('cloudSyncStatusText', title || 'Sincronizacion local');
         setText('cloudSyncStatusDetail', detail || 'Tus datos siguen guardandose en este dispositivo.');
 
@@ -2942,12 +2948,42 @@
             .subscribe();
     }
 
+    let intentoRefreshSesionExpirada = false;
+    function sesionEsValida(session) {
+        if (!session || !session.user) return false;
+        const expira = Number(session.expires_at || 0);
+        return !expira || expira * 1000 > Date.now() + 5000;
+    }
+
     async function handleAuthStateInterno(event, session) {
         activeSession = session || null;
         activeUser = activeSession && activeSession.user ? activeSession.user : null;
         renderMeta();
 
+        if (activeUser && !sesionEsValida(activeSession)) {
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+            activeSession = null;
+            activeUser = null;
+            renderMeta();
+            if (!intentoRefreshSesionExpirada) {
+                intentoRefreshSesionExpirada = true;
+                try {
+                    const client = getSupabaseClient();
+                    const renovada = client ? await client.auth.refreshSession() : null;
+                    const nueva = renovada && renovada.data ? renovada.data.session : null;
+                    if (sesionEsValida(nueva)) {
+                        intentoRefreshSesionExpirada = false;
+                        setTimeout(function () { handleAuthState('TOKEN_REFRESHED', nueva); }, 0);
+                        return;
+                    }
+                } catch (error) {}
+            }
+            session = null;
+        }
+
         if (!activeUser) {
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Inicia sesión para acceder a tu espacio privado.');
+            if (typeof window._cancelarNotificacionesSesion === 'function') window._cancelarNotificacionesSesion();
             initialSyncDone = false;
             lastSyncedHash = '';
             lastSeenRemoteHash = '';
@@ -2963,6 +2999,8 @@
             return;
         }
 
+        intentoRefreshSesionExpirada = false;
+        if (window._confirmarSesionPuerta) window._confirmarSesionPuerta();
         ocultarAvisoSesionFotos();
         setStatus('syncing', 'Sesion iniciada', 'Conectando el dispositivo con Supabase...');
         // Fotos primero en el DOM (barrido), pero el re-embebido del
@@ -2986,6 +3024,7 @@
             (authEnCurso || initialSyncRunning || initialSyncDone)) {
             activeSession = session;
             activeUser = session.user;
+            if (sesionEsValida(session) && window._confirmarSesionPuerta) window._confirmarSesionPuerta();
             renderMeta();
             try {
                 const client = getSupabaseClient();
@@ -3013,7 +3052,7 @@
         }
     }
 
-    async function sendOtp(button) {
+    async function sendOtp(button, origen) {
         try {
             await ensureSupabaseLibrary();
         } catch (error) {
@@ -3027,9 +3066,10 @@
             return;
         }
 
-        const email = String((byId('cloudSyncEmail') && byId('cloudSyncEmail').value) || '').trim().toLowerCase();
+        const emailId = origen === 'sesion' ? 'sesionEmail' : 'cloudSyncEmail';
+        const email = String((byId(emailId) && byId(emailId).value) || '').trim().toLowerCase();
         if (!email) {
-            setStatus('error', 'Falta el email', 'Introduce el email con el que vas a entrar en app y web.');
+            setStatus('error', 'Falta el email', 'Introduce tu correo electrónico para recibir el código.');
             return;
         }
 
@@ -3054,7 +3094,7 @@
         }
     }
 
-    async function verifyOtp(button) {
+    async function verifyOtp(button, origen) {
         try {
             await ensureSupabaseLibrary();
         } catch (error) {
@@ -3068,8 +3108,10 @@
             return;
         }
 
-        const email = String((byId('cloudSyncEmail') && byId('cloudSyncEmail').value) || '').trim().toLowerCase();
-        const token = String((byId('cloudSyncOtp') && byId('cloudSyncOtp').value) || '').trim();
+        const emailId = origen === 'sesion' ? 'sesionEmail' : 'cloudSyncEmail';
+        const otpId = origen === 'sesion' ? 'sesionOtp' : 'cloudSyncOtp';
+        const email = String((byId(emailId) && byId(emailId).value) || '').trim().toLowerCase();
+        const token = String((byId(otpId) && byId(otpId).value) || '').trim();
         if (!email || !token) {
             setStatus('error', 'Faltan datos', 'Necesitas email y codigo OTP para iniciar sesion.');
             return;
@@ -3087,7 +3129,7 @@
             });
 
             if (result.error) throw result.error;
-            if (byId('cloudSyncOtp')) byId('cloudSyncOtp').value = '';
+            if (byId(otpId)) byId(otpId).value = '';
             const sesionOtp = result.data ? result.data.session : null;
             // Fuera del lock de auth: llamar a Supabase dentro de
             // verifyOtp/onAuthStateChange puede bloquearse en cola.
@@ -3100,21 +3142,22 @@
     }
 
     async function signOutCloud() {
+        // Ocultar primero, sin esperar red: ningún dato personal debe
+        // seguir visible mientras Supabase confirma el cierre.
+        if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Cerrando sesión…');
+        if (typeof window._cancelarNotificacionesSesion === 'function') {
+            try { await window._cancelarNotificacionesSesion(); } catch (error) {}
+        }
         try {
             await ensureSupabaseLibrary();
+            const client = getSupabaseClient();
+            if (client) await client.auth.signOut({ scope: 'local' });
         } catch (error) {
-            setStatus('error', 'Supabase no se ha cargado', friendlyErrorMessage(error));
-            return;
+            // Aunque falle la red, la puerta ya está cerrada y la recarga
+            // limpia DOM/memoria; no se borra snapshot local ni nube.
         }
-
-        const client = getSupabaseClient();
-        if (!client) return;
-        try {
-            await client.auth.signOut();
-            await handleAuthState('SIGNED_OUT', null);
-        } catch (error) {
-            setStatus('error', 'No pude cerrar la sesion', friendlyErrorMessage(error));
-        }
+        try { await handleAuthState('SIGNED_OUT', null); } catch (error) {}
+        location.reload();
     }
 
     function hookSavePipeline() {
@@ -3165,6 +3208,7 @@
                 if (result.error) throw result.error;
                 await handleAuthState('INITIAL_SESSION', result.data ? result.data.session : null);
             } catch (error) {
+                if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
                 setStatus('error', 'No pude recuperar la sesion', friendlyErrorMessage(error));
             }
         })();
@@ -3279,12 +3323,12 @@
     window.cloudSyncVerVersiones = function () { pintarVersiones(); };
     window._cloudSyncLightState = function () { return syncLightState; };
 
-    window.cloudSyncEnviarCodigo = function (button) {
-        sendOtp(button);
+    window.cloudSyncEnviarCodigo = function (button, origen) {
+        sendOtp(button, origen);
     };
 
-    window.cloudSyncVerificarCodigo = function (button) {
-        verifyOtp(button);
+    window.cloudSyncVerificarCodigo = function (button, origen) {
+        verifyOtp(button, origen);
     };
 
     window.cloudSyncCerrarSesion = function () {
