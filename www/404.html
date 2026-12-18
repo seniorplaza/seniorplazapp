@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>seniorplazapp.</title>
+<script>
+// Rutas limpias por apartado en GitHub Pages: /seniorplazapp/cartera no
+// existe como archivo, Pages sirve este 404. Guardamos el apartado y
+// entramos por la raiz; la app restaura la URL limpia sin hash.
+try { sessionStorage.setItem('sp_ruta_apartado', location.pathname); } catch (e) {}
+location.replace('/seniorplazapp/');
+</script>
+</head>
+<body style="background:#070d1a"></body>
+</html>

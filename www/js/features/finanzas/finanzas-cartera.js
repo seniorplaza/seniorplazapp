@@ -146,10 +146,11 @@
     }
     function campoHTML(it, c) {
         var v = it[c[0]] || '';
-        var otraMovil = esMovil() && it.tipo === 'otra';
-        var oculto = c[2] > 0 && !_revelado && !otraMovil;
+        // Tipo Otra: numero y codigo siempre visibles (PC, movil y APK), sin Mostrar.
+        var esOtra = it.tipo === 'otra';
+        var oculto = c[2] > 0 && !_revelado && !esOtra;
         var cop = _copiado === it.id + ':' + c[0];
-        return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:' + (otraMovil ? '12px' : '9px') + ' 12px;">' +
+        return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:' + (esOtra && esMovil() ? '12px' : '9px') + ' 12px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:' + tipo(it).acento + ';">' + c[1] + '</div>' +
             '<div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(oculto ? mascara(v, c[2]) : (v || '—')) + '</div></div>' +
             '<button onclick="copiarCartera(\'' + it.id + '\',\'' + c[0] + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
@@ -192,7 +193,7 @@
             : modo === 'vertical'
             ? 'position:absolute;left:calc(50% - ' + (esMovil() ? 18 : 24) + 'px);top:8px;width:min(520px,calc(100% - ' + (esMovil() ? 48 : 64) + 'px));height:' + altoTarjeta() + 'px;'
             : 'position:absolute;left:50%;top:8px;width:min(560px,' + (esMovil() ? '94%' : '88%') + ');height:' + altoTarjeta() + 'px;';
-        var movil = esMovil(), otraMovil = movil && it.tipo === 'otra';
+        var movil = esMovil(), esOtra = it.tipo === 'otra';
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
         var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
@@ -210,13 +211,13 @@
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:16px;line-height:1.2;font-weight:800;color:#fff;overflow-wrap:anywhere;">' + esc(it.nombre || t.sub) + '</div>' +
-            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(otraMovil ? (it.numero || '—') : mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(esOtra ? (it.numero || '—') : mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
             '' +
             '<div style="position:relative;flex-shrink:0;"><div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div>' +
             ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="position:absolute;right:-7px;bottom:-9px;width:26px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.88);cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:15px;">visibility</span></button>' : '') + '</div></div>' +
-            '<div data-cartera-campos style="position:relative;margin-top:' + (otraMovil ? 22 : 14) + 'px;opacity:' + (modo === 'todas' ? 1 : Math.max(0, 1 - 1.7 * Math.abs(d))) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
-            '<div style="display:flex;flex-direction:column;gap:' + (otraMovil ? 14 : 8) + 'px;">' + campos + '</div>' +
-            (otraMovil ? '' : '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+            '<div data-cartera-campos style="position:relative;margin-top:' + (esOtra && movil ? 22 : 14) + 'px;opacity:' + (modo === 'todas' ? 1 : Math.max(0, 1 - 1.7 * Math.abs(d))) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
+            '<div style="display:flex;flex-direction:column;gap:' + (esOtra && movil ? 14 : 8) + 'px;">' + campos + '</div>' +
+            (esOtra ? '' : '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button>') + '</div>' +
             '</div>';
     }
