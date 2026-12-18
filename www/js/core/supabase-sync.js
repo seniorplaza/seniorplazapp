@@ -3117,6 +3117,7 @@
         const email = String((byId(emailId) && byId(emailId).value) || '').trim().toLowerCase();
         const token = String((byId(otpId) && byId(otpId).value) || '').trim();
         if (!email || !token) {
+            if (origen === 'sesion' && typeof window._sesionOtpError === 'function') window._sesionOtpError();
             setStatus('error', 'Faltan datos', 'Necesitas email y codigo OTP para iniciar sesion.');
             return;
         }
@@ -3133,12 +3134,14 @@
             });
 
             if (result.error) throw result.error;
+            if (origen === 'sesion' && typeof window._sesionOtpExito === 'function') window._sesionOtpExito();
             if (byId(otpId)) byId(otpId).value = '';
             const sesionOtp = result.data ? result.data.session : null;
             // Fuera del lock de auth: llamar a Supabase dentro de
             // verifyOtp/onAuthStateChange puede bloquearse en cola.
             setTimeout(function () { handleAuthState('SIGNED_IN', sesionOtp); }, 0);
         } catch (error) {
+            if (origen === 'sesion' && typeof window._sesionOtpError === 'function') window._sesionOtpError();
             setStatus('error', 'No pude iniciar sesion', friendlyErrorMessage(error));
         } finally {
             setButtonBusy(button, false);

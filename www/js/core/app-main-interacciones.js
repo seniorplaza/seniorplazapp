@@ -151,7 +151,7 @@
             if (mobileBtn) {
                 mobileBtn.classList.add('active');
             }
-            try { history.replaceState({ tab: id }, '', '#' + id); } catch(e) {}
+            try { history.replaceState({ tab: id }, '', window.location.pathname + window.location.search); } catch(e) {}
             if (typeof window._alEntrarSeccionLazy === 'function') window._alEntrarSeccionLazy(id);
             if (id === 'vivienda' && typeof window.init360Visor === 'function') {
                 setTimeout(function() {
@@ -190,7 +190,7 @@
             const activeTab = document.querySelector('.tab-content.active');
             const _hashInicial = (window.location.hash || '').replace(/^#/, '');
             const initialId = (window._seccionOculta && window._seccionOculta(_hashInicial)) ? (window._tabVisible ? window._tabVisible(_hashInicial) : 'reformas') : (activeTab ? activeTab.id : 'mis-activos');
-            try { history.replaceState({ tab: initialId }, '', '#' + initialId); } catch(e) {}
+            try { history.replaceState({ tab: initialId }, '', window.location.pathname + window.location.search); } catch(e) {}
             if (window._tabNavHistory && window._tabNavHistory.length === 0) {
                 window._tabNavHistory.push(initialId);
             }

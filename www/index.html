@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-vertical-sesion2', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-cartera-vertical-sesion3', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -73,6 +73,24 @@
         html.sesion-comprobando #sesionFormulario { display:none !important; }
         #sesionSpinner { width:34px;height:34px;border-radius:50%;border:3px solid rgba(147,197,253,.25);border-top-color:#93c5fd;animation:sesionGiro .8s linear infinite; }
         @keyframes sesionGiro { to { transform:rotate(360deg); } }
+        .sesion-otp-fila{position:relative;display:flex;gap:8px;align-items:center;justify-content:center;}
+        .sesion-otp-celda{position:relative;width:48px;height:48px;flex:0 1 48px;}
+        .sesion-otp-slot{width:100%;height:100%;border-radius:12px;border:0;background:rgba(38,38,38,.55);color:transparent;caret-color:transparent;text-align:center;font-size:18px;font-weight:600;outline:none;box-shadow:none;transition:box-shadow .25s ease;box-sizing:border-box;padding:0;font-family:inherit;}
+        .sesion-otp-slot:focus-visible{box-shadow:0 0 0 2px rgba(134,133,147,.5);}
+        .sesion-otp-fila.error .sesion-otp-slot,.sesion-otp-fila.error .sesion-otp-slot:focus-visible{box-shadow:0 0 0 2px rgba(255,59,48,.7);}
+        .sesion-otp-punto{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none;color:#fff;font-size:18px;font-weight:600;}
+        .sesion-otp-punto span{display:block;animation:sesionOtpEntra .45s cubic-bezier(.34,1.56,.64,1);}
+        @keyframes sesionOtpEntra{from{transform:translateY(110%);}to{transform:translateY(0);}}
+        .sesion-otp-cursor{position:absolute;top:50%;left:0;width:2px;height:24px;border-radius:999px;background:#fff;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.4,.64,1);animation:sesionOtpParpadeo 1.1s linear infinite;}
+        @keyframes sesionOtpParpadeo{0%,49%{opacity:1;}50%,100%{opacity:0;}}
+        .sesion-otp-anillo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;}
+        .sesion-otp-anillo rect{fill:none;stroke:#00e68a;stroke-width:2;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;filter:drop-shadow(0 0 4px rgba(0,230,138,.75));}
+        .sesion-otp-fila.exito .sesion-otp-anillo{opacity:1;}
+        .sesion-otp-fila.exito .sesion-otp-anillo rect{animation:sesionOtpDibuja .65s cubic-bezier(.4,0,.2,1) forwards;}
+        @keyframes sesionOtpDibuja{to{stroke-dashoffset:0;}}
+        .sesion-otp-fila.sacude{animation:sesionOtpShake .32s ease-out;}
+        @keyframes sesionOtpShake{0%{transform:translateX(0);}25%{transform:translateX(-5px);}50%{transform:translateX(4px);}75%{transform:translateX(-2px);}100%{transform:translateX(0);}}
+        @media (prefers-reduced-motion: reduce){.sesion-otp-punto span,.sesion-otp-cursor,.sesion-otp-fila.sacude{animation:none!important;transition:none!important;}.sesion-otp-fila.exito .sesion-otp-anillo rect{animation:none;stroke-dashoffset:0;}}
     </style>
     <script>
         window._sesionConfirmada = false;
@@ -103,6 +121,7 @@
             ['sesionEmail','sesionOtp','cloudSyncOtp'].forEach(function (id) {
                 var el = document.getElementById(id); if (el) el.value = '';
             });
+            if (typeof window._sesionOtpLimpiar === 'function') window._sesionOtpLimpiar();
             try { document.dispatchEvent(new CustomEvent('seniorplazapp:sesion-cerrada')); } catch (e) {}
         };
         try {
@@ -147,7 +166,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-cartera-vertical-sesion2">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-cartera-vertical-sesion3">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -158,9 +177,9 @@
     <div id="sesionOverlay" role="dialog" aria-modal="true" aria-labelledby="sesionTitulo"
         style="position:fixed;inset:0;z-index:1000000;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 90% at 50% 0%, #13233f 0%, #070d1a 62%);color:#e2e8f0;font-family:Manrope,system-ui,sans-serif;">
         <main style="width:min(390px,100%);box-sizing:border-box;background:rgba(15,23,42,.88);border:1px solid rgba(148,163,184,.22);border-radius:28px;padding:48px 28px 28px;box-shadow:0 28px 80px rgba(0,0,0,.45);text-align:center;">
-            <div aria-hidden="true" style="width:72px;height:72px;margin:14px auto 20px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(59,130,246,.28),rgba(16,185,129,.18));border:1px solid rgba(147,197,253,.35);"><svg
+            <div aria-hidden="true" style="width:64px;height:64px;margin:14px auto 20px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(59,130,246,.28),rgba(16,185,129,.18));border:1px solid rgba(147,197,253,.35);"><svg
                                 xmlns="http://www.w3.org/2000/svg" viewBox="0 0 419.68 370.91"
-                                style="width:auto;height:54px;display:block;">
+                                style="width:auto;height:46px;display:block;">
                                 <path
                                     d="M201.35,84.19c-24.86.82-39.84-4.72-41.63-5.76-4.21-2.42-5.65-5.83-4.56-10.5.63-2.71,1.85-5.14,3.29-7.44,2.6-4.21,5.83-7.91,9.46-11.31,9.35-8.66,19.73-15.81,30.76-22.04,17.48-9.87,35.89-17.66,55.28-22.97C263.12,1.62,272.47.07,282.05,0c5.42-.06,10.79.12,16.04,1.73,2.02.63,3.98,1.44,5.83,2.54,2.13,1.27,3.81,2.94,5.02,5.08,1.96,3.35,2.08,6.81.46,10.33-1.15,2.42-2.71,4.62-4.67,6.46-2.31,2.25-4.85,4.27-7.62,5.94-2.89,1.79-5.77,3.46-8.71,5.14-.58.35-1.21.58-1.9.75-.29.06-.87-.12-1.04-.35-.17-.23,0-.75.17-1.1.12-.35.46-.58.75-.81,3.58-3,6.87-6.29,9.92-9.81,1.62-1.85,3-3.87,4.1-6.06.46-.92.87-1.85,1.15-2.83.75-2.42.06-4.1-2.25-5.25-2.19-1.1-4.56-1.44-6.92-1.73-4.27-.58-8.48-.12-12.69.4-18.87,2.48-36.47,9.06-53.14,18-8.08,4.33-15.98,8.89-23.83,13.56-6.69,3.98-12.98,8.54-19.1,13.44-3.81,3.06-7.16,6.52-10.04,10.44-.23.35-.46.69-.75,1.15.69.23,1.21.4,1.79.58,4.73,1.38,9.58,1.9,14.48,2.25,12,.81,24,.63,36.01.35,5.71-.12,11.43-.29,17.14-.69,5.31-.35,10.56-1.1,15.81-1.73,6.75-.87,13.44-1.96,20.2-2.42,2.83-.17,5.71-.58,8.54-.81,5.08-.46,10.16-.29,15.23.06,6.52.46,12.93,1.38,19.27,3,4.56,1.15,8.94,2.94,13.04,5.25,3.98,2.19,7.39,5.08,10.16,8.66,3,3.81,4.85,8.14,4.96,12.98.12,3.52-.35,6.98-1.1,10.44-1.56,6.92-4.44,13.27-8.02,19.33-3.23,5.48-7.04,10.56-11.31,15.35-16.91,18.93-36.47,34.56-57.99,47.89-12.64,7.79-25.68,14.71-39.41,20.37-1.1.46-1.85,1.21-2.48,2.25-24.93,42.76-50.72,84.94-76.74,127-6.4,10.39-13.21,20.48-19.85,30.7-.52.75-1.15,1.5-1.85,2.19-.29.35-.75.58-1.15.75-1.1.4-2.13-.4-2.02-1.56,0-.46.23-.98.4-1.44,2.65-6.98,5.89-13.73,9.23-20.43,10.04-20.02,20.02-40.05,30.24-59.95,11.48-22.27,24.81-46.45,37.04-68.32h0c-.65.08-.95.2-3.22.97-.33.11-2.72.91-2.77.93-18.67,6.45-32.81,11.21-51.71,16.86-11.6,3.4-23.43,6.29-35.31,8.6-9.12,1.79-18.23,1.73-27.35-.12-2.6-.58-5.02-1.62-7.21-3.12-4.15-2.77-6.23-6.81-6.64-11.71-.35-3.98.58-7.79,1.85-11.54,2.37-6.98,5.89-13.33,10.5-19.04,7.33-9.12,15.29-17.66,23.95-25.56,2.08-1.9,4.39-3.58,6.58-5.31.52-.46,1.15-.75,1.79-1.04.52-.23.92.17.75.75-.06.29-.17.52-.35.75-.87,1.33-1.62,2.71-2.54,3.98-3.75,5.14-7.56,10.21-11.43,15.29-5.19,6.81-9.98,13.85-14.43,21.18-2.25,3.81-4.33,7.73-5.65,12-.58,1.9-.98,3.81-.98,5.83-.06,2.08.87,3.64,2.65,4.67,2.31,1.33,4.73,2.02,7.39,2.02,6.58,0,12.98-.81,19.39-2.08,14.02-2.83,27.64-7.21,41.08-12.06,22.79-8.25,45.18-17.66,67.05-28.16,1.44-.69,2.48-1.62,3.29-3,8.02-13.68,15.98-27.29,24.58-40.62,6.35-9.87,12.93-19.56,20.2-28.79,2.65-3.35,5.54-6.58,8.77-9.41.11-.09.21-.19.32-.28,2.08-1.78,3.44-.98,2.97,1.72h0c-.35,2.13-.81,4.27-1.38,6.35-1.79,6.12-4.44,11.83-7.16,17.54-6.07,12.85-13.62,26.68-20.57,39.19-.23.41.22.85.63.63,9.78-5.3,20.43-11.9,29.46-18.18,5.65-3.92,11.19-8.02,16.62-12.23,5.89-4.56,10.91-10.1,15.98-15.52,3.92-4.15,7.79-8.37,11.19-12.98,2.77-3.81,5.14-7.79,7.04-12.06,1.62-3.69,2.31-7.56,1.73-11.6-.29-2.02-1.15-3.69-2.54-5.14-1.5-1.5-3.29-2.6-5.31-3.4-4.5-1.85-9.23-2.94-14.02-3.58-6.12-.81-12.29-1.21-18.46-1.27-4.73,0-9.41.52-14.08,1.1-21.41,2.54-42.06,8.54-62.49,15.23-30.18,9.92-58.68,23.6-85.92,39.87-18.41,11.02-36.06,23.14-52.91,36.35-1.79,1.44-3.69,2.77-5.54,4.15-.58.46-1.21.81-2.02,1.04.12-.29.23-.69.4-.92.75-.98,1.44-2.02,2.31-2.94,20.37-21.75,43.62-40.05,68.67-56.09,19.4-12.38,40.67-23.91,62-33.07.58-.25.4-1.05-.23-1.1"
                                     fill="#fff" />
@@ -187,14 +206,75 @@
             <button type="button" id="sesionEnviarBtn" onclick="cloudSyncEnviarCodigo(this,'sesion')"
                 style="width:100%;margin-top:12px;border:1px solid rgba(96,165,250,.5);border-radius:14px;padding:14px 16px;background:rgba(37,99,235,.16);color:#bfdbfe;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">Enviar código</button>
             <label for="sesionOtp" style="display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:20px 0 7px;">Código recibido</label>
-            <input id="sesionOtp" type="text" autocomplete="one-time-code" inputmode="numeric" placeholder="Código de acceso"
-                style="width:100%;box-sizing:border-box;border:1px solid rgba(148,163,184,.3);background:rgba(2,6,23,.55);color:#f8fafc;border-radius:14px;padding:14px 15px;font:inherit;font-size:15px;outline:none;text-align:center;letter-spacing:.12em;">
+            <div class="sesion-otp-fila" id="sesionOtpFila"><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 1 del código" autocomplete="one-time-code"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 2 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 3 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 4 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 5 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><div class="sesion-otp-celda"><input class="sesion-otp-slot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Dígito 6 del código" autocomplete="off"><span class="sesion-otp-punto" aria-hidden="true"></span><svg class="sesion-otp-anillo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" pathLength="100"></rect></svg></div><span class="sesion-otp-cursor" id="sesionOtpCursor" aria-hidden="true" style="display:none;"></span></div>
+            <input id="sesionOtp" type="hidden" value="">
             <button type="button" id="sesionVerificarBtn" onclick="cloudSyncVerificarCodigo(this,'sesion')"
                 style="width:100%;margin-top:12px;border:1px solid rgba(52,211,153,.45);border-radius:14px;padding:14px 16px;background:rgba(16,185,129,.16);color:#a7f3d0;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">Entrar</button>
             <p style="margin:20px 0 0;color:#64748b;font-size:12px;line-height:1.5;">Tu información permanece oculta hasta confirmar la sesión.</p>
             </div>
         </main>
     </div>
+    <script>
+        (function () {
+            var fila = document.getElementById('sesionOtpFila');
+            if (!fila) return;
+            var slots = Array.prototype.slice.call(fila.querySelectorAll('.sesion-otp-slot'));
+            var puntos = Array.prototype.slice.call(fila.querySelectorAll('.sesion-otp-punto'));
+            var cursor = document.getElementById('sesionOtpCursor');
+            var oculto = document.getElementById('sesionOtp');
+            function valor() { return slots.map(function (x) { return x.value; }).join(''); }
+            function pintar() {
+                slots.forEach(function (x, i) {
+                    puntos[i].innerHTML = x.value ? '<span>●</span>' : '';
+                });
+                if (oculto) oculto.value = valor();
+                var activo = document.activeElement;
+                var idx = slots.indexOf(activo);
+                if (idx >= 0 && cursor) {
+                    var celda = slots[idx].parentNode;
+                    cursor.style.display = 'block';
+                    cursor.style.transform = 'translate(' + (celda.offsetLeft + celda.offsetWidth / 2 - 1) + 'px,-50%)';
+                } else if (cursor) cursor.style.display = 'none';
+            }
+            function rellenar(texto, desde) {
+                var digitos = String(texto || '').replace(/\D/g, '').slice(0, 6);
+                if (!digitos) return;
+                var inicio = digitos.length >= 6 ? 0 : (desde || 0);
+                for (var i = 0; i < digitos.length && inicio + i < 6; i++) slots[inicio + i].value = digitos[i];
+                fila.classList.remove('error', 'sacude', 'exito');
+                pintar();
+                var siguiente = Math.min(5, inicio + digitos.length);
+                slots[siguiente].focus();
+            }
+            slots.forEach(function (slot, i) {
+                slot.addEventListener('input', function () {
+                    var v = slot.value.replace(/\D/g, '');
+                    if (v.length > 1) { slot.value = ''; rellenar(v, i); return; }
+                    slot.value = v;
+                    fila.classList.remove('error', 'sacude', 'exito');
+                    pintar();
+                    if (v && i < 5) slots[i + 1].focus();
+                });
+                slot.addEventListener('keydown', function (e) {
+                    if (e.key === 'Backspace' && !slot.value && i > 0) { e.preventDefault(); slots[i - 1].value = ''; pintar(); slots[i - 1].focus(); }
+                    else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); slots[i - 1].focus(); }
+                    else if (e.key === 'ArrowRight' && i < 5) { e.preventDefault(); slots[i + 1].focus(); }
+                    else if (e.key === 'Enter') { e.preventDefault(); var b = document.getElementById('sesionVerificarBtn'); if (b) b.click(); }
+                });
+                slot.addEventListener('paste', function (e) {
+                    e.preventDefault();
+                    var t = (e.clipboardData || window.clipboardData).getData('text');
+                    rellenar(t, i);
+                });
+                slot.addEventListener('focus', pintar);
+                slot.addEventListener('blur', function () { setTimeout(pintar, 0); });
+            });
+            window._sesionOtpLimpiar = function () { slots.forEach(function (x) { x.value = ''; }); fila.classList.remove('error', 'sacude', 'exito'); pintar(); };
+            window._sesionOtpError = function () { fila.classList.remove('exito'); fila.classList.add('error', 'sacude'); setTimeout(function () { fila.classList.remove('sacude'); }, 360); };
+            window._sesionOtpExito = function () { fila.classList.remove('error', 'sacude'); fila.classList.add('exito'); };
+            pintar();
+        })();
+    </script>
     <canvas id="bg-canvas"
         style="position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
 
@@ -5174,11 +5254,11 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261218-hub-cartera-vistas1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-cartera-vertical-sesion3"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-vertical-sesion2"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-vertical-sesion3"></script>
         <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
@@ -7807,7 +7887,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261218-cartera-vertical-sesion2"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261218-cartera-vertical-sesion3"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
