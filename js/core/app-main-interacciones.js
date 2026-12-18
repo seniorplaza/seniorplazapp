@@ -114,6 +114,68 @@
                 }
             }
         });
+
+        // ── Rutas limpias por apartado (sin hash) ─────────────────────
+        // Web: /seniorplazapp/cartera, /seniorplazapp/compra, ... La raiz
+        // /seniorplazapp es Mis Activos. GitHub Pages sirve 404.html para
+        // esas rutas y redirige a la raiz guardando el apartado; el SW
+        // sirve el shell directamente en recargas. En la APK (nativo)
+        // no se toca la URL.
+        var _SLUG_POR_TAB = {
+            'mis-activos': '', 'ingresos': 'ingresos', 'reformas': 'reformas',
+            'finanzas-cartera': 'cartera', 'finanzas-categorias': 'categorias',
+            'otros': 'contrasenas', 'finanzas-operaciones': 'operaciones',
+            'finanzas-estadisticas': 'estadisticas', 'agenda-diario': 'diario',
+            'agenda-habitos': 'habitos', 'agenda-tareas': 'tareas',
+            'agenda-compra': 'compra', 'fitness-gimnasio': 'gimnasio',
+            'fitness-nutricion': 'nutricion', 'fitness-progreso': 'progreso'
+        };
+        var _TAB_POR_SLUG = {};
+        Object.keys(_SLUG_POR_TAB).forEach(function (id) { if (_SLUG_POR_TAB[id]) _TAB_POR_SLUG[_SLUG_POR_TAB[id]] = id; });
+        function _baseRuta() {
+            try {
+                if (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) return null;
+                if (!/^https?:$/.test(window.location.protocol)) return null;
+                var path = window.location.pathname || '/';
+                if (path === '/seniorplazapp' || path.indexOf('/seniorplazapp/') === 0) return '/seniorplazapp';
+                return '';
+            } catch (e) { return null; }
+        }
+        function _tabDesdePath(path) {
+            var base = _baseRuta();
+            if (base === null || !path) return null;
+            var resto = path;
+            if (base && resto.indexOf(base) === 0) resto = resto.slice(base.length);
+            resto = resto.replace(/^\/+|\/+$/g, '');
+            if (!resto) return null;
+            if (_TAB_POR_SLUG[resto]) return _TAB_POR_SLUG[resto];
+            if (_SLUG_POR_TAB.hasOwnProperty(resto)) return resto;
+            return null;
+        }
+        function _urlParaTab(id) {
+            var base = _baseRuta();
+            if (base === null) return null;
+            var slug = _SLUG_POR_TAB[id];
+            if (slug === undefined) slug = id;
+            return (base || '') + (slug ? '/' + slug : (base || '/'));
+        }
+        (function _rutaInicial() {
+            var tab = _tabDesdePath(window.location.pathname);
+            if (!tab) {
+                try {
+                    var guardada = sessionStorage.getItem('sp_ruta_apartado');
+                    if (guardada) { sessionStorage.removeItem('sp_ruta_apartado'); tab = _tabDesdePath(guardada); }
+                } catch (e) {}
+            }
+            if (!tab) {
+                var hash = (window.location.hash || '').replace(/^#/, '');
+                if (hash && (_SLUG_POR_TAB.hasOwnProperty(hash) || _TAB_POR_SLUG[hash])) tab = _TAB_POR_SLUG[hash] || hash;
+            }
+            if (tab) {
+                window._rutaInicialTab = window._tabVisible ? window._tabVisible(tab) : tab;
+                try { sessionStorage.setItem('_lastTab', window._rutaInicialTab); } catch (e) {}
+            }
+        })();
         window._tabNavHistory = [];
         function showTab(id, button, origen) {
             // Seccion oculta (ver SECCIONES_OCULTAS en bootstrap): a su destino
@@ -151,7 +213,15 @@
             if (mobileBtn) {
                 mobileBtn.classList.add('active');
             }
-            try { history.replaceState({ tab: id }, '', window.location.pathname + window.location.search); } catch(e) {}
+            try {
+                var _urlTab = _urlParaTab(id);
+                if (_urlTab !== null && _urlTab !== window.location.pathname) {
+                    if (!origen) history.pushState({ tab: id }, '', _urlTab);
+                    else history.replaceState({ tab: id }, '', _urlTab);
+                } else if (_urlTab !== null) {
+                    history.replaceState({ tab: id }, '', _urlTab);
+                }
+            } catch(e) {}
             if (typeof window._alEntrarSeccionLazy === 'function') window._alEntrarSeccionLazy(id);
             if (id === 'vivienda' && typeof window.init360Visor === 'function') {
                 setTimeout(function() {
@@ -180,17 +250,16 @@
                 try { history.pushState(e.state || {}, '', window.location.href); } catch(err) {}
                 return;
             }
-            if (e.state && e.state.tab) {
-                showTab(e.state.tab, null, 'popstate');
-            } else {
-                showTab('mis-activos', null, 'popstate');
-            }
+            var _tabPop = (e.state && e.state.tab) || _tabDesdePath(window.location.pathname) || 'mis-activos';
+            showTab(_tabPop, null, 'popstate');
         });
         (function() {
             const activeTab = document.querySelector('.tab-content.active');
-            const _hashInicial = (window.location.hash || '').replace(/^#/, '');
-            const initialId = (window._seccionOculta && window._seccionOculta(_hashInicial)) ? (window._tabVisible ? window._tabVisible(_hashInicial) : 'reformas') : (activeTab ? activeTab.id : 'mis-activos');
-            try { history.replaceState({ tab: initialId }, '', window.location.pathname + window.location.search); } catch(e) {}
+            const initialId = window._rutaInicialTab || (activeTab ? activeTab.id : 'mis-activos');
+            try {
+                var _urlIni = _urlParaTab(initialId);
+                history.replaceState({ tab: initialId }, '', _urlIni !== null ? _urlIni : window.location.pathname);
+            } catch(e) {}
             if (window._tabNavHistory && window._tabNavHistory.length === 0) {
                 window._tabNavHistory.push(initialId);
             }
@@ -7223,7 +7292,7 @@
             } catch (error) {
             } finally {
                 _cargando = false; // Reactivar guardarDatos
-                let _tabToRestore = (datos && datos.activeTab) || (function(){ try { return sessionStorage.getItem('_lastTab'); } catch(e){ return null; } })();
+                let _tabToRestore = window._rutaInicialTab || (datos && datos.activeTab) || (function(){ try { return sessionStorage.getItem('_lastTab'); } catch(e){ return null; } })();
                 if (_tabToRestore === 'patrimonio') _tabToRestore = 'mis-activos';
                 if (_tabToRestore && document.getElementById(_tabToRestore)) {
                     window._restoringTab = true;
