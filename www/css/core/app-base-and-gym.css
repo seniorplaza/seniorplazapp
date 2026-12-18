@@ -661,6 +661,13 @@
                 width: 100%;
             }
             main:has(#finanzas-cartera.active) { padding-bottom: 104px !important; }
+            /* APK: panel compacto que termina tras «Añadir tarjeta»,
+               sin min-height que deje un hueco vacío enorme debajo. */
+            body.sp-nativo #finanzas-cartera.active > .space-y-6 {
+                min-height: 0;
+                padding: 20px 20px 18px !important;
+            }
+            body.sp-nativo #cartera-contenedor { flex: none; }
         }
         .tab-content.pre-restore { display: none !important; }
 
