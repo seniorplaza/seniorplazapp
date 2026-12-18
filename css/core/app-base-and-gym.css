@@ -634,13 +634,15 @@
         }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
+        /* Puntitos centrados entre tarjeta y Añadir: los márgenes
+           automáticos reparten el aire libre a partes iguales. */
+        #cartera-contenedor { display: flex; flex-direction: column; }
         /* Cartera en PC: el panel termina tras Añadir tarjeta. El
            padding global de main/#main-app dejaba un hueco gigante. */
         @media (min-width: 769px) {
             #main-app:has(#finanzas-cartera.active) { padding-bottom: 0 !important; }
             #main-app:has(#finanzas-cartera.active) main { padding-bottom: 28px !important; }
             #finanzas-cartera > .space-y-6 { padding-bottom: 28px; }
-            #cartera-puntos { margin-bottom: 26px !important; }
         }
         @media (max-width: 768px) {
             /* Cartera web/APK móvil: panel hasta justo sobre la navegación,
@@ -658,7 +660,6 @@
                 flex-direction: column;
                 width: 100%;
             }
-            #cartera-puntos { margin-top: auto !important; }
             main:has(#finanzas-cartera.active) { padding-bottom: 104px !important; }
         }
         .tab-content.pre-restore { display: none !important; }
