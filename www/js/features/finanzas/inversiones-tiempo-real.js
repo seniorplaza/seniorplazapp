@@ -9,12 +9,16 @@
     'use strict';
 
     var RANGOS = [
-        { id: 'dia', label: 'Día' },
-        { id: 'semana', label: 'Semana' },
-        { id: 'mes', label: 'Mes' },
-        { id: 'ano', label: 'Año' },
-        { id: 'max', label: 'Máx' }
+        { id: 'dia', label: 'Día', labelMovil: '1D' },
+        { id: 'semana', label: 'Semana', labelMovil: '1S' },
+        { id: 'mes', label: 'Mes', labelMovil: '1M' },
+        { id: 'ano', label: 'Año', labelMovil: '1A' },
+        { id: 'max', label: 'Máx', labelMovil: 'Máx.' }
     ];
+    function esMovil() {
+        return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+            window.matchMedia('(max-width: 768px)').matches;
+    }
     // ISIN -> instrumentId en Lang & Schwarz (datos públicos del activo).
     var INSTRUMENTOS = {
         'IE00B5BMR087': 42965, // iShares Core S&P 500 UCITS ETF USD Acc
@@ -441,7 +445,8 @@
 
     // ---------- Pintado ----------
     function svgGrafica(serie, sube, lineaCoste, dominio, baseRef, etiquetaRef) {
-        var W = 640, H = 220, PX = 8, PT = 14, PB = 10;
+        var movil = esMovil();
+        var W = movil ? 360 : 640, H = movil ? 215 : 220, PX = 8, PT = movil ? 20 : 14, PB = 10;
         var vals = serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
@@ -464,12 +469,12 @@
         var coste = lineaCoste
             ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(lineaCoste).toFixed(1) + '" y2="' + y(lineaCoste).toFixed(1) +
               '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>' +
-              '<text x="' + (W - PX) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="end">tu coste</text>'
+              '<text x="' + (W - PX) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="' + (movil ? 11.5 : 11) + '" font-weight="700" text-anchor="end">tu coste</text>'
             : '';
         var ref = baseRef
             ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
               '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
-              '<text x="' + (W - PX) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
+              '<text x="' + (W - PX) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#cbd5e1" font-size="' + (movil ? 11.5 : 11) + '" font-weight="700" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
             : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de la inversión">' +
             '<defs><linearGradient id="invtrGrad" x1="0" y1="0" x2="0" y2="1">' +
@@ -498,7 +503,8 @@
         return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
     }
     function svgVelas(velas, lineaCoste, dominio, baseRef, etiquetaRef, rango) {
-        var W = 640, H = 220, PX = 8, PR = 64, PT = 14, PB = 10;
+        var movil = esMovil();
+        var W = movil ? 360 : 640, H = movil ? 215 : 220, PX = 8, PR = movil ? 54 : 64, PT = movil ? 20 : 14, PB = 10;
         var min = Math.min.apply(null, velas.map(function (v) { return v.l; }));
         var max = Math.max.apply(null, velas.map(function (v) { return v.h; }));
         if (lineaCoste) { min = Math.min(min, lineaCoste); max = Math.max(max, lineaCoste); }
@@ -527,13 +533,13 @@
             var val = min + (max - min) * f, yy = y(val);
             return '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) +
                 '" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>' +
-                '<text x="' + (W - PR + 6) + '" y="' + (yy + 4).toFixed(1) + '" fill="#64748b" font-size="11" font-weight="600">' +
+                '<text x="' + (W - PR + 6) + '" y="' + (yy + 4).toFixed(1) + '" fill="#64748b" font-size="' + (movil ? 11 : 11) + '" font-weight="600">' +
                 Math.round(val).toLocaleString('es-ES') + ' €</text>';
         }).join('');
         var coste = lineaCoste
             ? '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + y(lineaCoste).toFixed(1) + '" y2="' + y(lineaCoste).toFixed(1) +
               '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>' +
-              '<text x="' + (W - PR) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="11" font-weight="700" text-anchor="end">tu coste</text>'
+              '<text x="' + (W - PR) + '" y="' + (y(lineaCoste) - 5).toFixed(1) + '" fill="#f59e0b" font-size="' + (movil ? 11.5 : 11) + '" font-weight="700" text-anchor="end">tu coste</text>'
             : '';
         var cuerpos = velas.map(function (v, i) {
             var color = v.c >= v.o ? '#10b981' : '#f43f5e';
@@ -547,7 +553,7 @@
         var refV = baseRef
             ? '<line x1="' + PX + '" x2="' + (W - PR) + '" y1="' + y(baseRef).toFixed(1) + '" y2="' + y(baseRef).toFixed(1) +
               '" stroke="rgba(148,163,184,0.55)" stroke-width="1" stroke-dasharray="4 4"/>' +
-              '<text x="' + (W - PR) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
+              '<text x="' + (W - PR) + '" y="' + (y(baseRef) - 5).toFixed(1) + '" fill="#cbd5e1" font-size="' + (movil ? 11.5 : 11) + '" font-weight="700" text-anchor="end">' + esc(etiquetaRef || 'cierre anterior') + '</text>'
             : '';
         return '<svg class="invtr-svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;touch-action:pan-y;" role="img" aria-label="Gráfica de velas de la inversión">' +
             rejilla + refV + coste + cuerpos +
@@ -556,6 +562,12 @@
     }
 
     function panel() { return document.getElementById('panelInversionesTR'); }
+    if (window.matchMedia) {
+        var mqMovil = window.matchMedia('(max-width: 768px)');
+        var alCambiarAncho = function () { pintar(); };
+        if (mqMovil.addEventListener) mqMovil.addEventListener('change', alCambiarAncho);
+        else if (mqMovil.addListener) mqMovil.addListener(alCambiarAncho);
+    }
 
     function pintar() {
         if (!window._sesionConfirmada) return;
@@ -565,12 +577,16 @@
         var pos = v.pos;
         if (!pos.length) { el.style.display = 'none'; return; }
         el.style.display = 'block';
+        var movil = esMovil();
+        var padPanel = movil ? 20 : 16;
+        var gapChips = movil ? 8 : 6;
+        var padChip = movil ? '8px 14px' : '6px 12px';
 
         var chips = [{ id: 'total', nombre: 'Total' }].concat(pos.map(function (p) {
             return { id: String(p.idx), nombre: p.nombre };
         })).map(function (c) {
             var activa = estado.seleccion === c.id;
-            return '<button type="button" data-sel="' + c.id + '" style="padding:6px 12px;border-radius:999px;border:1px solid ' +
+            return '<button type="button" data-sel="' + c.id + '" style="padding:' + padChip + ';border-radius:999px;border:1px solid ' +
                 (activa ? 'rgba(16,185,129,0.55)' : 'rgba(148,163,184,0.22)') + ';background:' +
                 (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
                 (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">' +
@@ -579,7 +595,7 @@
 
         var toggleModo = ['linea', 'velas'].map(function (m) {
             var activa = estado.modo === m;
-            return '<button type="button" data-modo="' + m + '" aria-pressed="' + activa + '" style="padding:6px 12px;border-radius:999px;border:1px solid ' +
+            return '<button type="button" data-modo="' + m + '" aria-pressed="' + activa + '" style="padding:' + padChip + ';border-radius:999px;border:1px solid ' +
                 (activa ? 'rgba(16,185,129,0.55)' : 'rgba(148,163,184,0.22)') + ';background:' +
                 (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
                 (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;">' +
@@ -587,10 +603,10 @@
         }).join('');
         var rangos = RANGOS.map(function (r) {
             var activa = estado.rango === r.id;
-            return '<button type="button" data-rango="' + r.id + '" style="flex:1;padding:7px 0;border-radius:9px;border:1px solid ' +
+            return '<button type="button" data-rango="' + r.id + '" aria-label="' + r.label + '" style="flex:1;padding:' + (movil ? '11px 0' : '7px 0') + ';border-radius:9px;border:1px solid ' +
                 (activa ? 'rgba(16,185,129,0.5)' : 'rgba(148,163,184,0.16)') + ';background:' +
                 (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
-                (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;">' + r.label + '</button>';
+                (activa ? '#34d399' : '#94a3b8') + ';font-size:' + (movil ? '13.5px' : '12.5px') + ';font-weight:800;cursor:pointer;font-family:inherit;">' + (movil ? r.labelMovil : r.label) + '</button>';
         }).join('');
 
         if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango);
@@ -610,7 +626,7 @@
             if (v.coste > 0) {
                 var valorPersonal = v.p ? v.actual : v.valorConCoste;
                 var pl = variacion(valorPersonal, v.coste);
-                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:13px;font-weight:700;margin-top:2px;">' +
+                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:' + (movil ? '13.5px' : '13px') + ';font-weight:700;margin-top:' + (movil ? 6 : 2) + 'px;line-height:1.45;">' +
                     'Tu rentabilidad: ' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
                     pl.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div>';
             }
@@ -619,11 +635,11 @@
                   (v.coste > 0 ? '; tu rentabilidad personal va aparte, con tu coste en ámbar.' : '. Añade tu precio medio para ver tu rentabilidad personal.') + '</div>'
                 : '';
             cuerpo =
-                '<div class="invtr-cabecera-valor" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:4px 0 6px;">' +
+                '<div class="invtr-cabecera-valor" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:' + (movil ? 12 : 10) + 'px;padding:' + (movil ? '10px 0 14px' : '4px 0 6px') + ';">' +
                 '<div style="min-width:0;">' +
                 '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;line-height:1.05;color:#f8fafc;white-space:nowrap;">' + fmt(v.actual) + '</div>' +
                 personal + notaMax + '</div>' +
-                '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">' +
+                '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:' + (movil ? 10 : 6) + 'px;">' +
                 '<div style="display:flex;gap:6px;">' + toggleModo + '</div>' +
                 '<div style="color:' + color + ';font-size:14px;font-weight:800;white-space:nowrap;">' + (varc.sube ? '↗ ' : '↘ ') +
                 fmtSigno(varc.eur) + ' (' + (varc.eur > 0 ? '+' : '') +
@@ -633,7 +649,7 @@
                     ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)
                     : svgGrafica(v.serie, varc.sube, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
-                '<div style="display:flex;justify-content:space-between;color:#64748b;font-size:11px;font-weight:600;">' +
+                '<div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:' + (movil ? '12px' : '11px') + ';margin-top:' + (movil ? 8 : 0) + 'px;font-weight:600;">' +
                 (estado.rango === 'dia' && v.dominio
                     ? [0, 4, 8, 12, 16].map(function (h) {
                         return '<span>' + fechaCorta(v.dominio.desde + h * 3600000, 'dia') + '</span>';
@@ -643,7 +659,7 @@
                 '</div>';
         }
 
-        var fuente = '<div style="color:#64748b;font-size:11.5px;margin-top:8px;line-height:1.5;">' +
+        var fuente = '<div style="color:#94a3b8;font-size:' + (movil ? '12.5px' : '11.5px') + ';margin-top:' + (movil ? 14 : 8) + 'px;line-height:1.6;">' +
             'Lang &amp; Schwarz · precio medio en € · se consulta cada 30 s' +
             (v.fechaPrecio ? ' · último precio ' + new Date(Math.min(v.fechaPrecio, Date.now())).toLocaleString('es-ES',
                 { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '') +
@@ -652,18 +668,18 @@
             (estado.error ? '<br><span style="color:#f59e0b;">' + esc(estado.error) + '</span>' : '') + '</div>';
 
         el.innerHTML =
-            '<div style="background:linear-gradient(160deg,rgba(30,41,59,0.85),rgba(15,23,42,0.92));border:1px solid rgba(16,185,129,0.22);border-radius:18px;padding:16px;">' +
+            '<div style="background:linear-gradient(160deg,rgba(30,41,59,0.85),rgba(15,23,42,0.92));border:1px solid rgba(16,185,129,0.22);border-radius:18px;padding:' + padPanel + 'px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
             '<div style="color:#34d399;font-size:10.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;">Inversiones en directo</div>' +
             '<button type="button" class="invtr-ajustes-btn" title="Cantidad y precio medio" aria-label="Configurar cantidad y precio medio" ' +
             'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
             '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
-            '<div style="display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none;">' + chips + '</div>' +
+            '<div style="display:flex;gap:' + gapChips + 'px;overflow-x:auto;padding:' + (movil ? '16px 0 8px' : '10px 0 4px') + ';scrollbar-width:none;">' + chips + '</div>' +
             (v.sinDatos || !v.serie || v.serie.length < 2
-                ? '<div style="display:flex;gap:6px;justify-content:flex-end;padding:2px 0 6px;">' + toggleModo + '</div>'
+                ? '<div style="display:flex;gap:' + gapChips + 'px;justify-content:flex-end;padding:' + (movil ? '8px 0 12px' : '2px 0 6px') + ';">' + toggleModo + '</div>'
                 : '') +
             cuerpo +
-            '<div style="display:flex;gap:6px;margin-top:12px;">' + rangos + '</div>' +
+            '<div style="display:flex;gap:' + gapChips + 'px;margin-top:' + (movil ? 18 : 12) + 'px;">' + rangos + '</div>' +
             fuente +
             (estado.ajustesAbiertos ? ajustesHTML(pos) : '') +
             '</div>';
