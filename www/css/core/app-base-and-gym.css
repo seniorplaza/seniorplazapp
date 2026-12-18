@@ -659,7 +659,6 @@
                 width: 100%;
             }
             #cartera-puntos { margin-top: auto !important; }
-            #cartera-vistas { margin-bottom: 8px !important; }
             main:has(#finanzas-cartera.active) { padding-bottom: 104px !important; }
         }
         .tab-content.pre-restore { display: none !important; }

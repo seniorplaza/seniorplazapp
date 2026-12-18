@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-movil-web1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-cartera-selector-vista1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -136,7 +136,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-cartera-movil-web1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-cartera-selector-vista1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -2177,15 +2177,21 @@
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Cartera</h2>
                                 <p class="text-xs sm:text-sm mt-1" style="color:#a78bfa;">Documentación y tarjetas</p>
                             </div>
-                            <div class="total-box-animated purple-variant"><span class="text-sm font-mono font-bold shrink-0" style="color:#a78bfa;" id="totalCartera">0</span></div>
+                            <div id="cartera-vista-selector" style="position:relative;flex-shrink:0;">
+                                <button type="button" id="cartera-vista-boton" onclick="toggleMenuVistaCartera(event)" aria-haspopup="menu" aria-expanded="false" aria-label="Cambiar vista de la cartera" title="Cambiar vista" style="height:42px;min-width:58px;box-sizing:border-box;border-radius:12px;border:2px solid rgba(167,139,250,.45);background:rgba(15,23,42,.55);color:#c4b5fd;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:1px;padding:0 8px;">
+                                    <span class="material-symbols-rounded" id="cartera-vista-icono" style="font-size:20px;">swap_horiz</span>
+                                    <span class="material-symbols-rounded" style="font-size:17px;">expand_more</span>
+                                </button>
+                                <div id="cartera-vista-menu" role="menu" aria-label="Vista de la cartera" style="display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:300;width:190px;padding:6px;box-sizing:border-box;border-radius:16px;border:1px solid rgba(167,139,250,.4);background:rgba(15,23,42,.97);box-shadow:0 18px 42px rgba(0,0,0,.5);">
+                                    <button type="button" role="menuitemradio" data-cartera-vista="horizontal" onclick="cambiarVistaCartera('horizontal')" style="width:100%;border:0;border-radius:11px;padding:10px 11px;background:transparent;color:#cbd5e1;font:inherit;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:9px;text-align:left;"><span class="material-symbols-rounded" style="font-size:19px;color:#a78bfa;">swap_horiz</span><span style="flex:1;">Horizontal</span><span class="material-symbols-rounded" data-cartera-vista-check style="font-size:18px;color:#a78bfa;visibility:hidden;">check</span></button>
+                                    <button type="button" role="menuitemradio" data-cartera-vista="vertical" onclick="cambiarVistaCartera('vertical')" style="width:100%;border:0;border-radius:11px;padding:10px 11px;background:transparent;color:#cbd5e1;font:inherit;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:9px;text-align:left;"><span class="material-symbols-rounded" style="font-size:19px;color:#a78bfa;">swap_vert</span><span style="flex:1;">Vertical</span><span class="material-symbols-rounded" data-cartera-vista-check style="font-size:18px;color:#a78bfa;visibility:hidden;">check</span></button>
+                                    <button type="button" role="menuitemradio" data-cartera-vista="todas" onclick="cambiarVistaCartera('todas')" style="width:100%;border:0;border-radius:11px;padding:10px 11px;background:transparent;color:#cbd5e1;font:inherit;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:9px;text-align:left;"><span class="material-symbols-rounded" style="font-size:19px;color:#a78bfa;">grid_view</span><span style="flex:1;">Todas</span><span class="material-symbols-rounded" data-cartera-vista-check style="font-size:18px;color:#a78bfa;visibility:hidden;">check</span></button>
+                                </div>
+                            </div>
+                            <div class="total-box-animated purple-variant" style="height:42px;min-width:58px;box-sizing:border-box;padding:0 16px;"><span class="text-sm font-mono font-bold shrink-0" style="color:#a78bfa;" id="totalCartera">0</span></div>
                         </div>
                     </div>
                     <div id="cartera-contenedor" style="position:relative;max-width:440px;margin:24px auto 0;">
-                        <div id="cartera-vistas" role="group" aria-label="Vista de la cartera" style="display:flex;gap:6px;padding:5px;margin:0 auto 14px;max-width:440px;background:rgba(15,23,42,.72);border:1px solid rgba(167,139,250,.28);border-radius:16px;">
-                            <button type="button" data-cartera-vista="horizontal" onclick="cambiarVistaCartera('horizontal')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">swap_horiz</span>Horizontal</button>
-                            <button type="button" data-cartera-vista="vertical" onclick="cambiarVistaCartera('vertical')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">swap_vert</span>Vertical</button>
-                            <button type="button" data-cartera-vista="todas" onclick="cambiarVistaCartera('todas')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">grid_view</span>Todas</button>
-                        </div>
                         <div id="cartera-pila" style="position:relative;height:430px;perspective:900px;cursor:grab;touch-action:pan-y;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);user-select:none;-webkit-user-select:none;"></div>
                         <div id="cartera-puntos" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 16px;"></div>
                         <button onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -5140,7 +5146,7 @@
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-movil-web1"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-selector-vista1"></script>
         <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>

@@ -14,15 +14,41 @@
     };
     var _pos = 0, _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function vista() {
-        var v = window.agendaData && window.agendaData.carteraVista;
+        var v = null;
+        try { v = window.localStorage && localStorage.getItem('seniorplazapp.carteraVista'); } catch (e) {}
+        if (['horizontal','vertical','todas'].indexOf(v) === -1) v = window.agendaData && window.agendaData.carteraVista;
         return ['horizontal','vertical','todas'].indexOf(v) !== -1 ? v : 'horizontal';
     }
+    function cerrarMenuVistaCartera() {
+        var menu = document.getElementById('cartera-vista-menu');
+        var boton = document.getElementById('cartera-vista-boton');
+        if (menu) menu.style.display = 'none';
+        if (boton) boton.setAttribute('aria-expanded', 'false');
+    }
+    window.toggleMenuVistaCartera = function (event) {
+        if (event) event.stopPropagation();
+        var menu = document.getElementById('cartera-vista-menu');
+        var boton = document.getElementById('cartera-vista-boton');
+        if (!menu || !boton) return;
+        var abrir = menu.style.display === 'none' || !menu.style.display;
+        menu.style.display = abrir ? 'block' : 'none';
+        boton.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    };
+    document.addEventListener('pointerdown', function (event) {
+        var selector = document.getElementById('cartera-vista-selector');
+        if (selector && !selector.contains(event.target)) cerrarMenuVistaCartera();
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') cerrarMenuVistaCartera();
+    });
     window.cambiarVistaCartera = function (v) {
         if (!window._sesionConfirmada || ['horizontal','vertical','todas'].indexOf(v) === -1) return;
-        if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
-        window.agendaData.carteraVista = v;
+        cerrarMenuVistaCartera();
+        // Preferencia solo de este dispositivo: cambiar la vista no guarda
+        // ni sincroniza datos de Cartera.
+        try { localStorage.setItem('seniorplazapp.carteraVista', v); } catch (e) {}
         _revelado = false; _accionesId = null;
-        guardar(); window.renderCartera();
+        window.renderCartera();
     };
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
@@ -187,11 +213,15 @@
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
         var modo = vista(), contenedor = document.getElementById('cartera-contenedor');
+        var iconoVista = document.getElementById('cartera-vista-icono');
+        if (iconoVista) iconoVista.textContent = modo === 'vertical' ? 'swap_vert' : modo === 'todas' ? 'grid_view' : 'swap_horiz';
         document.querySelectorAll('[data-cartera-vista]').forEach(function (b) {
             var activa = b.getAttribute('data-cartera-vista') === modo;
-            b.style.background = activa ? 'linear-gradient(135deg,#7c3aed,#a78bfa)' : 'transparent';
-            b.style.color = activa ? '#fff' : '#94a3b8';
-            b.setAttribute('aria-pressed', activa ? 'true' : 'false');
+            b.style.background = activa ? 'rgba(124,58,237,.28)' : 'transparent';
+            b.style.color = activa ? '#fff' : '#cbd5e1';
+            b.setAttribute('aria-checked', activa ? 'true' : 'false');
+            var check = b.querySelector('[data-cartera-vista-check]');
+            if (check) check.style.visibility = activa ? 'visible' : 'hidden';
         });
         if (contenedor) {
             contenedor.style.maxWidth = modo === 'todas' && !esMovil() ? '980px' : '440px';
