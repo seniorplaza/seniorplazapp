@@ -129,8 +129,14 @@
             '<span class="material-symbols-rounded" style="font-size:13px;">' + (cop ? 'check' : 'content_copy') + '</span>' + (cop ? 'Copiado' : 'Copiar') + '</button></div>';
     }
     function esMovil() { return window.innerWidth <= 640; }
+    function esNativo() { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); }
     function altoTarjeta() {
         if (!esMovil()) return 418;
+        if (!esNativo()) {
+            // Web móvil: la barra del navegador reduce el alto útil.
+            // Tarjeta ajustada al contenido, sin hueco bajo Mostrar.
+            return Math.max(392, Math.min(424, window.innerHeight - 446));
+        }
         // Aprovecha el aire sobre la navegación en APK/móvil sin empujar
         // «Añadir tarjeta» en pantallas más bajas: 424px mínimo seguro y
         // hasta 456px cuando la altura lo permite (844px -> 440px).
@@ -147,7 +153,7 @@
         var frente = modo === 'todas' || Math.abs(d) < 0.4;
         var posicion = modo === 'todas'
             ? 'position:relative;width:100%;height:auto;min-height:' + Math.min(altoTarjeta(), 400) + 'px;'
-            : 'position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + altoTarjeta() + 'px;';
+            : 'position:absolute;left:50%;top:8px;width:min(560px,' + (esMovil() ? '94%' : '88%') + ');height:' + altoTarjeta() + 'px;';
         var movil = esMovil(), otraMovil = movil && it.tipo === 'otra';
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
@@ -165,10 +171,11 @@
             '<button onclick="toggleAccionesCartera(\'' + it.id + '\',this)" title="' + (_accionesId === it.id ? 'Cerrar' : 'Más acciones') + '" aria-label="' + (_accionesId === it.id ? 'Cerrar acciones' : 'Mostrar acciones') + '" aria-expanded="' + (_accionesId === it.id ? 'true' : 'false') + '" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:21px;">' + (_accionesId === it.id ? 'close' : 'more_vert') + '</span></button>' : '') +
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
-            '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
+            '<div style="flex:1;min-width:0;"><div style="font-size:16px;line-height:1.2;font-weight:800;color:#fff;overflow-wrap:anywhere;">' + esc(it.nombre || t.sub) + '</div>' +
             '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(otraMovil ? (it.numero || '—') : mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
-            ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
-            '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
+            '' +
+            '<div style="position:relative;flex-shrink:0;"><div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div>' +
+            ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="position:absolute;right:-7px;bottom:-9px;width:26px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.88);cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:15px;">visibility</span></button>' : '') + '</div></div>' +
             '<div data-cartera-campos style="position:relative;margin-top:' + (otraMovil ? 22 : 14) + 'px;opacity:' + (modo === 'todas' ? 1 : Math.max(0, 1 - 1.7 * Math.abs(d))) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:' + (otraMovil ? 14 : 8) + 'px;">' + campos + '</div>' +
             (otraMovil ? '' : '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
@@ -220,10 +227,10 @@
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#cbd5e1;font-size:10px;font-weight:800;writing-mode:vertical-rl;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
             } else if (modo === 'todas') {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '10px 0 8px' : '16px 0 26px') + ';';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '14px 0 18px' : '16px 0 26px') + ';';
                 puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
             } else {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '2px 0 8px' : '6px 0 16px') + ';';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '14px 0 18px' : '6px 0 16px') + ';';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');

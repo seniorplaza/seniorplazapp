@@ -642,6 +642,26 @@
             #finanzas-cartera > .space-y-6 { padding-bottom: 28px; }
             #cartera-puntos { margin-bottom: 26px !important; }
         }
+        @media (max-width: 768px) {
+            /* Cartera web/APK móvil: panel hasta justo sobre la navegación,
+               repartiendo el aire entre tarjeta, puntitos y Añadir. */
+            #finanzas-cartera.active > .space-y-6 {
+                min-height: calc(100dvh - 213px);
+                display: flex;
+                flex-direction: column;
+                padding-bottom: 18px !important;
+                box-sizing: border-box;
+            }
+            #cartera-contenedor {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+            }
+            #cartera-puntos { margin-top: auto !important; }
+            #cartera-vistas { margin-bottom: 8px !important; }
+            main:has(#finanzas-cartera.active) { padding-bottom: 104px !important; }
+        }
         .tab-content.pre-restore { display: none !important; }
 
         /* Mantener visibles los bloques superiores de Analisis en todos los layouts */
