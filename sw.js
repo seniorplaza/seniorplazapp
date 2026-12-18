@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261218-pdf-iconos-google1';
+const VERSION = '20261218-logo-login-ruta-pdf1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -47,9 +47,9 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/cartera-fusion.js?v=20261218-cartera-fusion1',
-    'js/core/app-main-interacciones.js?v=20261218-pdf-iconos-google1',
+    'js/core/app-main-interacciones.js?v=20261218-logo-login-ruta-pdf1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
-    'js/features/finanzas/finanzas-cartera.js?v=20261218-pdf-iconos-google1',
+    'js/features/finanzas/finanzas-cartera.js?v=20261218-logo-login-ruta-pdf1',
     'js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
     'js/features/agenda/compra.js?v=20261218-privacidad-sesion1',
@@ -67,7 +67,7 @@ const SHELL = [
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-sin-toast1',
     'js/features/nutricion/nutricion-core-modales-registros.js?v=20261216-fecha-local2',
-    'js/features/agenda/agenda-core-flujos.js?v=20261218-privacidad-sesion1',
+    'js/features/agenda/agenda-core-flujos.js?v=20261218-logo-login-ruta-pdf1',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
     'js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1',
     'js/features/agenda/agenda-calendario-selector.js?v=20261210-cache1',
@@ -153,7 +153,7 @@ self.addEventListener('fetch', function (event) {
     // Catálogo de alimentos y el propio SW: nunca a la caché del shell.
     if (path.indexOf('/data/') >= 0 || path.endsWith('/sw.js')) return;
 
-    const esRutaApartado = /^\/seniorplazapp\/(ingresos|reformas|cartera|categorias|contrasenas|operaciones|estadisticas|diario|habitos|tareas|compra|gimnasio|nutricion|progreso)\/?$/.test(path);
+    const esRutaApartado = /^\/seniorplazapp\/(mis-activos|seniorplazapp|ingresos|reformas|cartera|categorias|contrasenas|operaciones|estadisticas|diario|habitos|tareas|compra|gimnasio|nutricion|progreso)\/?$/.test(path);
     if (request.mode === 'navigate' && esRutaApartado) {
         event.respondWith(
             caches.match('index.html', { cacheName: CACHE_SHELL })
