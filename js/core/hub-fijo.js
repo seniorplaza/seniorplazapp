@@ -18,9 +18,26 @@
         if (!window._hubConfig || typeof window._hubConfig !== 'object') window._hubConfig = {};
         if (!Array.isArray(window._hubConfig.orden)) window._hubConfig.orden = [];
         if (!Array.isArray(window._hubConfig.ocultas)) window._hubConfig.ocultas = [];
-        // Migración: la tarjeta Categorías del hub ahora es Otros (misma posición).
-        window._hubConfig.orden = window._hubConfig.orden.map(function (id) { return id === 'finanzas-categorias' ? 'otros' : id; });
-        window._hubConfig.ocultas = window._hubConfig.ocultas.map(function (id) { return id === 'finanzas-categorias' ? 'otros' : id; });
+        // Migración: la antigua tarjeta única Otros se separa en
+        // Categorías + Contraseñas ocupando su misma posición. Si Otros
+        // estaba oculta, ambas nacen ocultas y luego se editan por separado.
+        var ordenMigrado = [];
+        window._hubConfig.orden.forEach(function (id) {
+            if (id === 'otros') {
+                if (ordenMigrado.indexOf('finanzas-categorias') === -1) ordenMigrado.push('finanzas-categorias');
+                ordenMigrado.push('otros');
+            } else if (ordenMigrado.indexOf(id) === -1) {
+                ordenMigrado.push(id);
+            }
+        });
+        window._hubConfig.orden = ordenMigrado;
+        if (window._hubConfig.ocultas.indexOf('otros') !== -1 &&
+            window._hubConfig.ocultas.indexOf('finanzas-categorias') === -1) {
+            window._hubConfig.ocultas.push('finanzas-categorias');
+        }
+        window._hubConfig.ocultas = window._hubConfig.ocultas.filter(function (id, i, arr) {
+            return arr.indexOf(id) === i;
+        });
         return window._hubConfig;
     }
     function _guardar() {

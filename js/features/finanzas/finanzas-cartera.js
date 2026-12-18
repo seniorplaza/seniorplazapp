@@ -12,7 +12,18 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    var _pos = 0, _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    function vista() {
+        var v = window.agendaData && window.agendaData.carteraVista;
+        return ['horizontal','vertical','todas'].indexOf(v) !== -1 ? v : 'horizontal';
+    }
+    window.cambiarVistaCartera = function (v) {
+        if (!window._sesionConfirmada || ['horizontal','vertical','todas'].indexOf(v) === -1) return;
+        if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
+        window.agendaData.carteraVista = v;
+        _revelado = false; _accionesId = null;
+        guardar(); window.renderCartera();
+    };
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
@@ -126,19 +137,26 @@
         return Math.max(424, Math.min(456, window.innerHeight - 404));
     }
     function tarjetaHTML(it, i) {
-        var t = tipo(it), d = i - _pos;
+        var t = tipo(it), d = i - _pos, modo = vista();
         var nivel = Math.abs(d);
-        var transform = 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
-        var opacidad = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
-        var frente = Math.abs(d) < 0.4;
+        var transform = modo === 'vertical'
+            ? 'translate(-50%,' + (d * 82) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateX(' + Math.max(-16, Math.min(16, 14 * d)) + 'deg)'
+            : modo === 'todas' ? 'none'
+            : 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
+        var opacidad = modo === 'todas' ? 1 : nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
+        var frente = modo === 'todas' || Math.abs(d) < 0.4;
+        var posicion = modo === 'todas'
+            ? 'position:relative;width:100%;height:auto;min-height:' + Math.min(altoTarjeta(), 400) + 'px;'
+            : 'position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + altoTarjeta() + 'px;';
         var movil = esMovil(), otraMovil = movil && it.tipo === 'otra';
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
         var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + altoTarjeta() + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" data-cartera-id="' + it.id + '" style="' + posicion + 'will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
-            '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
+            '<div style="position:relative;display:flex;align-items:center;gap:10px;">' +
+            '<button type="button" data-cartera-asa="' + it.id + '" title="Arrastra para ordenar" aria-label="Arrastra para ordenar esta tarjeta" onpointerdown="iniciarReordenCartera(event,\'' + it.id + '\')" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;cursor:grab;touch-action:none;display:flex;padding:7px 3px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">drag_indicator</span></button>' + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
             ((movil ? it.tipo === 'debito' : it.tipo !== 'dni') ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
             (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
@@ -151,7 +169,7 @@
             '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(otraMovil ? (it.numero || '—') : mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
             ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
-            '<div data-cartera-campos style="position:relative;margin-top:' + (otraMovil ? 22 : 14) + 'px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
+            '<div data-cartera-campos style="position:relative;margin-top:' + (otraMovil ? 22 : 14) + 'px;opacity:' + (modo === 'todas' ? 1 : Math.max(0, 1 - 1.7 * Math.abs(d))) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
             '<div style="display:flex;flex-direction:column;gap:' + (otraMovil ? 14 : 8) + 'px;">' + campos + '</div>' +
             (otraMovil ? '' : '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button>') + '</div>' +
@@ -161,8 +179,27 @@
         if (!window._sesionConfirmada) return;
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
-        pila.style.height = (altoTarjeta() + 12) + 'px';
-        if (pila.parentElement) pila.parentElement.style.marginTop = esMovil() ? '8px' : '24px';
+        var modo = vista(), contenedor = document.getElementById('cartera-contenedor');
+        document.querySelectorAll('[data-cartera-vista]').forEach(function (b) {
+            var activa = b.getAttribute('data-cartera-vista') === modo;
+            b.style.background = activa ? 'linear-gradient(135deg,#7c3aed,#a78bfa)' : 'transparent';
+            b.style.color = activa ? '#fff' : '#94a3b8';
+            b.setAttribute('aria-pressed', activa ? 'true' : 'false');
+        });
+        if (contenedor) {
+            contenedor.style.maxWidth = modo === 'todas' && !esMovil() ? '980px' : '440px';
+            contenedor.style.marginTop = esMovil() ? '8px' : '24px';
+        }
+        pila.style.height = modo === 'todas' ? 'auto' : (altoTarjeta() + 12) + 'px';
+        pila.style.display = modo === 'todas' ? 'grid' : 'block';
+        pila.style.gridTemplateColumns = modo === 'todas' && !esMovil() ? 'repeat(2,minmax(0,1fr))' : '1fr';
+        pila.style.gap = modo === 'todas' ? '18px' : '';
+        pila.style.overflow = modo === 'todas' ? 'visible' : 'hidden';
+        pila.style.touchAction = modo === 'vertical' ? 'none' : 'pan-y';
+        pila.style.webkitMaskImage = pila.style.maskImage = modo === 'vertical'
+            ? 'linear-gradient(180deg,transparent 0,#000 7%,#000 93%,transparent 100%)'
+            : modo === 'todas' ? 'none'
+            : 'linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)';
         var items = lista();
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
@@ -176,11 +213,21 @@
         }
         var puntos = document.getElementById('cartera-puntos');
         if (puntos) {
-            puntos.style.margin = esMovil() ? '2px 0 8px' : '6px 0 16px';
             var actual = Math.round(_pos);
-            puntos.innerHTML = items.map(function (_, i) {
-                return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
-            }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+            if (modo === 'vertical') {
+                puntos.style.cssText = 'position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:130;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 5px;border-radius:999px;background:rgba(15,23,42,.55);';
+                puntos.innerHTML = items.map(function (_, i) {
+                    return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
+                }).join('') + (items.length ? '<span style="color:#cbd5e1;font-size:10px;font-weight:800;writing-mode:vertical-rl;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+            } else if (modo === 'todas') {
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '10px 0 8px' : '16px 0 26px') + ';';
+                puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
+            } else {
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '2px 0 8px' : '6px 0 16px') + ';';
+                puntos.innerHTML = items.map(function (_, i) {
+                    return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
+                }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+            }
         }
         var total = document.getElementById('totalCartera');
         if (total) total.textContent = items.length;
@@ -193,7 +240,9 @@
         var tarjetas = pila.querySelectorAll('[data-cartera-i]');
         for (var k = 0; k < tarjetas.length; k++) {
             var el = tarjetas[k], i = parseInt(el.getAttribute('data-cartera-i'), 10), d = i - _pos, nivel = Math.abs(d);
-            el.style.transform = 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
+            el.style.transform = vista() === 'vertical'
+                ? 'translate(-50%,' + (d * 82) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateX(' + Math.max(-16, Math.min(16, 14 * d)) + 'deg)'
+                : 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
             el.style.opacity = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
             el.style.zIndex = 100 - Math.round(nivel * 10);
             var campos = el.querySelector('[data-cartera-campos]');
@@ -438,7 +487,47 @@
         }
         _revelado = false; guardar(); window.cerrarModalCartera(); window.renderCartera();
     };
-    // Gesto horizontal: arrastrar (ratón/dedo) + rueda horizontal, con inercia y encaje.
+    window.iniciarReordenCartera = function (e, id) {
+        if (!window._sesionConfirmada) return;
+        e.preventDefault(); e.stopPropagation();
+        var items = lista(), desde = items.findIndex(function (x) { return x.id === id; });
+        if (desde < 0 || items.length < 2) return;
+        _reordenando = { id: id, desde: desde, x: e.clientX, y: e.clientY, movido: false };
+        function destinoDesdePuntero(ev) {
+            var tarjetas = Array.from(document.querySelectorAll('#cartera-pila [data-cartera-i]'));
+            var mejor = desde, distancia = Infinity;
+            tarjetas.forEach(function (el) {
+                var r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                var dist = vista() === 'todas' ? Math.hypot(ev.clientX - cx, ev.clientY - cy)
+                    : vista() === 'vertical' ? Math.abs(ev.clientY - cy) : Math.abs(ev.clientX - cx);
+                if (dist < distancia) { distancia = dist; mejor = parseInt(el.getAttribute('data-cartera-i'), 10); }
+            });
+            return mejor;
+        }
+        function mover(ev) {
+            if (!_reordenando) return;
+            if (!_reordenando.movido && Math.hypot(ev.clientX - _reordenando.x, ev.clientY - _reordenando.y) < 7) return;
+            _reordenando.movido = true;
+            var actual = lista().findIndex(function (x) { return x.id === id; });
+            var destino = destinoDesdePuntero(ev);
+            if (actual < 0 || destino === actual) return;
+            var item = lista().splice(actual, 1)[0];
+            lista().splice(destino, 0, item);
+            _pos = destino;
+            window.renderCartera();
+        }
+        function soltar() {
+            window.removeEventListener('pointermove', mover);
+            window.removeEventListener('pointerup', soltar);
+            window.removeEventListener('pointercancel', soltar);
+            if (_reordenando && _reordenando.movido) { guardar(); window.renderCartera(); }
+            _reordenando = null;
+        }
+        window.addEventListener('pointermove', mover);
+        window.addEventListener('pointerup', soltar);
+        window.addEventListener('pointercancel', soltar);
+    };
+    // Gesto carrusel: horizontal o vertical según vista, con inercia y encaje.
     function conectarGesto() {
         var pila = document.getElementById('cartera-pila');
         if (!pila || pila._carteraGesto) return;
@@ -452,13 +541,16 @@
         });
         pila.addEventListener('pointermove', function (e) {
             if (!inicio) return;
+            if (vista() === 'todas') { inicio = null; return; }
             var dx = inicio.x - e.clientX, dy = inicio.y - e.clientY;
+            var delta = vista() === 'vertical' ? dy : dx;
             if (!movido) {
-                if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) { inicio = null; return; } // scroll vertical de la página
-                if (Math.abs(dx) < 7) return;
+                if (vista() === 'horizontal' && Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) { inicio = null; return; }
+                if (vista() === 'vertical' && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) { inicio = null; return; }
+                if (Math.abs(delta) < 7) return;
             }
             movido = true;
-            var destino = posInicio + dx / 220, max = Math.max(0, lista().length - 1);
+            var destino = posInicio + delta / 220, max = Math.max(0, lista().length - 1);
             if (destino < 0) destino = Math.max(-0.45, destino * 0.35);
             if (destino > max) destino = max + Math.min(0.45, (destino - max) * 0.35);
             var dt = Math.max(1, e.timeStamp - ultimoT);
@@ -480,9 +572,12 @@
         pila.addEventListener('pointerup', soltar);
         pila.addEventListener('pointercancel', soltar);
         pila.addEventListener('wheel', function (e) {
-            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+            if (vista() === 'todas') return;
+            var deltaRueda = vista() === 'vertical' ? e.deltaY : e.deltaX;
+            if (vista() === 'horizontal' && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+            if (vista() === 'vertical' && Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
             e.preventDefault();
-            _pos += e.deltaX / 260;
+            _pos += deltaRueda / 260;
             var max = Math.max(0, lista().length - 1);
             _pos = Math.max(-0.45, Math.min(max + 0.45, _pos));
             pintarPosicion();

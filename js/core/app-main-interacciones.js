@@ -6028,7 +6028,8 @@
                 compraGeneralFoto: window.agendaData.compraGeneralFoto || '',
                 compraPrecios: window.agendaData.compraPrecios || {},
                 contrasenas: window.agendaData.contrasenas || [],
-                cartera: window.agendaData.cartera || []
+                cartera: window.agendaData.cartera || [],
+                carteraVista: window.agendaData.carteraVista || 'horizontal'
             } : null,
             gymCards: (function() {
                 var hoy = _gymFechaKey(0);
@@ -7016,6 +7017,7 @@
                     if (datos.agendaData.compraPrecios && typeof datos.agendaData.compraPrecios === 'object' && !Array.isArray(datos.agendaData.compraPrecios)) window.agendaData.compraPrecios = datos.agendaData.compraPrecios;
                     if (Array.isArray(datos.agendaData.contrasenas)) window.agendaData.contrasenas = datos.agendaData.contrasenas;
                     if (Array.isArray(datos.agendaData.cartera)) window.agendaData.cartera = datos.agendaData.cartera;
+                    if (['horizontal','vertical','todas'].includes(datos.agendaData.carteraVista)) window.agendaData.carteraVista = datos.agendaData.carteraVista;
                     if (typeof window.renderCartera === 'function') window.renderCartera();
                     if (typeof window.renderContrasenas === 'function') window.renderContrasenas();
                     if (typeof window.renderCompra === 'function') window.renderCompra();
