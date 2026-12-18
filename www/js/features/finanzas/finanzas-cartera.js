@@ -350,7 +350,7 @@
         pila.style.alignItems = modo === 'todas' ? 'start' : '';
         pila.style.overflow = modo === 'todas' ? 'visible' : 'hidden';
         pila.style.touchAction = modo === 'vertical' ? 'none' : 'pan-y';
-        pila.style.marginBottom = modo === 'vertical' ? (esNativo() ? '10px' : '26px') : '';
+        pila.style.marginBottom = modo === 'vertical' ? (esMovil() ? '10px' : '26px') : '';
         pila.style.webkitMaskImage = pila.style.maskImage = modo === 'vertical'
             ? mascaraVertical()
             : modo === 'todas' ? 'none'
@@ -380,10 +380,10 @@
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('');
             } else if (modo === 'todas') {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esNativo() ? '0' : 'auto 0') + ';padding:' + (esNativo() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '0' : 'auto 0') + ';padding:' + (esMovil() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
                 puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
             } else {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esNativo() ? '0' : 'auto 0') + ';padding:' + (esNativo() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '0' : 'auto 0') + ';padding:' + (esMovil() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
