@@ -190,7 +190,7 @@
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' +
             '<button type="button" data-cartera-asa="' + it.id + '" title="Arrastra para ordenar" aria-label="Arrastra para ordenar esta tarjeta" onpointerdown="iniciarReordenCartera(event,\'' + it.id + '\')" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;cursor:grab;touch-action:none;display:flex;padding:7px 3px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">drag_indicator</span></button>' + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
-            ((movil ? it.tipo === 'debito' : it.tipo !== 'dni') ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
+            (it.tipo === 'debito' ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
             (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
             '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>' +
@@ -257,10 +257,10 @@
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#cbd5e1;font-size:10px;font-weight:800;writing-mode:vertical-rl;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
             } else if (modo === 'todas') {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '14px 0 18px' : '16px 0 26px') + ';';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 0;padding:18px 0;box-sizing:border-box;';
                 puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
             } else {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '14px 0 18px' : '6px 0 16px') + ';';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 0;padding:18px 0;box-sizing:border-box;';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
