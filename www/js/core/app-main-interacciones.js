@@ -3596,9 +3596,15 @@
                     canvas.width = width;
                     canvas.height = height;
                     
-                    const ctx = canvas.getContext('2d');
+                    const ctx = canvas.getContext('2d', { alpha: true });
+                    // Sin rellenar fondo: PNG/WebP conservan su alpha real.
+                    // Convertirlos a JPEG aplanaba la transparencia.
+                    ctx.clearRect(0, 0, width, height);
                     ctx.drawImage(img, 0, 0, width, height);
-                    const imagenComprimida = canvas.toDataURL('image/jpeg', quality);
+                    const conAlpha = /^data:image\/(png|webp)[;,]/i.test(String(imagenSrc || ''));
+                    const imagenComprimida = conAlpha
+                        ? canvas.toDataURL('image/png')
+                        : canvas.toDataURL('image/jpeg', quality);
                     resolve(imagenComprimida);
                 };
                 img.onerror = function() { reject(new Error('No se pudo cargar la imagen para comprimirla')); };

@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _alturas = [], _obsTarjetas = null, _obsSeccion = null, _remedicionId = null, _fuentesVigiladas = false, _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    var _modulosTmp = [], _pos = 0, _alturas = [], _obsTarjetas = null, _obsSeccion = null, _remedicionId = null, _fuentesVigiladas = false, _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _logo2Tmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function vista() {
         var v = null;
         try { v = window.localStorage && localStorage.getItem('seniorplazapp.carteraVista'); } catch (e) {}
@@ -59,8 +59,39 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function guardar() { if (typeof window.guardarDatos === 'function') window.guardarDatos(); }
     function tipo(it) { return TIPOS[it && it.tipo] || TIPOS.otra; }
+    function nuevoIdModulo() { return 'mod-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+    // No-Débito: módulos con título libre. Las tarjetas antiguas se
+    // migran al vuelo desde numero/caducidad/codigo/etc. sin perder
+    // valores; al guardar se espejan los 3 primeros en esos campos
+    // antiguos para que una APK/web vieja siga viendo los datos.
+    function modulosDe(it) {
+        if (!it || it.tipo === 'debito') return [];
+        if (Array.isArray(it.modulos) && it.modulos.length) {
+            return it.modulos.slice(0, 6).map(function (m, i) {
+                m = m || {};
+                return { id: String(m.id || ('mod-' + i)), titulo: String(m.titulo == null ? '' : m.titulo), valor: String(m.valor == null ? '' : m.valor), secreto: Number(m.secreto) || 0, clave: String(m.clave || '') };
+            });
+        }
+        return tipo(it).campos.map(function (c, i) {
+            return { id: 'mod-' + i, titulo: c[1], valor: String(it[c[0]] == null ? '' : it[c[0]]), secreto: c[2], clave: c[0] };
+        });
+    }
+    function camposDe(it) {
+        if (it && it.tipo !== 'debito') {
+            return modulosDe(it).map(function (m) {
+                return { id: m.id, titulo: m.titulo || 'Dato', valor: m.valor, secreto: m.secreto };
+            });
+        }
+        return TIPOS.debito.campos.map(function (c) {
+            return { id: c[0], titulo: c[1], valor: String(it && it[c[0]] == null ? '' : it[c[0]]), secreto: c[2] };
+        });
+    }
+    function primerValor(it) {
+        var campos = camposDe(it);
+        return campos.length ? campos[0].valor : '';
+    }
     function gradiente(it) {
-        var banco = bancoConocido(it);
+        var banco = it && it.tipo === 'debito' ? bancoConocido(it) : null;
         if (banco && banco.grad && !(it && it.colorManual)) return banco.grad;
         var c = it && /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : '';
         if (!c) return tipo(it).grad;
@@ -70,6 +101,7 @@
         return 'linear-gradient(135deg,' + oscuro + ',' + c + ')';
     }
     function marca(it) {
+        if (!it || it.tipo !== 'debito') return '';
         var n = String(it && it.numero || '').replace(/\D/g, '');
         if (/^4/.test(n)) return 'visa';
         var p4 = parseInt(n.slice(0, 4), 10);
@@ -109,6 +141,7 @@
     ];
     function normalizar(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
     function bancoConocido(it) {
+        if (!it || it.tipo !== 'debito') return null;
         var texto = normalizar((it && it.bancoAuto && it.bancoAuto.nombre) + ' ' + (it && it.nombre));
         for (var i = 0; i < BANCOS.length; i++) if (BANCOS[i][0].test(texto)) return { nombre: BANCOS[i][1], dominio: BANCOS[i][2], grad: BANCOS[i][3], acento: BANCOS[i][4] };
         if (it && it.bancoAuto && it.bancoAuto.nombre) {
@@ -132,11 +165,20 @@
     }
     function logoBancoHTML(it) {
         var b = bancoConocido(it);
-        var contenido;
-        if (it && it.logoBanco) contenido = '<img src="' + esc(it.logoBanco) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">';
-        else if (b && b.dominio) contenido = '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;">';
-        else contenido = '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
-        return '<div data-cartera-logo="' + it.id + '" title="Mantén pulsado para cambiar la foto o el logo del banco" style="width:52px;height:52px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:none;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarLogoCartera(event,\'' + it.id + '\')" onpointerup="soltarLogoCartera()" onpointerleave="soltarLogoCartera()" onpointercancel="soltarLogoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
+        var haySegundo = !!(it && it.logoBanco2);
+        var lado = haySegundo ? 44 : 52;
+        function caja(src, cual, contenidoDefecto) {
+            var contenido = src
+                ? '<img src="' + esc(src) + '" alt="" style="display:block;width:100%;height:100%;object-fit:contain;background:transparent;">'
+                : contenidoDefecto;
+            return '<div data-cartera-logo="' + it.id + '" data-cartera-logo-cual="' + cual + '" title="Mantén pulsado para cambiar la foto o el logo' + (it.tipo === 'debito' && cual === 1 ? ' del banco' : '') + '" style="width:' + lado + 'px;height:' + lado + 'px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:none;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarLogoCartera(event,\'' + it.id + '\',' + cual + ')" onpointerup="soltarLogoCartera()" onpointerleave="soltarLogoCartera()" onpointercancel="soltarLogoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
+        }
+        var defecto = b && b.dominio
+            ? '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;background:transparent;">'
+            : '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
+        return '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;min-width:0;">' +
+            caja(it && it.logoBanco, 1, defecto) +
+            (haySegundo ? caja(it.logoBanco2, 2, '') : '') + '</div>';
     }
     function mascara(v, secreto) {
         var s = String(v || '').replace(/\s+/g, '');
@@ -145,24 +187,24 @@
         return '•••• ' + s.slice(-4);
     }
     function campoHTML(it, c) {
-        var v = it[c[0]] || '';
-        // Tipo Otra: numero y codigo siempre visibles (PC, movil y APK), sin Mostrar.
+        var v = c.valor || '';
+        // Tipo Otra: módulos siempre visibles (PC, móvil y APK), sin Mostrar.
         var esOtra = it.tipo === 'otra';
-        var oculto = c[2] > 0 && !_revelado && !esOtra;
-        var cop = _copiado === it.id + ':' + c[0];
+        var oculto = c.secreto > 0 && !_revelado && !esOtra;
+        var cop = _copiado === it.id + ':' + c.id;
         return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:' + (esOtra && esMovil() ? '12px' : '9px') + ' 12px;">' +
-            '<div style="flex:1;min-width:0;"><div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:' + tipo(it).acento + ';">' + c[1] + '</div>' +
-            '<div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(oculto ? mascara(v, c[2]) : (v || '—')) + '</div></div>' +
-            '<button onclick="copiarCartera(\'' + it.id + '\',\'' + c[0] + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
+            '<div style="flex:1;min-width:0;"><div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:' + tipo(it).acento + ';">' + esc(c.titulo) + '</div>' +
+            '<div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(oculto ? mascara(v, c.secreto) : v) + '</div></div>' +
+            '<button onclick="copiarCartera(\'' + it.id + '\',\'' + esc(c.id) + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
             '<span class="material-symbols-rounded" style="font-size:13px;">' + (cop ? 'check' : 'content_copy') + '</span>' + (cop ? 'Copiado' : 'Copiar') + '</button></div>';
     }
     function esMovil() { return window.innerWidth <= 640; }
     function esNativo() { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); }
     function camposVisibles(it) {
-        return tipo(it).campos.filter(function (c) { return String(it[c[0]] == null ? '' : it[c[0]]).trim() !== ''; });
+        return camposDe(it).filter(function (c) { return String(c.valor == null ? '' : c.valor).trim() !== ''; });
     }
     function mostrarVisible(it, campos) {
-        return it.tipo !== 'otra' && campos.some(function (c) { return c[2] > 0; });
+        return it.tipo !== 'otra' && campos.some(function (c) { return c.secreto > 0; });
     }
     function alturaInterpolada() {
         if (!_alturas.length) return 380;
@@ -271,7 +313,7 @@
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:16px;line-height:1.2;font-weight:800;color:#fff;overflow-wrap:anywhere;">' + esc(it.nombre || t.sub) + '</div>' +
-            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + (String(it.numero || '').trim() ? ' · ' + esc(esOtra ? it.numero : mascara(it.numero, 1)) : '') + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + (String(primerValor(it) || '').trim() ? ' · ' + esc(esOtra ? primerValor(it) : mascara(primerValor(it), 1)) : '') + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
             '' +
             '<div style="position:relative;flex-shrink:0;"><div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div>' +
             ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="position:absolute;right:-7px;bottom:-9px;width:26px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.88);cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:15px;">visibility</span></button>' : '') + '</div></div>' +
@@ -416,7 +458,8 @@
     window.copiarCartera = function (id, campo) {
         var it = lista().filter(function (x) { return x.id === id; })[0];
         if (!it) return;
-        var v = String(it[campo] || '').replace(/\s+/g, '');
+        var modulo = modulosDe(it).filter(function (m) { return m.id === campo; })[0];
+        var v = modulo ? String(modulo.valor || '') : String(it[campo] || '').replace(/\s+/g, '');
         function ok() { _copiado = id + ':' + campo; window.renderCartera(); setTimeout(function () { _copiado = ''; window.renderCartera(); }, 1600); }
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok).catch(function () {});
     };
@@ -471,6 +514,44 @@
         fondo.onclick = function (e) { if (e.target === fondo) cerrar(); };
         document.body.appendChild(fondo);
     };
+    window.pulsarLogoCartera = function (e, id, cual) {
+        e.preventDefault(); e.stopPropagation();
+        soltarLogoCartera();
+        _logoTimer = setTimeout(function () { _logoTimer = null; subirLogoCartera(id, cual || 1); }, 550);
+    };
+    window.soltarLogoCartera = function () { if (_logoTimer) { clearTimeout(_logoTimer); _logoTimer = null; } };
+    function subirLogoCartera(id, cual) {
+        var input = document.getElementById('carteraLogoDirecto');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'file'; input.accept = 'image/*'; input.id = 'carteraLogoDirecto'; input.style.display = 'none';
+            document.body.appendChild(input);
+        }
+        input.onchange = function () {
+            var file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 400, 0.72) : Promise.resolve(null);
+            leer.then(function (src) {
+                if (!src) return;
+                var it = lista().filter(function (x) { return x.id === id; })[0];
+                if (!it) return;
+                if (cual === 2) it.logoBanco2 = src; else it.logoBanco = src; it.updatedAt = Date.now(); guardar(); window.renderCartera();
+            }).catch(function () {});
+        };
+        input.click();
+    }
+    window.quitarLogoCartera = function (cual) {
+        if (cual === 2) {
+            _logo2Tmp = '';
+            var prev2 = document.getElementById('carteraLogo2Preview');
+            if (prev2) prev2.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
+            return;
+        }
+        _logoTmp = '';
+        var prev = document.getElementById('carteraLogoPreview');
+        if (prev) prev.innerHTML = '<span class="material-symbols-rounded">' + (_tipoTmp === 'debito' ? 'account_balance' : 'image') + '</span>';
+    };
     function subirFotoCartera(id) {
         var input = document.getElementById('carteraFotoDirecta');
         if (!input) {
@@ -494,8 +575,6 @@
     }
     window.quitarFotoCartera = function () {
         _fotoTmp = '';
-        var prevLogo = document.getElementById('carteraLogoPreview');
-        if (prevLogo) prevLogo.innerHTML = _logoTmp ? '<img src="' + esc(_logoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">account_balance</span>';
         var prev = document.getElementById('carteraFotoPreview');
         if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
     };
@@ -515,7 +594,8 @@
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;"><h3 id="carteraModalTitulo" style="font-weight:800;color:#fff;font-size:17px;margin:0;">Nueva tarjeta</h3>' +
             '<button type="button" onclick="cerrarModalCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;display:flex;"><span class="material-symbols-rounded" style="font-size:22px;">close</span></button></div>' +
              '<div id="carteraTipos" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
-            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraLogoPreview" style="width:44px;height:44px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;"><span class="material-symbols-rounded">account_balance</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto o logo del banco</span><input type="file" accept="image/*" style="display:none;" onchange="logoCarteraSeleccionado(this)"></label><button type="button" onclick="quitarLogoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar y usar el logo automático</button>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraLogoPreview" style="width:44px;height:44px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;"><span class="material-symbols-rounded">account_balance</span></span><span id="carteraLogoEtiqueta" style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto o logo del banco</span><input type="file" accept="image/*" style="display:none;" onchange="logoCarteraSeleccionado(this)"></label><button type="button" onclick="quitarLogoCartera(1)" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;"><span id="carteraLogoQuitarTexto">Quitar y usar el logo automático</span></button>' +
+            '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraLogo2Preview" style="width:44px;height:44px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Foto o logo 2 <span style="color:#94a3b8;font-weight:700;">(opcional)</span></span><input type="file" accept="image/*" style="display:none;" onchange="logo2CarteraSeleccionado(this)"></label><button type="button" onclick="quitarLogoCartera(2)" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar foto o logo 2</button>' +
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoPreview" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia de la tarjeta</span><input type="file" accept="image/*" style="display:none;" onchange="fotoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar fotocopia</button>' +
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoReversoPreview" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia del reverso <span style="color:#94a3b8;font-weight:700;">(opcional)</span></span><input type="file" accept="image/*" style="display:none;" onchange="fotoReversoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoReversoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar reverso</button>' +
             '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
@@ -524,7 +604,51 @@
         document.body.appendChild(m);
         return m;
     }
+    function leerModulosFormulario() {
+        var filas = document.querySelectorAll('[data-cartera-modulo]');
+        if (!filas.length) return _modulosTmp;
+        return Array.from(filas).map(function (fila) {
+            var titulo = fila.querySelector('[data-modulo-titulo]');
+            var valor = fila.querySelector('[data-modulo-valor]');
+            return {
+                id: fila.getAttribute('data-cartera-modulo') || nuevoIdModulo(),
+                titulo: titulo ? titulo.value : '',
+                valor: valor ? valor.value : '',
+                secreto: Number(fila.getAttribute('data-modulo-secreto')) || 0,
+                clave: fila.getAttribute('data-modulo-clave') || ''
+            };
+        });
+    }
+    function sincronizarFormulario() {
+        var previos = {};
+        ['nombre', 'titular', 'numero', 'caducidad', 'cvv'].forEach(function (f) {
+            var el = document.getElementById('cartera-' + f); if (el) previos[f] = el.value;
+        });
+        if (_tipoTmp !== 'debito') _modulosTmp = leerModulosFormulario();
+        return previos;
+    }
+    window.anadirModuloCartera = function () {
+        var previos = sincronizarFormulario();
+        if (_modulosTmp.length >= 6) return;
+        _modulosTmp.push({ id: nuevoIdModulo(), titulo: '', valor: '', secreto: 0, clave: '' });
+        pintarFormulario(previos);
+        var titulos = document.querySelectorAll('[data-modulo-titulo]');
+        if (titulos.length) titulos[titulos.length - 1].focus();
+    };
+    window.quitarModuloCartera = function (id) {
+        var previos = sincronizarFormulario();
+        _modulosTmp = _modulosTmp.filter(function (m) { return m.id !== id; });
+        pintarFormulario(previos);
+    };
     function pintarFormulario(it) {
+        var prevLogo = document.getElementById('carteraLogoPreview');
+        if (prevLogo) prevLogo.innerHTML = _logoTmp ? '<img src="' + esc(_logoTmp) + '" alt="" style="width:100%;height:100%;object-fit:contain;background:transparent;">' : '<span class="material-symbols-rounded">' + (_tipoTmp === 'debito' ? 'account_balance' : 'image') + '</span>';
+        var prevLogo2 = document.getElementById('carteraLogo2Preview');
+        if (prevLogo2) prevLogo2.innerHTML = _logo2Tmp ? '<img src="' + esc(_logo2Tmp) + '" alt="" style="width:100%;height:100%;object-fit:contain;background:transparent;">' : '<span class="material-symbols-rounded">add_photo_alternate</span>';
+        var etiquetaLogo = document.getElementById('carteraLogoEtiqueta');
+        if (etiquetaLogo) etiquetaLogo.textContent = _tipoTmp === 'debito' ? 'Foto o logo del banco' : 'Foto o logo';
+        var quitarLogoTexto = document.getElementById('carteraLogoQuitarTexto');
+        if (quitarLogoTexto) quitarLogoTexto.textContent = _tipoTmp === 'debito' ? 'Quitar y usar el logo automático' : 'Quitar foto o logo';
         var prev = document.getElementById('carteraFotoPreview');
         if (prev) prev.innerHTML = _fotoTmp ? '<img src="' + esc(_fotoTmp) + '" alt="" style="width:100%;height:100%;object-fit:cover;">' : '<span class="material-symbols-rounded">add_photo_alternate</span>';
         var prevReverso = document.getElementById('carteraFotoReversoPreview');
@@ -538,29 +662,52 @@
         document.getElementById('carteraColores').innerHTML = '<span style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-right:2px;">Color</span>' + colores.map(function (c) {
             return '<button type="button" onclick="elegirColorCartera(\'' + c + '\')" aria-label="Color ' + c + '" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:' + c + ';border:3px solid ' + (_colorTmp === c ? '#fff' : 'rgba(255,255,255,0.18)') + ';"></button>';
         }).join('') + '<label title="Color personalizado" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:3px solid rgba(255,255,255,0.18);display:inline-flex;overflow:hidden;"><input type="color" value="' + esc(_colorTmp || '#7c3aed') + '" oninput="elegirColorCartera(this.value)" style="opacity:0;width:100%;height:100%;cursor:pointer;border:none;padding:0;"></label>';
-        var campos = [['nombre', 'Nombre', 'Ej.: tarjeta del gimnasio'], ['titular', 'Titular', 'Tu nombre']].concat(TIPOS[_tipoTmp].campos.map(function (c) { return [c[0], c[1], '']; }));
-        var auto = _tipoTmp === 'debito' ? { titular: 'cc-name', numero: 'cc-number', caducidad: 'cc-exp', cvv: 'cc-csc' } : {};
-        document.getElementById('carteraCampos').innerHTML = campos.map(function (c) {
-            var ac = auto[c[0]] || 'off';
-            var numerico = ['numero', 'cvv', 'codigo', 'afiliacion'].indexOf(c[0]) >= 0;
-            var ph = c[0] === 'caducidad' && _tipoTmp === 'debito' ? 'MM/AA' : c[2];
-            return '<label for="cartera-' + c[0] + '" style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">' + c[1] + '</label>' +
-                '<input id="cartera-' + c[0] + '" name="' + ac + '" type="text" autocomplete="' + ac + '"' + (numerico ? ' inputmode="numeric"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;margin-bottom:14px;outline:none;">';
+        var estiloInput = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;outline:none;';
+        var estiloEtiqueta = 'display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;';
+        var html = [['nombre', 'Nombre', 'Ej.: entrada de cine'], ['titular', 'Titular', 'Tu nombre']].map(function (c) {
+            return '<label for="cartera-' + c[0] + '" style="' + estiloEtiqueta + '">' + c[1] + '</label>' +
+                '<input id="cartera-' + c[0] + '" type="text" autocomplete="' + (_tipoTmp === 'debito' && c[0] === 'titular' ? 'cc-name' : 'off') + '" placeholder="' + esc(c[2]) + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="' + estiloInput + 'margin-bottom:14px;">';
         }).join('');
+        if (_tipoTmp === 'debito') {
+            var auto = { numero: 'cc-number', caducidad: 'cc-exp', cvv: 'cc-csc' };
+            html += TIPOS.debito.campos.map(function (c) {
+                return '<label for="cartera-' + c[0] + '" style="' + estiloEtiqueta + '">' + c[1] + '</label>' +
+                    '<input id="cartera-' + c[0] + '" name="' + auto[c[0]] + '" type="text" autocomplete="' + auto[c[0]] + '"' + (c[0] !== 'caducidad' ? ' inputmode="numeric"' : '') + ' placeholder="' + (c[0] === 'caducidad' ? 'MM/AA' : '') + '" value="' + esc(it ? it[c[0]] || '' : '') + '" style="' + estiloInput + 'margin-bottom:14px;">';
+            }).join('');
+        } else {
+            html += '<div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:4px 0 8px;">Módulos de la tarjeta</div>' +
+                _modulosTmp.map(function (m) {
+                    return '<div data-cartera-modulo="' + esc(m.id) + '" data-modulo-secreto="' + (Number(m.secreto) || 0) + '" data-modulo-clave="' + esc(m.clave || '') + '" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;">' +
+                        '<div style="flex:0 0 38%;min-width:0;"><input data-modulo-titulo type="text" autocomplete="off" placeholder="Título" aria-label="Título del módulo" value="' + esc(m.titulo) + '" style="' + estiloInput + '"></div>' +
+                        '<div style="flex:1;min-width:0;"><input data-modulo-valor type="text" autocomplete="off" placeholder="Valor" aria-label="Valor del módulo" value="' + esc(m.valor) + '" style="' + estiloInput + '"></div>' +
+                        '<button type="button" onclick="quitarModuloCartera(\'' + esc(m.id) + '\')" title="Quitar módulo" aria-label="Quitar módulo" style="flex-shrink:0;width:42px;height:45px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:#fca5a5;cursor:pointer;display:flex;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>';
+                }).join('') +
+                (_modulosTmp.length < 6 ? '<button type="button" onclick="anadirModuloCartera()" style="width:100%;padding:11px;border-radius:12px;border:1px dashed rgba(167,139,250,0.65);background:rgba(167,139,250,0.10);color:#ddd6fe;font-size:13px;font-weight:800;cursor:pointer;margin-bottom:14px;">+ Añadir módulo</button>' : '');
+        }
+        document.getElementById('carteraCampos').innerHTML = html;
     }
     window.elegirTipoCartera = function (k) {
-        var previos = {};
-        ['nombre', 'titular', 'numero', 'caducidad', 'cvv', 'afiliacion', 'expedicion', 'codigo'].forEach(function (f) {
-            var el = document.getElementById('cartera-' + f); if (el) previos[f] = el.value;
-        });
+        if (!TIPOS[k] || k === _tipoTmp) return;
+        var previos = sincronizarFormulario();
+        var anterior = _tipoTmp;
+        if (anterior === 'debito' && k !== 'debito') {
+            _modulosTmp = [
+                { id: nuevoIdModulo(), titulo: TIPOS[k].campos[0][1], valor: previos.numero || '', secreto: TIPOS[k].campos[0][2], clave: TIPOS[k].campos[0][0] },
+                { id: nuevoIdModulo(), titulo: TIPOS[k].campos[1][1], valor: previos.caducidad || '', secreto: TIPOS[k].campos[1][2], clave: TIPOS[k].campos[1][0] },
+                { id: nuevoIdModulo(), titulo: TIPOS[k].campos[2][1], valor: previos.cvv || '', secreto: TIPOS[k].campos[2][2], clave: TIPOS[k].campos[2][0] }
+            ];
+        } else if (anterior !== 'debito' && k === 'debito') {
+            previos.numero = _modulosTmp[0] ? _modulosTmp[0].valor : '';
+            previos.caducidad = _modulosTmp[1] ? _modulosTmp[1].valor : '';
+            previos.cvv = _modulosTmp[2] ? _modulosTmp[2].valor : '';
+        } else if (anterior !== 'debito' && k !== 'debito' && !_modulosTmp.length) {
+            _modulosTmp = TIPOS[k].campos.map(function (c) { return { id: nuevoIdModulo(), titulo: c[1], valor: '', secreto: c[2], clave: c[0] }; });
+        }
         _tipoTmp = k; pintarFormulario(previos);
     };
     window.elegirColorCartera = function (c) {
+        var previos = sincronizarFormulario();
         _colorTmp = c;
-        var previos = {};
-        ['nombre', 'titular', 'numero', 'caducidad', 'cvv', 'afiliacion', 'expedicion', 'codigo'].forEach(function (f) {
-            var el = document.getElementById('cartera-' + f); if (el) previos[f] = el.value;
-        });
         pintarFormulario(previos);
     };
     window.fotoCarteraSeleccionada = function (input) {
@@ -593,7 +740,18 @@
             if (!src) return;
             _logoTmp = src;
             var prev = document.getElementById('carteraLogoPreview');
-            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
+            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:contain;background:transparent;">';
+        }).catch(function () {});
+    };
+    window.logo2CarteraSeleccionado = function (input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        var leer = (typeof window._leerImagenComprimida === 'function') ? window._leerImagenComprimida(file, 400, 0.72) : Promise.resolve(null);
+        leer.then(function (src) {
+            if (!src) return;
+            _logo2Tmp = src;
+            var prev = document.getElementById('carteraLogo2Preview');
+            if (prev) prev.innerHTML = '<img src="' + esc(src) + '" alt="" style="width:100%;height:100%;object-fit:contain;background:transparent;">';
         }).catch(function () {});
     };
     window.abrirModalCartera = function (id) {
@@ -603,7 +761,10 @@
         _fotoTmp = it && it.foto ? it.foto : '';
         _fotoReversoTmp = it && it.fotoReverso ? it.fotoReverso : '';
         _logoTmp = it && it.logoBanco ? it.logoBanco : '';
+        _logo2Tmp = it && it.logoBanco2 ? it.logoBanco2 : '';
         _colorTmp = it && it.color ? it.color : '';
+        _modulosTmp = it && it.tipo !== 'debito' ? modulosDe(it)
+            : TIPOS.otra.campos.map(function (c) { return { id: nuevoIdModulo(), titulo: c[1], valor: '', secreto: c[2], clave: c[0] }; });
         modal().style.display = 'flex';
         document.getElementById('carteraModalTitulo').textContent = it ? 'Editar tarjeta' : 'Nueva tarjeta';
         pintarFormulario(it);
@@ -613,8 +774,24 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, fotoReverso: _fotoReversoTmp, logoBanco: _logoTmp, color: _colorTmp, updatedAt: Date.now(), colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
-        TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, fotoReverso: _fotoReversoTmp, logoBanco: _logoTmp, logoBanco2: _logo2Tmp, color: _colorTmp, updatedAt: Date.now(), colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
+        if (_tipoTmp === 'debito') {
+            TIPOS.debito.campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
+            datos.modulos = [];
+        } else {
+            datos.modulos = leerModulosFormulario().slice(0, 6)
+                .map(function (m) {
+                    return { id: m.id || nuevoIdModulo(), titulo: String(m.titulo || '').trim() || 'Dato', valor: String(m.valor || '').trim(), secreto: Number(m.secreto) || 0, clave: String(m.clave || '') };
+                })
+                .filter(function (m) { return m.titulo !== 'Dato' || m.valor !== ''; });
+            // Espejo en campos antiguos: compatibilidad con versiones
+            // anteriores y con el subtítulo; los títulos libres viven
+            // en datos.modulos y viajan en la misma instantánea/sync.
+            ['numero', 'caducidad', 'codigo', 'afiliacion', 'expedicion', 'cvv'].forEach(function (f) { datos[f] = ''; });
+            TIPOS[_tipoTmp].campos.forEach(function (c, i) {
+                datos[c[0]] = datos.modulos[i] ? datos.modulos[i].valor : '';
+            });
+        }
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
             if (it) Object.assign(it, datos);
