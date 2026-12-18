@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-hub1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-hub-sesion-instant1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -97,7 +97,16 @@
         window._cargarDatosPendienteSesion = false;
         window._onloadPendienteSesion = false;
         window._confirmarSesionPuerta = function () {
-            if (window._sesionConfirmada) return;
+            if (window._sesionConfirmada) {
+                // Entrada provisional por sesión local: al validar
+                // Supabase en fondo se anuncia una sola vez para que
+                // arranquen notificaciones y demás oyentes.
+                if (window._sesionLocalProvisional) {
+                    window._sesionLocalProvisional = false;
+                    try { document.dispatchEvent(new CustomEvent('seniorplazapp:sesion-confirmada')); } catch (e) {}
+                }
+                return;
+            }
             window._sesionConfirmada = true;
             document.documentElement.classList.remove('sesion-pendiente');
             document.documentElement.classList.remove('sesion-comprobando');
@@ -128,6 +137,52 @@
             var _bp = JSON.parse(localStorage.getItem('_bloqueoPin') || 'null');
             if (_bp && _bp.hash) document.documentElement.classList.add('app-bloqueada');
         } catch (e) {}
+        // Entrada inmediata con sesión persistida válida: comprobación
+        // SÍNCRONA local antes del primer paint (sin pantalla
+        // «Comprobando sesión» ~1 s en cada reinicio). Si el token
+        // guardado no ha caducado, se entra directo y Supabase valida/
+        // renueva en fondo (initSupabaseSync); si esa validación falla
+        // o la sesión fue revocada, _cerrarSesionPuerta oculta todo y
+        // muestra el login. Sin sesión local o caducada: se mantiene
+        // la pantalla neutra y el login solo aparece tras el fallo de
+        // comprobación/renovación. El PIN/huella no se salta: sigue
+        // encima si está activo.
+        window._sesionLocalProvisional = false;
+        (function () {
+            var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+            try {
+                for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (!k || !/^sb-.*-auth-token$/.test(k)) continue;
+                    var raw = JSON.parse(localStorage.getItem(k) || 'null');
+                    var ses = raw && (raw.access_token ? raw : (raw.currentSession || raw.session));
+                    if (!ses || !ses.access_token || !ses.user) continue;
+                    var expira = Number(ses.expires_at || 0);
+                    if (!expira) {
+                        // Derivar expiración del propio JWT (exp, segundos).
+                        try {
+                            var payload = ses.access_token.split('.')[1]
+                                .replace(/-/g, '+').replace(/_/g, '/');
+                            while (payload.length % 4) payload += '=';
+                            expira = Number(JSON.parse(atob(payload)).exp || 0);
+                        } catch (e2) {}
+                    }
+                    if (expira && expira * 1000 > Date.now() + 5000) {
+                        window._sesionLocalProvisional = true;
+                        window._sesionConfirmada = true;
+                        document.documentElement.classList.remove('sesion-pendiente');
+                        document.documentElement.classList.remove('sesion-comprobando');
+                        break;
+                    }
+                }
+            } catch (e) {}
+            var t1 = (window.performance && performance.now) ? performance.now() : Date.now();
+            window._arranqueSesionMs = Math.round((t1 - t0) * 10) / 10;
+            if (window._sesionLocalProvisional && window.console) {
+                console.info('[seniorplazapp] sesión local válida: entrada inmediata en ' +
+                    window._arranqueSesionMs + ' ms (validación Supabase en fondo)');
+            }
+        })();
     </script>
     <script src="js/core/app-bootstrap-globals.js?v=20261218-privacidad-sesion1"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
@@ -473,7 +528,7 @@
                     <div class="wc-icon" style="background:rgba(96,165,250,0.15);"><span
                             class="material-symbols-rounded" style="color:#60a5fa;font-size:22px;">category</span></div>
                     <div class="wc-text">
-                        <div class="wc-section" style="color:#60a5fa;">Finanzas</div>
+                        <div class="wc-section" style="color:#60a5fa;">Otros</div>
                         <div class="wc-label">Categorías</div>
                         <div class="wc-sub">Organiza tus operaciones</div>
                     </div>
@@ -493,7 +548,7 @@
                     <div class="wc-icon" style="background:rgba(245,197,66,0.15);"><span
                             class="material-symbols-rounded" style="color:#f5c542;font-size:22px;">key</span></div>
                     <div class="wc-text">
-                        <div class="wc-section" style="color:#f5c542;">Privado</div>
+                        <div class="wc-section" style="color:#f5c542;">Otros</div>
                         <div class="wc-label">Contraseñas</div>
                         <div class="wc-sub">Tus claves guardadas</div>
                     </div>
@@ -5424,7 +5479,7 @@
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261218-cartera-hub1"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261218-hub-sesion-instant1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
 
