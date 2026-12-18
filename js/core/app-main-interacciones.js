@@ -157,7 +157,11 @@
             if (base === null) return null;
             var slug = _SLUG_POR_TAB[id];
             if (slug === undefined) slug = id;
-            return (base || '') + (slug ? '/' + slug : (base || '/'));
+            var url = (base || '') + (slug ? '/' + slug : (base || '/'));
+            // Callback OAuth PKCE: no borrar ?code=... antes de que
+            // supabase-sync lo intercambie por la sesión.
+            if (window._oauthCallbackPendiente && window.location.search) url += window.location.search;
+            return url;
         }
         (function _rutaInicial() {
             var pathActual = window.location.pathname || '/';
