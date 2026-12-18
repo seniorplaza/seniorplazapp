@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261218-enlaces-logo-redondo1';
+const VERSION = '20261218-logo-redondo2';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -47,10 +47,10 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/cartera-fusion.js?v=20261218-cartera-fusion1',
-    'js/core/snapshot-fusion.js?v=20261218-enlaces-logo-redondo1',
-    'js/core/app-main-interacciones.js?v=20261218-enlaces-logo-redondo1',
+    'js/core/snapshot-fusion.js?v=20261218-logo-redondo2',
+    'js/core/app-main-interacciones.js?v=20261218-logo-redondo2',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
-    'js/features/finanzas/finanzas-cartera.js?v=20261218-enlaces-logo-redondo1',
+    'js/features/finanzas/finanzas-cartera.js?v=20261218-logo-redondo2',
     'js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
     'js/features/agenda/compra.js?v=20261218-privacidad-sesion1',
@@ -60,15 +60,15 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20261218-enlaces-logo-redondo1',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20261218-logo-redondo2',
     'css/core/modal-importes-inputs.css?v=20261210-cache1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',
     'js/core/operaciones-filtro-accordion.js?v=20261210-cache1',
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-sin-toast1',
-    'js/features/nutricion/nutricion-core-modales-registros.js?v=20261218-enlaces-logo-redondo1',
-    'js/features/agenda/agenda-core-flujos.js?v=20261218-enlaces-logo-redondo1',
+    'js/features/nutricion/nutricion-core-modales-registros.js?v=20261218-logo-redondo2',
+    'js/features/agenda/agenda-core-flujos.js?v=20261218-logo-redondo2',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
     'js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1',
     'js/features/agenda/agenda-calendario-selector.js?v=20261210-cache1',
@@ -85,7 +85,7 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261218-privacidad-sesion1',
-    'js/core/supabase-sync.js?v=20261218-enlaces-logo-redondo1',
+    'js/core/supabase-sync.js?v=20261218-logo-redondo2',
     'js/features/horario/horario-laboral.js?v=20261218-privacidad-sesion1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',
@@ -156,9 +156,22 @@ self.addEventListener('fetch', function (event) {
 
     const esRutaApartado = /^\/seniorplazapp\/(mis-activos|seniorplazapp|ingresos|reformas|cartera|categorias|contrasenas|operaciones|estadisticas|diario|habitos|tareas|compra|gimnasio|nutricion|progreso)\/?$/.test(path);
     if (request.mode === 'navigate' && esRutaApartado) {
+        // Network-first también en rutas limpias: servir index.html
+        // cache-first aquí dejaba la sesión con el shell anterior
+        // (logo cuadrado) aunque producción ya tuviera el nuevo.
         event.respondWith(
-            caches.match('index.html', { cacheName: CACHE_SHELL })
-                .then(function (cached) { return cached || fetch('/seniorplazapp/index.html'); })
+            fetch('/seniorplazapp/index.html', { cache: 'no-store' })
+                .then(function (response) {
+                    return caches.open(CACHE_SHELL).then(function (cache) {
+                        return guardarSiOk(cache, 'index.html', response);
+                    });
+                })
+                .catch(function () {
+                    return caches.match('index.html', { cacheName: CACHE_SHELL })
+                        .then(function (cached) {
+                            return cached || new Response('', { status: 503 });
+                        });
+                })
         );
         return;
     }
