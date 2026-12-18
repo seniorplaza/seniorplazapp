@@ -18,13 +18,18 @@
         if (!window._hubConfig || typeof window._hubConfig !== 'object') window._hubConfig = {};
         if (!Array.isArray(window._hubConfig.orden)) window._hubConfig.orden = [];
         if (!Array.isArray(window._hubConfig.ocultas)) window._hubConfig.ocultas = [];
-        // Migración: la antigua tarjeta única Otros se separa en
-        // Categorías + Contraseñas ocupando su misma posición. Si Otros
-        // estaba oculta, ambas nacen ocultas y luego se editan por separado.
+        // Migración (una sola vez): la antigua tarjeta única Otros se
+        // separa en Categorías + Contraseñas ocupando su misma posición.
+        // Solo si Categorías NO está ya en el orden guardado completo:
+        // si David la movió a cualquier sitio (también a la derecha de
+        // Contraseñas), su posición se respeta tal cual, sin re-pegarla
+        // a la izquierda de Contraseñas en cada lectura.
+        var categoriasYaSeparada =
+            window._hubConfig.orden.indexOf('finanzas-categorias') !== -1;
         var ordenMigrado = [];
         window._hubConfig.orden.forEach(function (id) {
-            if (id === 'otros') {
-                if (ordenMigrado.indexOf('finanzas-categorias') === -1) ordenMigrado.push('finanzas-categorias');
+            if (id === 'otros' && !categoriasYaSeparada) {
+                ordenMigrado.push('finanzas-categorias');
                 ordenMigrado.push('otros');
             } else if (ordenMigrado.indexOf(id) === -1) {
                 ordenMigrado.push(id);
@@ -40,7 +45,11 @@
             else ordenMigrado.push('finanzas-cartera');
         }
         window._hubConfig.orden = ordenMigrado;
-        if (window._hubConfig.ocultas.indexOf('otros') !== -1 &&
+        // La visibilidad solo se hereda de la antigua Otros en la
+        // migración inicial; después cada tarjeta se muestra/oculta
+        // por separado (ocultar Contraseñas no oculta Categorías).
+        if (!categoriasYaSeparada &&
+            window._hubConfig.ocultas.indexOf('otros') !== -1 &&
             window._hubConfig.ocultas.indexOf('finanzas-categorias') === -1) {
             window._hubConfig.ocultas.push('finanzas-categorias');
         }
