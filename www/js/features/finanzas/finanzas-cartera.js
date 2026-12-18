@@ -12,7 +12,7 @@
         otra: { sub: 'Otra tarjeta', grad: 'linear-gradient(135deg,#9a3412,#c2410c)', acento: '#fed7aa', icono: 'wallet', chip: 'linear-gradient(135deg,#e2e8f0,#94a3b8)',
             mostrar: 'Mostrar número y código', campos: [['numero', 'Número', 1], ['caducidad', 'Caducidad', 0], ['codigo', 'Código', 2]] }
     };
-    var _pos = 0, _alturas = [], _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
+    var _pos = 0, _alturas = [], _obsTarjetas = null, _obsSeccion = null, _remedicionId = null, _fuentesVigiladas = false, _reordenando = null, _revelado = false, _accionesId = null, _editId = null, _tipoTmp = 'debito', _copiado = '', _fotoTmp = '', _fotoReversoTmp = '', _logoTmp = '', _colorTmp = '', _fotoTimer = null, _logoTimer = null, _buscandoBanco = {};
     function vista() {
         var v = null;
         try { v = window.localStorage && localStorage.getItem('seniorplazapp.carteraVista'); } catch (e) {}
@@ -178,13 +178,58 @@
         return 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
     }
     function medirAlturas(pila) {
-        var tarjetas = pila.querySelectorAll('[data-cartera-i]');
-        _alturas = [];
-        for (var k = 0; k < tarjetas.length; k++) _alturas.push(tarjetas[k].offsetHeight || 380);
+        var tarjetas = pila.querySelectorAll('[data-cartera-i]'), nuevas = [], valida = tarjetas.length > 0;
+        for (var k = 0; k < tarjetas.length; k++) {
+            var h = tarjetas[k].offsetHeight;
+            if (!h) valida = false;
+            nuevas.push(h || _alturas[k] || 380);
+        }
+        var cambio = nuevas.length !== _alturas.length || nuevas.some(function (h, i) { return Math.abs(h - (_alturas[i] || 0)) > 0.5; });
+        _alturas = nuevas;
+        return { valida: valida, cambio: cambio };
     }
     function ajustarPila(pila) {
         if (!pila) return;
         pila.style.height = vista() === 'todas' || !_alturas.length ? 'auto' : Math.round(alturaInterpolada() + 16) + 'px';
+        if (vista() === 'vertical') {
+            var puntos = document.getElementById('cartera-puntos');
+            if (puntos) puntos.style.top = Math.round((alturaInterpolada() + 16) / 2) + 'px';
+        }
+    }
+    // La primera medicion puede hacerse con la seccion oculta (offsetHeight=0)
+    // y quedaba el fallback de 380px hasta mover el carrusel. Se remide al
+    // hacerse visible, al cambiar el tamano real de una tarjeta (fuentes,
+    // imagenes, ancho) y tras el primer frame, sin repintar el HTML.
+    function remediar() {
+        _remedicionId = null;
+        var pila = document.getElementById('cartera-pila');
+        if (!pila || vista() === 'todas') return;
+        var m = medirAlturas(pila);
+        if (!m.valida) return;
+        ajustarPila(pila);
+        if (m.cambio) pintarPosicion();
+    }
+    function programarRemedicion() {
+        if (_remedicionId) return;
+        _remedicionId = requestAnimationFrame(remediar);
+    }
+    function observarTarjetas(pila) {
+        if (typeof ResizeObserver !== 'undefined') {
+            if (_obsTarjetas) _obsTarjetas.disconnect();
+            _obsTarjetas = new ResizeObserver(programarRemedicion);
+            pila.querySelectorAll('[data-cartera-i]').forEach(function (el) { _obsTarjetas.observe(el); });
+        }
+        var seccion = document.getElementById('finanzas-cartera');
+        if (seccion && !_obsSeccion && typeof IntersectionObserver !== 'undefined') {
+            _obsSeccion = new IntersectionObserver(function (entradas) {
+                if (entradas.some(function (e) { return e.isIntersecting; })) programarRemedicion();
+            });
+            _obsSeccion.observe(seccion);
+        }
+        if (!_fuentesVigiladas && document.fonts && document.fonts.ready) {
+            _fuentesVigiladas = true;
+            document.fonts.ready.then(programarRemedicion);
+        }
     }
     function mascaraVertical() {
         var total = lista().length;
@@ -281,6 +326,8 @@
         }
         medirAlturas(pila);
         ajustarPila(pila);
+        observarTarjetas(pila);
+        programarRemedicion();
         if (items.length && modo !== 'todas') pintarPosicion();
         var puntos = document.getElementById('cartera-puntos');
         if (puntos) {
