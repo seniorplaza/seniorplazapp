@@ -11408,415 +11408,514 @@
 
                 const doc = new jsPDF('p', 'mm', 'a4');
                 const PAGE_W = 210, PAGE_H = 297;
-                const ML = 14, MR = 14;
-                const CW = PAGE_W - ML - MR;
-                let y = 0;
-                const fmt = n => {
-                    const r = Math.round(n * 100) / 100;
-                    return r.toLocaleString('es-ES', {
-                        minimumFractionDigits: (r % 1 !== 0) ? 2 : 0,
-                        maximumFractionDigits: (r % 1 !== 0) ? 2 : 0
-                    });
-                };
+                const ML = 14, CW = PAGE_W - ML * 2;
+                const TOP = 12, BOTTOM = 280;
+                let y = TOP;
 
-                const setupPage = () => {
-                    doc.setFillColor(255, 255, 255);
-                    doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
-                };
+                const NAVY = [15, 30, 61], INK = [24, 28, 38], GREY = [105, 112, 128];
+                const LINE = [224, 227, 234], SOFT = [247, 248, 251];
+                const ORANGE = [234, 88, 12], BLUE = [37, 99, 235], GREEN = [5, 150, 105], RED = [220, 38, 38];
 
-                const addNewPage = () => {
-                    doc.addPage();
-                    setupPage();
-                    y = 16;
+                const fmtEUR = n => {
+                    const v = Math.round((Number(n) || 0) * 100) / 100;
+                    const partes = Math.abs(v).toFixed(2).split('.');
+                    partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                    return (v < 0 ? '-' : '') + partes.join(',') + ' €';
                 };
-
-                let cardsOnPage = 0;
-                const MAX_CARDS_PER_PAGE = 3;
-                const checkSpace = (needed, isCard) => {
-                    const remaining = PAGE_H - 16 - y;
-                    if (isCard && cardsOnPage >= MAX_CARDS_PER_PAGE) {
-                        addNewPage();
-                        cardsOnPage = 0;
-                        return true;
-                    }
-                    if (remaining < needed) {
-                        addNewPage();
-                        if (isCard) cardsOnPage = 0;
-                        return true;
-                    }
-                    return false;
+                const hexRgb = hex => {
+                    const h = String(hex || '').replace('#', '');
+                    if (h.length === 3) return [0, 1, 2].map(i => parseInt(h[i] + h[i], 16));
+                    if (h.length >= 6) return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+                    return null;
                 };
-                const SCALE = 8;
-                const srcToDataUrl = (src, sizeMM, cornerMM) => new Promise(resolve => {
-                    const size = Math.round(sizeMM * SCALE);
-                    const r    = Math.round((cornerMM !== undefined ? cornerMM : sizeMM / 7) * SCALE);
-                    const img  = new Image();
-                    img.onload = () => {
-                        try {
-                            const c = document.createElement('canvas');
-                            c.width = size; c.height = size;
-                            const ctx = c.getContext('2d');
-                            ctx.fillStyle = '#ffffff';
-                            ctx.fillRect(0, 0, size, size);
-                            ctx.beginPath();
-                            ctx.moveTo(r, 0); ctx.arcTo(size, 0, size, size, r);
-                            ctx.arcTo(size, size, 0, size, r);
-                            ctx.arcTo(0, size, 0, 0, r);
-                            ctx.arcTo(0, 0, size, 0, r);
-                            ctx.closePath();
-                            ctx.clip();
-                            const asp = img.width / img.height;
-                            let sw = img.width, sh = img.height, sx = 0, sy = 0;
-                            if (asp > 1) { sw = img.height; sx = (img.width - sw) / 2; }
-                            else if (asp < 1) { sh = img.width; sy = (img.height - sh) / 2; }
-                            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
-                            resolve(c.toDataURL('image/png'));
-                        } catch(e) { resolve(null); }
-                    };
-                    img.onerror = () => resolve(null);
-                    img.crossOrigin = 'anonymous';
-                    img.src = src;
-                });
-                const materialIconToDataUrl = (iconName, bgColor, iconColor, sizeMM, cornerMM) => new Promise(resolve => {
-                    try {
-                        const size = Math.round(sizeMM * SCALE);
-                        const r    = Math.round((cornerMM !== undefined ? cornerMM : sizeMM / 4) * SCALE);
-                        const c    = document.createElement('canvas');
-                        c.width = size; c.height = size;
-                        const ctx  = c.getContext('2d');
-                        ctx.clearRect(0, 0, size, size);
-                        ctx.beginPath();
-                        ctx.moveTo(r, 0); ctx.arcTo(size, 0, size, size, r);
-                        ctx.arcTo(size, size, 0, size, r);
-                        ctx.arcTo(0, size, 0, 0, r);
-                        ctx.arcTo(0, 0, size, 0, r);
-                        ctx.closePath();
-                        ctx.fillStyle = bgColor;
-                        ctx.fill();
-                        ctx.fillStyle = iconColor;
-                        ctx.font = `${Math.round(size * 0.55)}px "Material Icons"`;
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(iconName, size / 2, size / 2);
-                        resolve(c.toDataURL('image/png'));
-                    } catch(e) { resolve(null); }
-                });
-                const hexToRgb = hex => {
-                    const h = hex.replace('#','');
-                    if (h.length === 3) {
-                        return { r: parseInt(h[0]+h[0],16), g: parseInt(h[1]+h[1],16), b: parseInt(h[2]+h[2],16) };
-                    }
-                    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
-                };
-                const cssColorToHex = (colorStr) => {
+                const mezcla = (rgb, t) => rgb.map(v => Math.round(v * t + 255 * (1 - t)));
+                const cssRgb = colorStr => {
                     if (!colorStr) return null;
-                    if (colorStr.startsWith('#')) return colorStr;
+                    if (String(colorStr).startsWith('#')) return hexRgb(colorStr);
                     try {
                         const tmp = document.createElement('div');
                         tmp.style.color = colorStr;
                         document.body.appendChild(tmp);
                         const comp = window.getComputedStyle(tmp).color;
                         document.body.removeChild(tmp);
-                        const m = comp.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-                        if (m) return '#' + [m[1],m[2],m[3]].map(v=>parseInt(v).toString(16).padStart(2,'0')).join('');
-                    } catch(e) {}
+                        const m = comp.match(/(\d+),\s*(\d+),\s*(\d+)/);
+                        if (m) return [+m[1], +m[2], +m[3]];
+                    } catch (e) {}
                     return null;
                 };
-                const getCardIconColors = (card, isPreview, accentFallback) => {
-                    let iconColorHex = null;
-                    let colorIconoRaw = card.dataset.colorIcono || '';
-                    if (colorIconoRaw) {
-                        iconColorHex = cssColorToHex(colorIconoRaw) || colorIconoRaw;
-                    }
-                    if (!iconColorHex || iconColorHex === '#') iconColorHex = accentFallback;
-                    const rgb = hexToRgb(iconColorHex.startsWith('#') ? iconColorHex : accentFallback);
-                    const bgColor = `rgba(${rgb.r},${rgb.g},${rgb.b},0.12)`;
-                    return { iconColor: iconColorHex, bgColor };
+
+                /* ---------- Iconos reales (vectoriales / glifo de la fuente local) ----------
+                   Antes se pintaba el nombre de la ligadura con la fuente "Material Icons",
+                   que la app no carga (usa Material Symbols Rounded local): salia el texto
+                   "home"/"construction" recortado. Ahora: dibujo vectorial propio para los
+                   iconos clave y, para el resto, el glifo real de la fuente local
+                   verificando que la ligadura se ha aplicado (ancho ~1em). */
+                const PATHS = {
+                    home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+                    favorite: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
+                    link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+                    image: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
+                    check_circle: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+                    electrical_services: 'M7 2v11h3v9l7-12h-4l4-8z',
+                    bolt: 'M7 2v11h3v9l7-12h-4l4-8z',
+                    lightbulb: 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z',
+                    format_paint: 'M18 4V3c0-.55-.45-1-1-1H5c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h12c.55 0 1-.45 1-1V6h1v4H9v11c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-9h8V4h-3z',
+                    receipt_long: 'M19 3H5c-1.1 0-2 .9-2 2v14l2.5-1.5L8 19l2.5-1.5L13 19l2.5-1.5L18 19l2.5-1.5L23 19V5c0-1.1-.9-2-2-2zm-9 14H7v-2h3v2zm0-4H7v-2h3v2zm7 4h-5v-2h5v2zm0-4h-5v-2h5v2zm0-4H7V7h10v2z',
+                    payments: 'M21 7H5a1 1 0 0 1 0-2h14a1 1 0 0 1 1 1v2h1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h16zm-4 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+                    tv: 'M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z',
+                    bed: 'M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z',
+                    kitchen: 'M7 2v20c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V2c0-1.1-.9-2-2-2H9c-1.1 0-2 .9-2 2zm2 16c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm0-8c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z',
+                    chair: 'M19 3H5c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM5 15v6h3v-4h8v4h3v-6H5z',
+                    plumbing: 'M12 2s6.5 7 6.5 11.5a6.5 6.5 0 1 1-13 0C5.5 9 12 2 12 2z',
+                    handyman: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
+                    carpenter: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
+                    window: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14H5v-6h6v6zm0-8H5V5h6v4zm8 8h-6v-6h6v6zm0-8h-6V5h6v4z',
+                    door_open: 'M14 3H5c-1.1 0-2 .9-2 2v16h2V5h9v16h2V5c0-1.1-.9-2-2-2zm6 8.2L14.5 9v11.1L20 22V11.2z',
+                    shower: 'M12 2a2 2 0 0 1 2 2v1h1a5 5 0 0 1 5 5v1H4v-1a5 5 0 0 1 5-5h1V4a2 2 0 0 1 2-2zM6 14h2v2H6v-2zm5 0h2v2h-2v-2zm5 0h2v2h-2v-2zM6 19h2v2H6v-2zm5 0h2v2h-2v-2zm5 0h2v2h-2v-2z',
+                    design_services: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+                    park: 'M17 12h2L12 2 5.05 12H7l-3.9 6h6.9v4h4v-4h6.9L17 12z'
                 };
-                const getCardThumb = (card, isPreview) => {
-                    if (isPreview) {
-                        if (card.dataset.iconoImagen && /^(data:|sbasset:\/\/|https:\/\/)/.test(card.dataset.iconoImagen)) return { type: 'img', src: card.dataset.iconoImagen };
-                        const th = card.querySelector('.card-thumbnail');
-                        if (th && th.src && (th.src.startsWith('data:') || th.src.startsWith('blob:') || th.src.startsWith('http'))) return { type: 'img', src: th.src };
-                        const placeholder = card.querySelector('.card-thumbnail-placeholder span');
-                        if (placeholder && placeholder.textContent) return { type: 'icon', name: placeholder.textContent.trim() };
-                        if (card.dataset.icono) return { type: 'icon', name: card.dataset.icono };
-                        const imgs = JSON.parse(card.dataset.imagenes || '[]');
-                        if (imgs.length > 0) return { type: 'img', src: imgs[0] };
+                const rr = (ctx, x, y2, w, h, r) => {
+                    ctx.beginPath();
+                    ctx.moveTo(x + r, y2);
+                    ctx.arcTo(x + w, y2, x + w, y2 + h, r);
+                    ctx.arcTo(x + w, y2 + h, x, y2 + h, r);
+                    ctx.arcTo(x, y2 + h, x, y2, r);
+                    ctx.arcTo(x, y2, x + w, y2, r);
+                    ctx.closePath();
+                };
+                const dibujarVector = (ctx, nombre, colorCss, size) => {
+                    const pad = size * 0.19, lado = size - pad * 2, u = lado / 24;
+                    ctx.save();
+                    ctx.translate(pad, pad);
+                    ctx.scale(u, u);
+                    ctx.fillStyle = colorCss;
+                    ctx.strokeStyle = colorCss;
+                    if (nombre === 'construction') {
+                        // Casco de obra: cupula + franja central + visera
+                        ctx.beginPath(); ctx.arc(12, 14, 7.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+                        ctx.fillRect(10.6, 4.6, 2.8, 9.4);
+                        rr(ctx, 2, 14.6, 20, 3.4, 1.7); ctx.fill();
+                        ctx.fillRect(5, 19.6, 14, 2.2);
+                    } else if (nombre === 'weekend') {
+                        // Sofa: respaldo, brazos, asiento y patas
+                        rr(ctx, 4.5, 5, 15, 8, 2.4); ctx.fill();
+                        rr(ctx, 1.8, 10, 4.6, 7.5, 2); ctx.fill();
+                        rr(ctx, 17.6, 10, 4.6, 7.5, 2); ctx.fill();
+                        rr(ctx, 5.6, 13.4, 12.8, 4.2, 1.6); ctx.fill();
+                        ctx.fillRect(4, 18.6, 2.2, 2.6); ctx.fillRect(17.8, 18.6, 2.2, 2.6);
+                    } else if (nombre === 'euro') {
+                        ctx.font = '700 19px Helvetica, Arial, sans-serif';
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText('€', 12, 12.8);
+                    } else if (PATHS[nombre]) {
+                        ctx.fill(new Path2D(PATHS[nombre]));
+                    } else {
+                        ctx.restore();
+                        return false;
+                    }
+                    ctx.restore();
+                    return true;
+                };
+                let fuenteIconosLista = null;
+                const cargarFuenteIconos = () => {
+                    if (!fuenteIconosLista) {
+                        fuenteIconosLista = (async () => {
+                            try {
+                                if (document.fonts && document.fonts.load) {
+                                    await Promise.race([
+                                        document.fonts.load('96px "Material Symbols Rounded Local"', 'home'),
+                                        new Promise(r => setTimeout(r, 1200))
+                                    ]);
+                                }
+                            } catch (e) {}
+                        })();
+                    }
+                    return fuenteIconosLista;
+                };
+                const cacheIconos = {};
+                const iconoDataUrl = async (nombre, rgb, fondoRgb, sizeMM) => {
+                    const clave = nombre + '|' + rgb.join(',') + '|' + (fondoRgb ? fondoRgb.join(',') : 'no') + '|' + sizeMM;
+                    if (cacheIconos[clave]) return cacheIconos[clave];
+                    const size = 128;
+                    const c = document.createElement('canvas');
+                    c.width = size; c.height = size;
+                    const ctx = c.getContext('2d');
+                    if (fondoRgb) {
+                        rr(ctx, 0, 0, size, size, size * 0.26);
+                        ctx.fillStyle = 'rgb(' + fondoRgb.join(',') + ')';
+                        ctx.fill();
+                    }
+                    const colorCss = 'rgb(' + rgb.join(',') + ')';
+                    let ok = dibujarVector(ctx, nombre, colorCss, size);
+                    if (!ok) {
+                        await cargarFuenteIconos();
+                        try {
+                            ctx.font = '120px "Material Symbols Rounded Local", "Material Symbols Rounded"';
+                            const ancho = ctx.measureText(nombre).width;
+                            if (ancho > 0 && ancho < 175) {
+                                ctx.fillStyle = colorCss;
+                                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                                ctx.font = Math.round(size * 0.62) + 'px "Material Symbols Rounded Local", "Material Symbols Rounded"';
+                                ctx.fillText(nombre, size / 2, size / 2 + 2);
+                                ok = true;
+                            }
+                        } catch (e) {}
+                    }
+                    if (!ok) {
+                        ctx.fillStyle = colorCss;
+                        ctx.font = '700 ' + Math.round(size * 0.5) + 'px Helvetica, Arial, sans-serif';
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText((nombre || '?').charAt(0).toUpperCase(), size / 2, size / 2 + 2);
+                    }
+                    const du = c.toDataURL('image/png');
+                    cacheIconos[clave] = du;
+                    return du;
+                };
+
+                /* ---------- Imagenes: recorte cover + compresion (PDF ligero) ---------- */
+                const conTimeout = (p, ms) => Promise.race([
+                    Promise.resolve(p).catch(() => null),
+                    new Promise(r => setTimeout(() => r(null), ms))
+                ]);
+                const resolverSrc = async src => {
+                    if (!src) return null;
+                    if (String(src).startsWith('sbasset://')) {
+                        if (typeof window._resolverSbasset === 'function') {
+                            return await conTimeout(window._resolverSbasset(src), 6000);
+                        }
                         return null;
+                    }
+                    return src;
+                };
+                const cacheImagenes = {};
+                const imagenDataUrl = (src, wPx, hPx, formato, calidad, radioPx) => {
+                    const claveImg = String(src).slice(0, 120) + '|' + String(src).length + '|' + wPx + 'x' + hPx + '|' + formato;
+                    if (cacheImagenes[claveImg]) return Promise.resolve(cacheImagenes[claveImg]);
+                    return new Promise(resolve => {
+                    if (!src) { resolve(null); return; }
+                    const img = new Image();
+                    const temporizador = setTimeout(() => resolve(null), 8000);
+                    img.onload = () => {
+                        clearTimeout(temporizador);
+                        try {
+                            const c = document.createElement('canvas');
+                            c.width = wPx; c.height = hPx;
+                            const ctx = c.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, wPx, hPx);
+                            if (radioPx) { rr(ctx, 0, 0, wPx, hPx, radioPx); ctx.clip(); }
+                            const escala = Math.max(wPx / img.width, hPx / img.height);
+                            const dw = img.width * escala, dh = img.height * escala;
+                            ctx.drawImage(img, (wPx - dw) / 2, (hPx - dh) / 2, dw, dh);
+                            const duImg = c.toDataURL(formato || 'image/jpeg', calidad || 0.72);
+                            cacheImagenes[claveImg] = duImg;
+                            resolve(duImg);
+                        } catch (e) { resolve(null); }
+                    };
+                    img.onerror = () => { clearTimeout(temporizador); resolve(null); };
+                    if (!String(src).startsWith('data:') && !String(src).startsWith('blob:')) img.crossOrigin = 'anonymous';
+                    img.src = src;
+                    });
+                };
+
+                /* ---------- Datos ---------- */
+                const extraer = (selector, tipo) => Array.from(document.querySelectorAll(selector)).map(card => {
+                    const isPreview = card.classList.contains('reforma-preview-card');
+                    let notas = isPreview ? (card.dataset.notas || '') : (card.querySelector('.reforma-notas')?.value || '');
+                    if (notas) {
+                        const tmp = document.createElement('div');
+                        tmp.innerHTML = notas;
+                        notas = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+                    }
+                    let fotos = [];
+                    if (isPreview) {
+                        try { fotos = JSON.parse(card.dataset.imagenes || '[]'); } catch (e) { fotos = []; }
+                    } else {
+                        fotos = Array.from(card.querySelectorAll('.fotos-grid-sortable img, .reforma-imagen')).map(im => im.getAttribute('src') || im.src);
+                    }
+                    fotos = fotos.filter(s => s && /^(data:image|blob:|https?:|sbasset:\/\/)/.test(s));
+                    let miniatura = '';
+                    if (isPreview) {
+                        miniatura = card.dataset.miniatura || card.dataset.iconoImagen || '';
+                        if (!miniatura) {
+                            const th = card.querySelector('.card-thumbnail');
+                            if (th && th.getAttribute('src')) miniatura = th.getAttribute('src');
+                        }
                     } else {
                         const iconImg = card.querySelector('.icon-container img');
-                        if (iconImg && iconImg.getAttribute('src') && /^(data:|blob:|sbasset:\/\/|https:\/\/)/.test(iconImg.getAttribute('src'))) return { type: 'img', src: iconImg.getAttribute('src') };
-                        const iconSpan = card.querySelector('.icon-container .material-symbols-rounded, .icon-container .material-symbols-rounded');
-                        if (iconSpan) return { type: 'icon', name: iconSpan.textContent.trim() };
-                        return null;
+                        if (iconImg && iconImg.getAttribute('src')) miniatura = iconImg.getAttribute('src');
                     }
-                };
-                setupPage();
-                y = 12;
-                const headerH = 18;
-                const headerY = y;
-                doc.setFillColor(245, 246, 248);
-                doc.roundedRect(ML, headerY, CW, headerH, 3, 3, 'F');
-                doc.setDrawColor(218, 219, 224);
-                doc.setLineWidth(0.22);
-                doc.roundedRect(ML, headerY, CW, headerH, 3, 3, 'S');
-                const hIconMM = 11;
-                const hIconX  = ML + 4;
-                const hIconY  = headerY + (headerH - hIconMM) / 2;
-                const hIconDU = await materialIconToDataUrl('home', 'rgba(16,185,129,0.15)', '#10b981', hIconMM, hIconMM / 4);
-                if (hIconDU) doc.addImage(hIconDU, 'PNG', hIconX, hIconY, hIconMM, hIconMM);
-
-                const fecha = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-                const txtX  = hIconX + hIconMM + 4;
-                const line1Y = headerY + headerH / 2 - 1.5;
-                const line2Y = headerY + headerH / 2 + 4;
-
-                doc.setFont(undefined, 'bold');
-                doc.setFontSize(9);
-                doc.setTextColor(18, 18, 18);
-                doc.text('PRESUPUESTO PARA REFORMAS Y MOBILIARIO', txtX, line1Y);
-
-                doc.setFont(undefined, 'normal');
-                doc.setFontSize(7);
-                doc.setTextColor(105, 107, 115);
-                doc.text('VIVIENDA EN CARBAJOSA DE LA SAGRADA  ·  ' + fecha.toUpperCase(), txtX, line2Y);
-
-                y = headerY + headerH + 5;
-                const reformaCards    = Array.from(document.querySelectorAll('#listaReformas > div'));
-                const mobiliarioCards = Array.from(document.querySelectorAll('#listaMobiliario > div'));
-
-                if (reformaCards.length === 0 && mobiliarioCards.length === 0) {
-                    doc.setTextColor(130,130,135);
-                    doc.setFontSize(11);
-                    doc.text('No hay elementos añadidos.', PAGE_W / 2, y + 20, { align: 'center' });
-                    const _d=new Date(); doc.save('Presupuesto Reformas y Mobiliario '+String(_d.getDate()).padStart(2,'0')+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+_d.getFullYear()+'.pdf');
-                    return;
-                }
-
-                let totalRef = 0, totalMob = 0;
-                reformaCards.forEach(c => { totalRef += parseMoneyInput(c.querySelector('.reforma-input')?.value || '0'); });
-                mobiliarioCards.forEach(c => { totalMob += parseMoneyInput(c.querySelector('.reforma-input')?.value || '0'); });
-                const renderSection = async (cards, tipo) => {
-                    if (cards.length === 0) return;
-
-                    const isReforma    = tipo === 'reforma';
-                    const accentHex    = isReforma ? '#ea4d0f' : '#2563eb';
-                    const accentBgHex  = isReforma ? 'rgba(234,77,15,0.12)' : 'rgba(37,99,235,0.12)';
-                    const sectionTotal = isReforma ? totalRef : totalMob;
-                    const sectionLabel = isReforma ? 'REFORMAS' : 'MOBILIARIO';
-                    const sectionIcon  = isReforma ? 'construction' : 'weekend';
-                    const remaining = PAGE_H - 16 - y;
-                    if (remaining < 80) {
-                        addNewPage();
-                        cardsOnPage = 0;
-                    }
-                    const secIconMM = 11;
-                    const secIconX  = ML + 2;
-                    const secIconY  = y + 0.5;
-                    const secIconDU = await materialIconToDataUrl(sectionIcon, accentBgHex, accentHex, secIconMM, secIconMM / 4);
-                    if (secIconDU) doc.addImage(secIconDU, 'PNG', secIconX, secIconY, secIconMM, secIconMM);
-
-                    const secTxtX = secIconX + secIconMM + 3.5;
-                    const acRgb   = hexToRgb(accentHex);
-
-                    doc.setFont(undefined, 'bold');
-                    doc.setFontSize(11);
-                    doc.setTextColor(18, 18, 18);
-                    doc.text(sectionLabel, secTxtX, y + 6);
-
-                    doc.setFont(undefined, 'normal');
-                    doc.setFontSize(7);
-                    doc.setTextColor(105, 107, 115);
-                    doc.text(cards.length + ' elemento' + (cards.length !== 1 ? 's' : '') + '  ·  Total: ' + fmt(sectionTotal) + ' €', secTxtX, y + 11.5);
-
-                    y += 18;
-                    for (let i = 0; i < cards.length; i++) {
-                        const card      = cards[i];
-                        const isPreview = card.classList.contains('reforma-preview-card');
-
-                        const titulo = isPreview ? (card.dataset.nombre || 'Sin nombre') : (card.querySelector('input[type="text"]')?.value || 'Sin nombre');
-                        const valor  = isPreview ? parseMoneyInput(card.dataset.valor || '0') : parseMoneyInput(card.querySelector('.reforma-input')?.value || '0');
-                        const url    = isPreview ? (card.dataset.url || '') : (card.querySelector('.reforma-url')?.value || '');
-                        let notas    = isPreview ? (card.dataset.notas || '') : (card.querySelector('.reforma-notas')?.value || '');
-                        if (notas) {
-                            const tmp = document.createElement('div');
-                            tmp.innerHTML = notas;
-                            notas = (tmp.textContent || tmp.innerText || '').trim();
-                        }
-
-                        const thumbInfo = getCardThumb(card, isPreview);
-                        const { iconColor, bgColor } = getCardIconColors(card, isPreview, accentHex);
-
-                        let fotosArray = [];
-                        if (isPreview) {
-                            fotosArray = JSON.parse(card.dataset.imagenes || '[]');
-                        } else {
-                            const fg = card.querySelector('.fotos-grid-sortable');
-                            if (fg) fotosArray = Array.from(fg.querySelectorAll('img')).map(im => im.src);
-                        }
-                        fotosArray = fotosArray.filter(s => s && (s.startsWith('data:image') || s.startsWith('blob:') || s.startsWith('http')));
-                        const THUMB_MM = 14, PHOTO_MM = 20, PHOTO_GAP = 2.5, PER_ROW = 6;
-                        const fotosDisplay = fotosArray.slice(0, PER_ROW);
-                        doc.setFontSize(9.5);
-                        const maxTitleW = CW - THUMB_MM - 45;
-                        const titleLineCount = doc.splitTextToSize(titulo, maxTitleW).length;
-                        doc.setFontSize(7);
-                        const notasMaxW = CW - 14;
-                        const notasLines = notas ? doc.splitTextToSize(notas, notasMaxW).slice(0, 3) : [];
-
-                        const topH    = titleLineCount >= 2 ? 26 : 23;
-                        const notasH  = notasLines.length > 0 ? (notasLines.length * 4.5 + 8) : 0;
-                        const photosH = fotosDisplay.length > 0 ? (PHOTO_MM + 7) : 0;
-                        const cardH   = topH + notasH + photosH + 3;
-
-                        checkSpace(cardH + 5, true);
-                        cardsOnPage++;
-                        const CARD_R = 4;
-                        doc.setFillColor(251, 252, 253);
-                        doc.roundedRect(ML, y, CW, cardH, CARD_R, CARD_R, 'F');
-                        doc.setDrawColor(220, 222, 228);
-                        doc.setLineWidth(0.25);
-                        doc.roundedRect(ML, y, CW, cardH, CARD_R, CARD_R, 'S');
-                        const stripeW = 12, stripeH = Math.max(Math.ceil(cardH * SCALE), 8);
-                        const stripeR = Math.round(CARD_R * SCALE);
-                        const sc = document.createElement('canvas');
-                        sc.width = stripeW * SCALE; sc.height = stripeH;
-                        const sctx = sc.getContext('2d');
-                        sctx.fillStyle = '#ffffff';
-                        sctx.fillRect(0, 0, sc.width, sc.height);
-                        const acRgbCard = hexToRgb(accentHex.startsWith('#') ? accentHex : '#ea4d0f');
-                        sctx.fillStyle = `rgb(${acRgbCard.r},${acRgbCard.g},${acRgbCard.b})`;
-                        sctx.beginPath();
-                        sctx.moveTo(stripeR, 0);
-                        sctx.lineTo(sc.width, 0);
-                        sctx.lineTo(sc.width, sc.height);
-                        sctx.lineTo(stripeR, sc.height);
-                        sctx.arcTo(0, sc.height, 0, 0, stripeR);
-                        sctx.arcTo(0, 0, sc.width, 0, stripeR);
-                        sctx.closePath();
-                        sctx.fill();
-                        doc.addImage(sc.toDataURL('image/png'), 'PNG', ML, y, 3, cardH);
-                        const tX = ML + 7, tY = y + 5;
-                        let thumbDU = null;
-
-                        if (thumbInfo) {
-                            if (thumbInfo.type === 'img') {
-                                thumbDU = await srcToDataUrl(thumbInfo.src, THUMB_MM, THUMB_MM / 5);
-                            } else if (thumbInfo.type === 'icon') {
-                                thumbDU = await materialIconToDataUrl(thumbInfo.name, bgColor, iconColor, THUMB_MM, THUMB_MM / 4);
-                            }
-                        }
-
-                        if (thumbDU) {
-                            doc.addImage(thumbDU, 'PNG', tX, tY, THUMB_MM, THUMB_MM);
-                        } else {
-                            doc.setFillColor(acRgb.r, acRgb.g, acRgb.b);
-                            doc.roundedRect(tX, tY, THUMB_MM, THUMB_MM, 3, 3, 'F');
-                        }
-                        const textX = tX + THUMB_MM + 4.5;
-                        doc.setFont(undefined, 'bold');
-                        doc.setFontSize(9.5);
-                        doc.setTextColor(18, 18, 18);
-                        const titleLines = doc.splitTextToSize(titulo, maxTitleW);
-                        const titleY = y + 10.5;
-                        doc.text(titleLines[0], textX, titleY);
-                        if (titleLines[1]) doc.text(titleLines[1], textX, titleY + 5);
-
-                        if (url && url.trim()) {
-                            const urlFinal = url.startsWith('http') ? url : 'https://' + url;
-                            const tw = doc.getTextWidth(titleLines[0]);
-                            doc.setDrawColor(acRgbCard.r, acRgbCard.g, acRgbCard.b);
-                            doc.setLineWidth(0.25);
-                            doc.line(textX, titleY + 0.7, textX + tw, titleY + 0.7);
-                            doc.link(textX, titleY - 3.5, tw, 4.5, { url: urlFinal });
-                        }
-                        const tagBaseY = y + (titleLines[1] ? 19.5 : 16.5);
-                        doc.setFont(undefined, 'bold');
-                        doc.setFontSize(5.5);
-                        const tagTxtW = doc.getTextWidth(sectionLabel);
-                        const tagPad = 3, tagH2 = 5.5, tagW2 = tagTxtW + tagPad * 2;
-                        const acRgbF = hexToRgb(accentHex);
-                        doc.setFillColor(Math.round(acRgbF.r*0.13+255*0.87), Math.round(acRgbF.g*0.13+255*0.87), Math.round(acRgbF.b*0.13+255*0.87));
-                        doc.roundedRect(textX, tagBaseY, tagW2, tagH2, 2.5, 2.5, 'F');
-                        doc.setTextColor(acRgbF.r, acRgbF.g, acRgbF.b);
-                        doc.text(sectionLabel, textX + tagW2/2, tagBaseY + 3.8, { align: 'center' });
-                        doc.setFont(undefined, 'bold');
-                        doc.setFontSize(12);
-                        doc.setTextColor(acRgbF.r, acRgbF.g, acRgbF.b);
-                        doc.text(fmt(valor) + ' €', ML + CW - 5, y + 11.5, { align: 'right' });
-                        if (notasLines.length > 0) {
-                            const nY = y + topH;
-                            doc.setFillColor(242, 243, 246);
-                            doc.roundedRect(ML + 6, nY, CW - 12, notasH - 2.5, 3, 3, 'F');
-                            doc.setFont(undefined, 'normal');
-                            doc.setFontSize(7);
-                            doc.setTextColor(68, 70, 80);
-                            for (let ni = 0; ni < notasLines.length; ni++) {
-                                doc.text(notasLines[ni], ML + 9, nY + 5 + ni * 4.5);
-                            }
-                        }
-                        if (fotosDisplay.length > 0) {
-                            const photosStartY = y + topH + notasH;
-                            let px = ML + 6;
-                            for (let f = 0; f < fotosDisplay.length; f++) {
-                                const py = photosStartY + 3.5;
-                                try {
-                                    const du = await srcToDataUrl(fotosDisplay[f], PHOTO_MM, 2.5);
-                                    if (du) doc.addImage(du, 'PNG', px, py, PHOTO_MM, PHOTO_MM);
-                                    else { doc.setFillColor(215,217,222); doc.roundedRect(px, py, PHOTO_MM, PHOTO_MM, 2.5, 2.5, 'F'); }
-                                } catch(e) { doc.setFillColor(215,217,222); doc.roundedRect(px, py, PHOTO_MM, PHOTO_MM, 2.5, 2.5, 'F'); }
-                                px += PHOTO_MM + PHOTO_GAP;
-                            }
-                        }
-
-                        y += cardH + 4;
-                    }
-                };
-                await renderSection(reformaCards, 'reforma');
-                await renderSection(mobiliarioCards, 'mobiliario');
-                const remaining = PAGE_H - 16 - y;
-                if (remaining < 30) {
-                    addNewPage();
-                    cardsOnPage = 0;
-                }
-                y += 5;
+                    if (miniatura && !/^(data:image|blob:|https?:|sbasset:\/\/)/.test(miniatura)) miniatura = '';
+                    const iconSpan = card.querySelector('.icon-container .material-symbols-rounded');
+                    return {
+                        tipo,
+                        nombre: (isPreview ? (card.dataset.nombre || '') : (card.querySelector('input[type="text"]')?.value || '')).trim() || 'Sin nombre',
+                        valor: isPreview ? parseMoneyInput(card.dataset.valor || '0') : parseMoneyInput(card.querySelector('.reforma-input')?.value || '0'),
+                        notas,
+                        url: (isPreview ? (card.dataset.url || '') : (card.querySelector('.reforma-url')?.value || '')).trim(),
+                        favorito: card.dataset.liked === 'true',
+                        icono: (isPreview ? (card.dataset.icono || '') : (iconSpan ? iconSpan.textContent.trim() : '')) || (tipo === 'reforma' ? 'construction' : 'weekend'),
+                        colorIcono: cssRgb(isPreview ? (card.dataset.colorIcono || '') : (iconSpan ? iconSpan.style.color : '')),
+                        miniatura,
+                        fotos
+                    };
+                });
+                const reformas = extraer('#listaReformas > div', 'reforma');
+                const mobiliario = extraer('#listaMobiliario > div', 'mobiliario');
+                const totalRef = reformas.reduce((s, i) => s + i.valor, 0);
+                const totalMob = mobiliario.reduce((s, i) => s + i.valor, 0);
                 const totalGlobal = totalRef + totalMob;
-                const totalBoxH   = 20;
-                const totalBoxY   = y;
+                const fecha = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
-                doc.setFillColor(245, 246, 248);
-                doc.roundedRect(ML, totalBoxY, CW, totalBoxH, 3, 3, 'F');
-                doc.setDrawColor(218, 219, 224);
-                doc.setLineWidth(0.22);
-                doc.roundedRect(ML, totalBoxY, CW, totalBoxH, 3, 3, 'S');
-                const euroIconMM = 12;
-                const euroIconX  = ML + 4;
-                const euroIconY  = totalBoxY + (totalBoxH - euroIconMM) / 2;
-                const euroIconDU = await materialIconToDataUrl('euro', 'rgba(16,185,129,0.15)', '#10b981', euroIconMM, euroIconMM / 4);
-                if (euroIconDU) doc.addImage(euroIconDU, 'PNG', euroIconX, euroIconY, euroIconMM, euroIconMM);
+                /* ---------- Dibujo base ---------- */
+                const fill = rgb => doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+                const stroke = rgb => doc.setDrawColor(rgb[0], rgb[1], rgb[2]);
+                const texto = rgb => doc.setTextColor(rgb[0], rgb[1], rgb[2]);
+                const fuente = (peso, tam) => { doc.setFont('helvetica', peso); doc.setFontSize(tam); };
+                const nuevaPagina = () => { doc.addPage(); y = TOP; };
 
-                const totalTxtX = euroIconX + euroIconMM + 4;
-                const totalLine1Y = totalBoxY + totalBoxH / 2 - 3;
-                const totalLine2Y = totalBoxY + totalBoxH / 2 + 4;
+                // Cabecera con logo SP
+                const cabH = 27;
+                fill(NAVY); doc.roundedRect(ML, y, CW, cabH, 4, 4, 'F');
+                fill([37, 99, 235]); doc.roundedRect(ML + 5, y + cabH - 1.7, CW - 10, 1.2, 0.6, 0.6, 'F');
+                let logoDU = null;
+                for (const ruta of ['ICONO%20APP/SP%20AZUL.png', 'ICONO%20APP/icon-512.png']) {
+                    logoDU = await imagenDataUrl(ruta, 192, 192, 'image/jpeg', 0.85, 40);
+                    if (logoDU) break;
+                }
+                if (logoDU) {
+                    fill([255, 255, 255]); doc.roundedRect(ML + 5, y + 4.5, 18, 18, 4, 4, 'F');
+                    doc.addImage(logoDU, 'JPEG', ML + 5.8, y + 5.3, 16.4, 16.4);
+                } else {
+                    fill([37, 99, 235]); doc.roundedRect(ML + 5, y + 4.5, 18, 18, 4, 4, 'F');
+                    fuente('bold', 13); texto([255, 255, 255]);
+                    doc.text('SP', ML + 14, y + 16.2, { align: 'center' });
+                }
+                fuente('bold', 15); texto([255, 255, 255]);
+                doc.text('Presupuesto de Reformas y Mobiliario', ML + 28, y + 12.5);
+                fuente('normal', 8.5); texto([186, 199, 224]);
+                doc.text('Vivienda en Carbajosa de la Sagrada  ·  ' + fecha, ML + 28, y + 19.5);
+                fuente('bold', 8.5); texto([147, 197, 253]);
+                doc.text('seniorplazapp.', ML + CW - 5, y + 19.5, { align: 'right' });
+                y += cabH + 6;
 
-                doc.setFont(undefined, 'bold');
-                doc.setFontSize(9);
-                doc.setTextColor(18, 18, 18);
-                doc.text('PRESUPUESTO TOTAL ESTIMADO', totalTxtX, totalLine1Y);
+                // Resumen en tres tarjetas
+                const resumen = [
+                    { etiqueta: 'REFORMAS', icono: 'construction', color: ORANGE, total: totalRef, n: reformas.length },
+                    { etiqueta: 'MOBILIARIO', icono: 'weekend', color: BLUE, total: totalMob, n: mobiliario.length },
+                    { etiqueta: 'TOTAL ESTIMADO', icono: 'euro', color: GREEN, total: totalGlobal, n: reformas.length + mobiliario.length }
+                ];
+                const cardW = (CW - 8) / 3, cardH = 23;
+                for (let i = 0; i < resumen.length; i++) {
+                    const r = resumen[i], x = ML + i * (cardW + 4);
+                    fill(SOFT); doc.roundedRect(x, y, cardW, cardH, 3.5, 3.5, 'F');
+                    stroke(LINE); doc.setLineWidth(0.25); doc.roundedRect(x, y, cardW, cardH, 3.5, 3.5, 'S');
+                    fill(r.color); doc.roundedRect(x + 0.6, y + 2.5, 2.2, cardH - 5, 1, 1, 'F');
+                    const ico = await iconoDataUrl(r.icono, r.color, mezcla(r.color, 0.14), 10);
+                    doc.addImage(ico, 'PNG', x + 5, y + 6.5, 10, 10);
+                    fuente('bold', 7.5); texto(GREY);
+                    doc.text(r.etiqueta, x + 18, y + 7.8);
+                    fuente('bold', 12.5); texto(INK);
+                    doc.text(fmtEUR(r.total), x + 18, y + 14.6);
+                    fuente('normal', 7); texto(GREY);
+                    const pct = totalGlobal > 0 && i < 2 ? '  ·  ' + Math.round(r.total / totalGlobal * 100) + ' %' : '';
+                    doc.text(r.n + (r.n === 1 ? ' elemento' : ' elementos') + pct, x + 18, y + 19.6);
+                }
+                y += cardH + 8;
 
-                doc.setFont(undefined, 'normal');
-                doc.setFontSize(7);
-                doc.setTextColor(105, 107, 115);
-                doc.text('Reformas: ' + fmt(totalRef) + ' €   ·   Mobiliario: ' + fmt(totalMob) + ' €', totalTxtX, totalLine2Y);
+                if (reformas.length === 0 && mobiliario.length === 0) {
+                    fill(SOFT); doc.roundedRect(ML, y, CW, 26, 4, 4, 'F');
+                    stroke(LINE); doc.roundedRect(ML, y, CW, 26, 4, 4, 'S');
+                    const ico = await iconoDataUrl('image', GREY, mezcla(GREY, 0.14), 12);
+                    doc.addImage(ico, 'PNG', PAGE_W / 2 - 6, y + 4, 12, 12);
+                    fuente('normal', 10); texto(GREY);
+                    doc.text('No hay elementos añadidos en Reformas ni en Mobiliario.', PAGE_W / 2, y + 21.5, { align: 'center' });
+                    y += 26;
+                }
 
-                doc.setFont(undefined, 'bold');
-                doc.setFontSize(15);
-                doc.setTextColor(18, 18, 18);
-                doc.text(fmt(totalGlobal) + ' €', ML + CW - 5, totalBoxY + totalBoxH / 2 + 2.5, { align: 'right' });
-                (function(){ const _d=new Date(); const _dd=String(_d.getDate()).padStart(2,'0'); const _mm=String(_d.getMonth()+1).padStart(2,'0'); const _aa=_d.getFullYear(); doc.save('Presupuesto Reformas y Mobiliario '+_dd+'-'+_mm+'-'+_aa+'.pdf'); })();
+                /* ---------- Secciones con tabla ---------- */
+                const COL = { num: ML + 5, thumb: ML + 10, concepto: ML + 26, conceptoW: 92, fav: ML + 128, importe: ML + CW - 4 };
+                const cabeceraTabla = color => {
+                    fill(mezcla(color, 0.08));
+                    doc.roundedRect(ML, y, CW, 7.5, 2, 2, 'F');
+                    fuente('bold', 7); texto(mezcla(color, 0.75));
+                    doc.text('Nº', COL.num, y + 5, { align: 'center' });
+                    doc.text('CONCEPTO', COL.concepto, y + 5);
+                    doc.text('FAVORITO', COL.fav, y + 5, { align: 'center' });
+                    doc.text('IMPORTE', COL.importe, y + 5, { align: 'right' });
+                    y += 7.5;
+                };
+                const cabeceraSeccion = async (titulo, icono, color, n, total, continuacion) => {
+                    const h = continuacion ? 10 : 13;
+                    fill(SOFT); doc.roundedRect(ML, y, CW, h, 3, 3, 'F');
+                    fill(color); doc.roundedRect(ML + 0.6, y + 2, 2.2, h - 4, 1, 1, 'F');
+                    const icoMM = continuacion ? 7 : 9;
+                    const ico = await iconoDataUrl(icono, color, mezcla(color, 0.14), icoMM);
+                    doc.addImage(ico, 'PNG', ML + 5, y + (h - icoMM) / 2, icoMM, icoMM);
+                    fuente('bold', continuacion ? 10 : 12); texto(INK);
+                    doc.text(titulo + (continuacion ? '  (continuación)' : ''), ML + 5 + icoMM + 3.5, y + h / 2 + (continuacion ? 1.4 : 1.7));
+                    fuente('normal', 8); texto(GREY);
+                    doc.text(n + (n === 1 ? ' elemento' : ' elementos'), ML + CW - 42, y + h / 2 + 1.4, { align: 'right' });
+                    fuente('bold', continuacion ? 10 : 11.5); texto(color);
+                    doc.text(fmtEUR(total), ML + CW - 4, y + h / 2 + (continuacion ? 1.4 : 1.7), { align: 'right' });
+                    y += h + 3;
+                };
 
+                const renderSeccion = async (items, tipo) => {
+                    if (!items.length) return;
+                    const esReforma = tipo === 'reforma';
+                    const color = esReforma ? ORANGE : BLUE;
+                    const titulo = esReforma ? 'Reformas' : 'Mobiliario';
+                    const iconoSec = esReforma ? 'construction' : 'weekend';
+                    const totalSec = items.reduce((s, i) => s + i.valor, 0);
+
+                    // Preparar filas (alturas) antes de pintar: sin cortes a mitad de fila
+                    const filas = [];
+                    for (let idx = 0; idx < items.length; idx++) {
+                        const it = items[idx];
+                        fuente('bold', 9.5);
+                        const tituloLineas = doc.splitTextToSize(it.nombre, COL.conceptoW).slice(0, 2);
+                        fuente('normal', 7.5);
+                        const notasLineas = it.notas ? doc.splitTextToSize(it.notas, COL.conceptoW).slice(0, 2) : [];
+                        const dominio = it.url ? it.url.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : '';
+                        const fotos = it.fotos.slice(0, 6);
+                        const fotosExtra = it.fotos.length - fotos.length;
+                        let altoTexto = 6 + tituloLineas.length * 4.6;
+                        if (notasLineas.length) altoTexto += 1 + notasLineas.length * 3.9;
+                        if (dominio) altoTexto += 4.4;
+                        const alto = Math.max(18, altoTexto + 3) + (fotos.length ? 19.5 : 0);
+                        filas.push({ it, idx, tituloLineas, notasLineas, dominio, fotos, fotosExtra, alto });
+                    }
+
+                    if (y + 13 + 3 + 7.5 + filas[0].alto > BOTTOM) nuevaPagina();
+                    await cabeceraSeccion(titulo, iconoSec, color, items.length, totalSec, false);
+                    cabeceraTabla(color);
+
+                    for (const fila of filas) {
+                        if (y + fila.alto > BOTTOM) {
+                            nuevaPagina();
+                            await cabeceraSeccion(titulo, iconoSec, color, items.length, totalSec, true);
+                            cabeceraTabla(color);
+                        }
+                        const { it } = fila;
+                        const yFila = y;
+                        if (fila.idx % 2 === 1) { fill([250, 251, 253]); doc.rect(ML, yFila, CW, fila.alto, 'F'); }
+                        stroke(LINE); doc.setLineWidth(0.2);
+                        doc.line(ML, yFila + fila.alto, ML + CW, yFila + fila.alto);
+
+                        fuente('normal', 8.5); texto(GREY);
+                        doc.text(String(fila.idx + 1), COL.num, yFila + 9.5, { align: 'center' });
+
+                        // Miniatura o icono real del elemento
+                        let thumbDU = null;
+                        const srcMini = await resolverSrc(it.miniatura || it.fotos[0] || '');
+                        if (srcMini) thumbDU = await imagenDataUrl(srcMini, 160, 160, 'image/jpeg', 0.78, 32);
+                        if (thumbDU) {
+                            doc.addImage(thumbDU, 'JPEG', COL.thumb, yFila + 3, 12, 12);
+                        } else {
+                            const colIco = it.colorIcono || color;
+                            const ico = await iconoDataUrl(it.icono, colIco, mezcla(colIco, 0.14), 12);
+                            doc.addImage(ico, 'PNG', COL.thumb, yFila + 3, 12, 12);
+                        }
+
+                        let ty = yFila + 7.6;
+                        fuente('bold', 9.5); texto(INK);
+                        fila.tituloLineas.forEach(l => { doc.text(l, COL.concepto, ty); ty += 4.6; });
+                        if (fila.notasLineas.length) {
+                            ty += 0.6;
+                            fuente('normal', 7.5); texto(GREY);
+                            fila.notasLineas.forEach(l => { doc.text(l, COL.concepto, ty); ty += 3.9; });
+                        }
+                        if (fila.dominio) {
+                            const icoLink = await iconoDataUrl('link', BLUE, null, 4);
+                            doc.addImage(icoLink, 'PNG', COL.concepto, ty - 3.1, 4, 4);
+                            fuente('normal', 7.5); texto(BLUE);
+                            doc.text(fila.dominio, COL.concepto + 5.2, ty);
+                            const urlFinal = it.url.startsWith('http') ? it.url : 'https://' + it.url;
+                            doc.link(COL.concepto, ty - 3.6, 5.2 + doc.getTextWidth(fila.dominio), 4.6, { url: urlFinal });
+                            ty += 4.4;
+                        }
+
+                        const icoFav = await iconoDataUrl('favorite', it.favorito ? RED : [203, 209, 219], null, 6);
+                        doc.addImage(icoFav, 'PNG', COL.fav - 3, yFila + 5.4, 6, 6);
+                        fuente('bold', 10.5); texto(color);
+                        doc.text(fmtEUR(it.valor), COL.importe, yFila + 9.8, { align: 'right' });
+
+                        if (fila.fotos.length) {
+                            const py = yFila + fila.alto - 18.5;
+                            let px = COL.concepto;
+                            for (const foto of fila.fotos) {
+                                const src = await resolverSrc(foto);
+                                const du = src ? await imagenDataUrl(src, 320, 240, 'image/jpeg', 0.62, 22) : null;
+                                if (du) doc.addImage(du, 'JPEG', px, py, 21.3, 16);
+                                else {
+                                    fill([232, 235, 240]); doc.roundedRect(px, py, 21.3, 16, 2, 2, 'F');
+                                    const icoImg = await iconoDataUrl('image', GREY, null, 7);
+                                    doc.addImage(icoImg, 'PNG', px + 7.15, py + 4.5, 7, 7);
+                                }
+                                px += 21.3 + 2.5;
+                            }
+                            if (fila.fotosExtra > 0) {
+                                fill(mezcla(color, 0.14)); doc.roundedRect(px, py, 14, 16, 2, 2, 'F');
+                                fuente('bold', 9); texto(color);
+                                doc.text('+' + fila.fotosExtra, px + 7, py + 9.6, { align: 'center' });
+                            }
+                        }
+                        y += fila.alto;
+                    }
+
+                    // Subtotal de la seccion
+                    if (y + 11 > BOTTOM) {
+                        nuevaPagina();
+                        await cabeceraSeccion(titulo, iconoSec, color, items.length, totalSec, true);
+                    }
+                    fill(mezcla(color, 0.08)); doc.roundedRect(ML, y + 2, CW, 10, 2.5, 2.5, 'F');
+                    fuente('bold', 9); texto(INK);
+                    doc.text('Subtotal ' + titulo.toLowerCase(), COL.concepto, y + 8.6);
+                    fuente('bold', 11.5); texto(color);
+                    doc.text(fmtEUR(totalSec), COL.importe, y + 8.8, { align: 'right' });
+                    y += 12 + 7;
+                };
+
+                await renderSeccion(reformas, 'reforma');
+                await renderSeccion(mobiliario, 'mobiliario');
+
+                // Cierre con el total general
+                if (reformas.length || mobiliario.length) {
+                    if (y + 30 > BOTTOM) nuevaPagina();
+                    fill(NAVY); doc.roundedRect(ML, y, CW, 30, 4, 4, 'F');
+                    const icoEuro = await iconoDataUrl('euro', [52, 211, 153], [23, 52, 84], 13);
+                    doc.addImage(icoEuro, 'PNG', ML + 6, y + 8.5, 13, 13);
+                    fuente('bold', 10); texto([255, 255, 255]);
+                    doc.text('PRESUPUESTO TOTAL ESTIMADO', ML + 24, y + 12.5);
+                    fuente('normal', 8.5); texto([186, 199, 224]);
+                    doc.text('Reformas: ' + fmtEUR(totalRef) + '   ·   Mobiliario: ' + fmtEUR(totalMob), ML + 24, y + 19.5);
+                    fuente('bold', 17); texto([255, 255, 255]);
+                    doc.text(fmtEUR(totalGlobal), ML + CW - 6, y + 18.6, { align: 'right' });
+                    y += 30 + 5;
+                    fuente('normal', 7.5); texto(GREY);
+                    doc.text('Importes estimados según los elementos guardados en seniorplazapp. Revisa cada partida antes de cerrar el presupuesto.', ML, y + 2);
+                }
+
+                // Pie en todas las paginas
+                const totalPaginas = doc.getNumberOfPages();
+                for (let p = 1; p <= totalPaginas; p++) {
+                    doc.setPage(p);
+                    stroke(LINE); doc.setLineWidth(0.25);
+                    doc.line(ML, PAGE_H - 12, ML + CW, PAGE_H - 12);
+                    fuente('normal', 7.5); texto(GREY);
+                    doc.text('seniorplazapp.  ·  Presupuesto de Reformas y Mobiliario  ·  ' + fecha, ML, PAGE_H - 7.5);
+                    doc.text('Página ' + p + ' de ' + totalPaginas, ML + CW, PAGE_H - 7.5, { align: 'right' });
+                }
+
+                const d = new Date();
+                const nombre = 'Presupuesto Reformas y Mobiliario '
+                    + String(d.getDate()).padStart(2, '0') + '-'
+                    + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear() + '.pdf';
+                doc.save(nombre);
             } catch (error) {
+                console.error('Error generando PDF de reformas', error);
                 if (typeof window._mostrarToast === 'function') window._mostrarToast('wifi_off', '#f87171', 'No se pudo generar el PDF. Revisa la conexion y vuelve a intentarlo.');
             }
         }
