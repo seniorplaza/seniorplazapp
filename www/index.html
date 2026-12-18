@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-privacidad-sesion1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-hub-cartera-vistas1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -342,15 +342,25 @@
                         <div class="wc-sub">Métricas y evolución</div>
                     </div>
                 </button>
-                <!-- Otros -->
-                <button class="welcome-nav-card" onclick="_welcomeGo('otros', this)"
-                    style="border-color:rgba(148,163,184,0.15);--card-hover-bg:rgba(148,163,184,0.12);--card-hover-border:rgba(148,163,184,0.5);">
-                    <div class="wc-icon" style="background:rgba(148,163,184,0.1);"><span
-                            class="material-symbols-rounded" style="color:#94a3b8;font-size:22px;">identity_platform</span></div>
+                <!-- Categorías y Contraseñas: tarjetas independientes -->
+                <button class="welcome-nav-card" onclick="_welcomeGo('finanzas-categorias', this)"
+                    style="border-color:rgba(96,165,250,0.2);--card-hover-bg:rgba(96,165,250,0.15);--card-hover-border:rgba(96,165,250,0.6);">
+                    <div class="wc-icon" style="background:rgba(96,165,250,0.15);"><span
+                            class="material-symbols-rounded" style="color:#60a5fa;font-size:22px;">category</span></div>
                     <div class="wc-text">
-                        <div class="wc-section" style="color:#64748b;">General</div>
-                        <div class="wc-label">Otros</div>
-                        <div class="wc-sub">Categorías y contraseñas</div>
+                        <div class="wc-section" style="color:#60a5fa;">Finanzas</div>
+                        <div class="wc-label">Categorías</div>
+                        <div class="wc-sub">Organiza tus operaciones</div>
+                    </div>
+                </button>
+                <button class="welcome-nav-card" onclick="_welcomeGo('otros', this)"
+                    style="border-color:rgba(245,197,66,0.28);--card-hover-bg:rgba(245,197,66,0.14);--card-hover-border:rgba(245,197,66,0.65);">
+                    <div class="wc-icon" style="background:rgba(245,197,66,0.15);"><span
+                            class="material-symbols-rounded" style="color:#f5c542;font-size:22px;">key</span></div>
+                    <div class="wc-text">
+                        <div class="wc-section" style="color:#f5c542;">Privado</div>
+                        <div class="wc-label">Contraseñas</div>
+                        <div class="wc-sub">Tus claves guardadas</div>
                     </div>
                 </button>
             </div>
@@ -2170,7 +2180,12 @@
                             <div class="total-box-animated purple-variant"><span class="text-sm font-mono font-bold shrink-0" style="color:#a78bfa;" id="totalCartera">0</span></div>
                         </div>
                     </div>
-                    <div style="max-width:440px;margin:24px auto 0;">
+                    <div id="cartera-contenedor" style="position:relative;max-width:440px;margin:24px auto 0;">
+                        <div id="cartera-vistas" role="group" aria-label="Vista de la cartera" style="display:flex;gap:6px;padding:5px;margin:0 auto 14px;max-width:440px;background:rgba(15,23,42,.72);border:1px solid rgba(167,139,250,.28);border-radius:16px;">
+                            <button type="button" data-cartera-vista="horizontal" onclick="cambiarVistaCartera('horizontal')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">swap_horiz</span>Horizontal</button>
+                            <button type="button" data-cartera-vista="vertical" onclick="cambiarVistaCartera('vertical')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">swap_vert</span>Vertical</button>
+                            <button type="button" data-cartera-vista="todas" onclick="cambiarVistaCartera('todas')" style="flex:1;border:0;border-radius:12px;padding:9px 6px;background:transparent;color:#94a3b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;"><span class="material-symbols-rounded" style="font-size:17px;">grid_view</span>Todas</button>
+                        </div>
                         <div id="cartera-pila" style="position:relative;height:430px;perspective:900px;cursor:grab;touch-action:pan-y;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);user-select:none;-webkit-user-select:none;"></div>
                         <div id="cartera-puntos" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 16px;"></div>
                         <button onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -5121,11 +5136,11 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261218-privacidad-sesion1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-hub-cartera-vistas1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-privacidad-sesion1"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-hub-cartera-vistas1"></script>
         <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
@@ -5267,7 +5282,7 @@
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261216-otros1"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261218-hub-cartera-vistas1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
 
