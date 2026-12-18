@@ -386,7 +386,7 @@
                 puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esMovil() ? '0' : 'auto 0') + ';padding:' + (esMovil() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
-                }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+                }).join(''); // sin contador inferior: ya está el superior
             }
         }
         var botonAnadir = document.getElementById('cartera-anadir');

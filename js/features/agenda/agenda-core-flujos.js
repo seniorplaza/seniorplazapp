@@ -272,7 +272,7 @@ function guardarNuevoRecordatorio() {
         return;
     }
     const recordatorio = {
-        id: 'recordatorio_' + Date.now(),
+        id: 'recordatorio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
         nombre: titulo,
         fecha: timerData ? timerData.fecha : '',
         hora: timerData ? timerData.hora : '',
@@ -953,7 +953,7 @@ function actFinalizar() {
             return;
         }
         const tarea = {
-            id: 'tarea_' + Date.now(),
+            id: 'tarea_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
             nombre: datos.nombre,
             fecha: datos.fecha || _localDateStr(new Date()),
             hora: datos.hora || '',

@@ -1575,7 +1575,7 @@
             if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
             if (!Array.isArray(window.finanzasData.categorias)) window.finanzasData.categorias = [];
             const traspasoOp = {
-                id: 'op_traspaso_' + Date.now(),
+                id: 'op_traspaso_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                 type: 'TRANSFER',
                 amount: importe,
                 note: 'Traspaso: ' + emisor.nombre + ' → ' + receptor.nombre,
@@ -2249,7 +2249,7 @@
         const color = window._nuevaCatColor || '#3b82f6';
         const iconColor = window._nuevaCatIconColor || '#ffffff';
         const bgOpacity = 100;
-        const id = 'cat_custom_' + Date.now();
+        const id = 'cat_custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
         window.finanzasData.categorias.push({ id, name: nombre, type: tipo, icon: icono, color: color, iconColor: iconColor, bgOpacity: bgOpacity, tags: [], isDefault: false, orderIndex: 999, svgData: window._nuevaCatSvgData || null, iconoImagen: window._nuevaCatImagenUrl || null });
         guardarFinanzasData();
         guardarDatos && guardarDatos();
@@ -2464,7 +2464,7 @@
             return;
         }
         const operacion = {
-            id: 'op_' + Date.now(),
+            id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
             accountId: cuentaIdx,
             categoryId: categoriaId,
             amount: monto,
@@ -3171,7 +3171,7 @@
             const cuentaIdx = window._modalGastoCuentaIdx;
             const noteName = cat ? cat.name : nombre;
             const operacion = {
-                id: 'op_' + Date.now(),
+                id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                 accountId: cuentaIdx !== null ? cuentaIdx : null,
                 categoryId: catId,
                 amount: importe,
@@ -3952,7 +3952,7 @@
     function duplicarOp(id) {
         const op = window.finanzasData.operaciones.find(o => o.id === id);
         if (!op) return;
-        const nueva = { ...op, id: 'op_' + Date.now(), date: new Date().toISOString(), createdAt: new Date().toISOString() };
+        const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
         window.finanzasData.operaciones.push(nueva);
         
         if (nueva.type === 'TRANSFER') {
@@ -4766,7 +4766,7 @@
         if (!window._eopId) return;
         const op = window.finanzasData.operaciones.find(o => o.id === window._eopId);
         if (!op) return;
-        const nueva = { ...op, id: 'op_' + Date.now(), date: new Date().toISOString(), createdAt: new Date().toISOString() };
+        const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
         window.finanzasData.operaciones.push(nueva);
         
         if (nueva.type === 'TRANSFER') {
@@ -4946,7 +4946,7 @@
         const cat = catId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === catId) : null;
         if (!window.finanzasData.programados) window.finanzasData.programados = [];
         window.finanzasData.programados.push({
-            id: 'prog_' + Date.now(),
+            id: 'prog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
             type: tipo,
             categoryId: catId || null,
             note: cat ? cat.name : (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'),
