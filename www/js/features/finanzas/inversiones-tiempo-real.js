@@ -325,6 +325,7 @@
     }
 
     function actualizarPrecios() {
+        if (!window._sesionConfirmada) return;
         var pos = posiciones().filter(function (p) { return p.isin; });
         if (!pos.length || estado.cargando) return Promise.resolve(false);
         estado.cargando = true;
@@ -557,6 +558,7 @@
     function panel() { return document.getElementById('panelInversionesTR'); }
 
     function pintar() {
+        if (!window._sesionConfirmada) return;
         var el = panel();
         if (!el) return;
         var v = vistaActual();

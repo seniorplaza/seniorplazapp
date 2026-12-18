@@ -3571,6 +3571,7 @@
         var _indicadorTimer = null;
         var INDICADOR_THROTTLE_MS = 30000;
         async function actualizarIndicadorAlmacenamiento(forzar) {
+            if (!window._sesionConfirmada) return;
             const ahora = Date.now();
             if (!forzar && _indicadorUltimaVez && (ahora - _indicadorUltimaVez) < INDICADOR_THROTTLE_MS) {
                 if (!_indicadorTimer) {
@@ -3684,6 +3685,42 @@
             }
         };
         window.guardarDatos = guardarDatos;
+        function _enlacePrivadoValido(url) {
+            try {
+                var u = new URL(String(url || '').trim());
+                return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+            } catch (e) { return ''; }
+        }
+        window._pintarEnlacesPrivados = function () {
+            if (!window._sesionConfirmada) return;
+            var enlaces = (window.finanzasData && window.finanzasData.enlacesPrivados) || {};
+            var sheets = document.getElementById('enlaceSheetsPrivado');
+            var portal = document.getElementById('enlacePortalPrivado');
+            if (sheets && document.activeElement !== sheets) sheets.value = enlaces.sheets || '';
+            if (portal && document.activeElement !== portal) portal.value = enlaces.portal || '';
+        };
+        window.guardarEnlacesPrivados = function () {
+            if (!window._sesionConfirmada) return;
+            if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [], programados: [] };
+            window.finanzasData.enlacesPrivados = {
+                sheets: _enlacePrivadoValido(document.getElementById('enlaceSheetsPrivado')?.value),
+                portal: _enlacePrivadoValido(document.getElementById('enlacePortalPrivado')?.value)
+            };
+            guardarDatos();
+        };
+        window.abrirSheetsPrivado = function () {
+            if (!window._sesionConfirmada) return;
+            var url = _enlacePrivadoValido(window.finanzasData?.enlacesPrivados?.sheets);
+            window.open(url || 'https://sheets.google.com/', '_blank', 'noopener,noreferrer');
+        };
+        window.abrirPortalLaboralPrivado = function () {
+            if (!window._sesionConfirmada) return;
+            var url = _enlacePrivadoValido(window.finanzasData?.enlacesPrivados?.portal);
+            if (url) window.open(url, '_system');
+        };
+        document.addEventListener('seniorplazapp:sesion-confirmada', function () {
+            window._pintarEnlacesPrivados();
+        });
         
 
         function subirFotoReforma(input) {
@@ -5973,7 +6010,8 @@
             finanzasData: (window.finanzasData ? {
                 categorias: window.finanzasData.categorias || [],
                 operaciones: window.finanzasData.operaciones || [],
-                programados: window.finanzasData.programados || []
+                programados: window.finanzasData.programados || [],
+                enlacesPrivados: window.finanzasData.enlacesPrivados || {}
             } : null),
             nutricionData: window.nutricionData ? {
                 comidas: window.nutricionData.comidas || [],
@@ -6151,6 +6189,7 @@
         var _guardadoPendiente = false; // hay un guardarDatos() esperando su debounce
         var GUARDADO_DEBOUNCE_MS = 900; // Fase 2A: antes 180 ms (serializaba al teclear)
         async function guardarDatosAhora() {
+            if (!window._sesionConfirmada) return;
             clearTimeout(saveTimeout);
             _guardadoPendiente = false;
             if (_cargando) return;
@@ -6400,6 +6439,7 @@
         };
 
         function guardarDatos() {
+            if (!window._sesionConfirmada) return;
             if (_cargando) return; // No guardar mientras se está cargando
             document.querySelectorAll('#listaCuentas .cuenta-saldo-input').forEach(function(inp) {
                 inp.dataset.saldoPrev = parseMoneyInput(inp.value) || 0;
@@ -6443,7 +6483,7 @@
         }
         window._flushGuardadoPendiente = _flushGuardadoPendiente;
         function _forzarGuardadoSalida() {
-            if (_cargando) return;
+            if (!window._sesionConfirmada || _cargando) return;
             var ahora = Date.now();
             if ((ahora - _ultimoGuardadoForzadoTs) < 500) return;
             _ultimoGuardadoForzadoTs = ahora;
@@ -6459,7 +6499,7 @@
             _guardadoPendiente = false;
             // Nunca sobrescribir el snapshot guardado con el DOM aun sin
             // cargar (actualizacion + PIN + recarga dejaba la web vacia).
-            if (!db || _cargando || _snapshotActual === null) return;
+            if (!window._sesionConfirmada || !db || _cargando || _snapshotActual === null) return;
             try {
                 const datos = _serializarDatos();
                 const tx = db.transaction([STORE_NAME], 'readwrite');
@@ -6468,6 +6508,10 @@
         });
 
         async function cargarDatos() {
+            if (!window._sesionConfirmada) {
+                window._cargarDatosPendienteSesion = true;
+                return;
+            }
             // Token de generación: si cargarDatos se repite (sincronización,
             // deshacer, importar) antes de que corran los setTimeout que
             // pintan los PDF de nómina, los temporizadores de la carga
@@ -6936,6 +6980,10 @@
                     if (Array.isArray(datos.finanzasData.categorias)) window.finanzasData.categorias = datos.finanzasData.categorias;
                     if (Array.isArray(datos.finanzasData.programados)) window.finanzasData.programados = datos.finanzasData.programados;
                     if (!Array.isArray(window.finanzasData.programados)) window.finanzasData.programados = [];
+                    if (datos.finanzasData.enlacesPrivados && typeof datos.finanzasData.enlacesPrivados === 'object') {
+                        window.finanzasData.enlacesPrivados = datos.finanzasData.enlacesPrivados;
+                    }
+                    if (typeof window._pintarEnlacesPrivados === 'function') window._pintarEnlacesPrivados();
                 }
                 if (datos.nutricionData) {
                     if (!window.nutricionData) window.nutricionData = { comidas: [], registrosPeso: [], objetivos: { kcal: 2000, prot: 100, carbs: 250, grasas: 65 } };
@@ -12134,6 +12182,10 @@
         }
 
         window.onload = async function() {
+            if (!window._sesionConfirmada) {
+                window._onloadPendienteSesion = true;
+                return;
+            }
             const main = document.querySelector('main');
             const fecha = new Date().toLocaleDateString('es-ES', { 
                 day: '2-digit', 
@@ -12152,19 +12204,6 @@
             if (hayDatos) {
                 setTimeout(migrarDropdownsCuentas, 500);
             } else {
-                addRow('listaCuentas', 'Trade Republic (4% TAE)', 21000, 'text-emerald-400', 'account_balance');
-                addRow('listaCuentas', 'BBVA Nómina', 520, 'text-emerald-400', 'account_balance');
-                addRow('listaCuentas', 'Efectivo / Otros', 133, 'text-emerald-400', 'account_balance');
-                addRow('listaInversiones', 'ETF iShares S&P 500', 8000, 'text-blue-400', 'show_chart');
-                addRow('listaInversiones', 'Bitcoin / Crypto', 9000, 'text-blue-400', 'currency_bitcoin', false);
-                addIngreso('Nómina PANELAIS', 1975.79);
-                addGasto('Alquiler / Vivienda', 600);
-                addGasto('Supermercado y Comida', 300);
-                addGasto('Transporte', 100);
-                addGasto('Seguros', 80);
-                addGasto('Telefonía e Internet', 50);
-                addGasto('Ocio y Entretenimiento', 150);
-                
                 calculate();
             }
         };
