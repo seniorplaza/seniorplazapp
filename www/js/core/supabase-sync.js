@@ -161,6 +161,58 @@
         return nextMeta;
     }
 
+    // Cartera: unión por id entre copias. Una superficie vieja o una
+    // subida encolada nunca borra una tarjeta de la otra; solo gana
+    // el borrado explícito (tombstone carteraBorradas).
+    function fusionCartera() {
+        return window._carteraFusion || null;
+    }
+    function idsCarteraAgenda(agenda) {
+        return agenda && Array.isArray(agenda.cartera)
+            ? agenda.cartera.filter(function (t) { return t && t.id; })
+                .map(function (t) { return t.id; })
+            : [];
+    }
+    function metaCartera(snapshot) {
+        var agenda = snapshot && snapshot.agendaData;
+        return {
+            lastCarteraIds: idsCarteraAgenda(agenda),
+            lastCarteraBorradas: agenda && Array.isArray(agenda.carteraBorradas)
+                ? agenda.carteraBorradas : []
+        };
+    }
+    async function agendaRemotaParaFusion(remoteMeta, remoteRow) {
+        if (remoteRow && remoteRow.snapshot &&
+            !esManifiestoPartes(remoteRow.snapshot)) {
+            return remoteRow.snapshot.agendaData || {};
+        }
+        var manifiesto = remoteMeta && remoteMeta.manifiesto &&
+            remoteMeta.manifiesto.parts ? remoteMeta.manifiesto
+            : (remoteRow && esManifiestoPartes(remoteRow.snapshot)
+                ? remoteRow.snapshot.__sp_parts_v1 : null);
+        if (manifiesto && manifiesto.parts && manifiesto.parts.agendaData) {
+            var parte = manifiesto.parts.agendaData;
+            if (cachePartesDescargadas.has(parte.path)) {
+                return cachePartesDescargadas.get(parte.path) || {};
+            }
+            if (parte.inl) {
+                try {
+                    var inline = await fetchInlinePartes();
+                    var valor = await valorDesdeInline(parte, 'agendaData', inline);
+                    if (valor !== undefined) return valor || {};
+                } catch (e) { /* se intenta por Storage */ }
+            }
+            return (await descargarParte(parte, 'agendaData')) || {};
+        }
+        var fila = await fetchRemoteSnapshotRow({ sinResolver: true });
+        if (!fila || !fila.snapshot) return null;
+        if (esManifiestoPartes(fila.snapshot)) {
+            return agendaRemotaParaFusion(
+                { manifiesto: fila.snapshot.__sp_parts_v1 }, fila);
+        }
+        return fila.snapshot.agendaData || {};
+    }
+
     // Cache persistente de assets ya verificados en el bucket: sin
     // ella, cada reapertura decodificaba, hasheaba, resubia (upsert) y
     // listaba todos los archivos grandes antes de poder sincronizar.
@@ -2316,6 +2368,25 @@
             ]);
             var restoreEnSegundoPlano = !restoredSnapshot;
             if (restoreEnSegundoPlano) restoredSnapshot = row.snapshot;
+            // Fusión Cartera al recibir: si la copia entrante trae 5
+            // y esta superficie tiene 6, la sexta no desaparece; el
+            // resultado fusionado se re-sube. Restaurar una versión
+            // elegida por David se respeta tal cual.
+            var fusionCarteraPendiente = false;
+            if (reason !== 'restore-version' && fusionCartera()) {
+                try {
+                    var localAntes = await readCurrentLocalSnapshot();
+                    if (localAntes && localAntes.agendaData) {
+                        var agendaFusionada = fusionCartera()
+                            .fusionarAgendaCartera(localAntes.agendaData,
+                                restoredSnapshot.agendaData || {}, 'remota');
+                        fusionCarteraPendiente = fusionCartera().carteraDifiere(
+                            agendaFusionada, restoredSnapshot.agendaData || {});
+                        restoredSnapshot = Object.assign({}, restoredSnapshot,
+                            { agendaData: agendaFusionada });
+                    }
+                } catch (e) { /* sin fusión se aplica la remota */ }
+            }
             await applySnapshotLocally(restoredSnapshot);
             lastSyncedHash = row.snapshot_hash || await sha256HexFromText(JSON.stringify(row.snapshot));
             lastSeenRemoteHash = lastSyncedHash;
@@ -2325,7 +2396,7 @@
             } catch (error) {
             }
             initialSyncDone = true;
-            saveMeta({
+            saveMeta(Object.assign({
                 lastSyncedAt: row.updated_at || new Date().toISOString(),
                 lastDevice: row.updated_by || 'cloud',
                 lastSyncedHash: lastSyncedHash,
@@ -2334,7 +2405,14 @@
                 lastParts: row._parts || loadMeta().lastParts || null,
                 lastRemoteFormat: row._formato || 'full',
                 lastPullReason: reason || 'remote'
-            });
+            }, metaCartera(restoredSnapshot)));
+            if (fusionCarteraPendiente) {
+                // La fusión difiere de la nube: re-subirla. Sin esto,
+                // pushLocalSnapshot creería que no hay cambios porque
+                // lastLocalSnapshotHash ya es el del fusionado.
+                pendingLocalSync = true;
+                lastLocalSnapshotHash = '';
+            }
             etapaSync = '';
             setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
             setSyncLight('applied');
@@ -2387,7 +2465,7 @@
                     else if (volcado) await new Promise(function (r) { setTimeout(r, 120); });
                 } catch (e) {}
             }
-            const localSnapshot = await readCurrentLocalSnapshot();
+            let localSnapshot = await readCurrentLocalSnapshot();
             if (!hasUsableSnapshot(localSnapshot)) {
                 setStatus('auth', 'Sesion lista', 'Todavia no hay datos locales que subir.');
                 initialSyncDone = true;
@@ -2399,7 +2477,7 @@
             // esperaba a todo eso y sumaba su latencia al final.
             const promesaMetaRemota = fetchRemoteMetaRow();
             promesaMetaRemota.catch(function () {});
-            const localHash = await computeLocalSnapshotHash(localSnapshot);
+            let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
             if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
@@ -2411,10 +2489,10 @@
             }
 
             etapaSync = 'preparar la copia';
-            const cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
-            const infoPartes = await prepararPartes(cloudSnapshot);
-            const cloudHash = infoPartes.hash;
-            const localCount = contarContenido(localSnapshot);
+            let cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
+            let infoPartes = await prepararPartes(cloudSnapshot);
+            let cloudHash = infoPartes.hash;
+            let localCount = contarContenido(localSnapshot);
 
             // Metadatos primero: antes se descargaba el snapshot remoto
             // entero (~10 MB) en CADA subida solo para comparar el hash,
@@ -2447,14 +2525,14 @@
                 lastLocalSnapshotHash = localHash;
                 pendingLocalSync = false;
                 initialSyncDone = true;
-                saveMeta({
+                saveMeta(Object.assign({
                     lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                     lastDevice: remoteMeta.updated_by || getDeviceId(),
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
                     lastRemoteContentCount: localCount,
                     lastPushReason: reason || 'noop'
-                });
+                }, metaCartera(localSnapshot)));
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
                 setSyncLight('synced');
                 return;
@@ -2511,6 +2589,55 @@
                         partesPrevias = remoteRow.snapshot.__sp_parts_v1.parts || null;
                     } else if (!remoteHash) {
                         remoteHash = await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
+                    }
+                }
+            }
+
+            // Fusión Cartera antes de subir. Casos que la exigen:
+            // conflicto con la nube, agenda remota cambiada desde
+            // nuestra base, o faltan en local tarjetas que la última
+            // sincronización conocía sin tombstone de borrado (pestaña
+            // cacheada que guardó su copia vieja encima). Si no se
+            // puede leer la Cartera remota, no se sobrescribe nada.
+            if (remoteMeta && fusionCartera()) {
+                var agendaLocal = localSnapshot.agendaData || {};
+                var idsLocales = idsCarteraAgenda(agendaLocal);
+                var borradasLocales = {};
+                (agendaLocal.carteraBorradas || []).forEach(function (t) {
+                    if (t && t.id) borradasLocales[t.id] = true;
+                });
+                var faltanConocidas = (meta.lastCarteraIds || []).some(function (id) {
+                    return idsLocales.indexOf(id) === -1 && !borradasLocales[id];
+                });
+                var parteAgendaRemota = manifiestoRemoto &&
+                    manifiestoRemoto.parts ? manifiestoRemoto.parts.agendaData : null;
+                var parteAgendaBase = meta.lastParts && meta.lastParts.agendaData
+                    ? meta.lastParts.agendaData : null;
+                var agendaRemotaCambio = !!(parteAgendaRemota && parteAgendaBase &&
+                    parteAgendaRemota.h !== parteAgendaBase.h);
+                var sinBaseConocida = !parteAgendaBase && remoteHash &&
+                    remoteHash !== lastSyncedHash;
+                if (isForce || conflicto || faltanConocidas ||
+                        agendaRemotaCambio || sinBaseConocida) {
+                    etapaSync = 'fusionar la cartera con la nube';
+                    var agendaRemota = await agendaRemotaParaFusion(
+                        remoteMeta, remoteRow);
+                    if (!agendaRemota) {
+                        throw new Error('No pude comprobar la cartera de la nube; no sobrescribo');
+                    }
+                    var agendaFusionadaSubida = fusionCartera()
+                        .fusionarAgendaCartera(agendaLocal, agendaRemota, 'local');
+                    if (fusionCartera().carteraDifiere(
+                            agendaFusionadaSubida, agendaLocal)) {
+                        localSnapshot = Object.assign({}, localSnapshot,
+                            { agendaData: agendaFusionadaSubida });
+                        await applySnapshotLocally(localSnapshot);
+                        localHash = await computeLocalSnapshotHash(localSnapshot);
+                        cloudSnapshot = await serializeSnapshotForCloud(
+                            localSnapshot, activeUser.id);
+                        infoPartes = await prepararPartes(cloudSnapshot);
+                        cloudHash = infoPartes.hash;
+                        localCount = contarContenido(localSnapshot);
                     }
                 }
             }
@@ -2572,12 +2699,14 @@
             if (remoteMeta && remoteHash) {
                 // Escritura condicionada al hash leido: si el otro
                 // dispositivo escribio entre la lectura de metadatos y
-                // esta subida, no se pisa su cambio a ciegas. Se archiva
-                // esa version (manifiesto ligero si vive por partes,
-                // sin descargarlas) y se reintenta el CAS contra el
-                // hash nuevo; si vuelve a cambiar, se aborta sin pisar.
+                // esta subida, no se pisa su cambio a ciegas ni se
+                // reintenta el mismo payload contra el hash nuevo
+                // (eso hacia ganar una copia vieja de 5 tarjetas sobre
+                // la nueva de 6). Se archiva la version entrante y se
+                // relanza la subida desde cero, que fusiona Cartera
+                // con la nube actual antes de escribir.
                 var hashEsperado = remoteHash;
-                for (var intentoCas = 0; intentoCas < 2 && !result; intentoCas++) {
+                for (var intentoCas = 0; intentoCas < 1 && !result; intentoCas++) {
                     etapaSync = formatoNube === 'parts'
                         ? 'confirmar el manifiesto' : 'subir la copia completa';
                     result = await llamadaConReintentosRed(function () {
@@ -2610,10 +2739,12 @@
                         await archivarFilaRemota(actual,
                             actual.snapshot_hash || metaCarrera.snapshot_hash, true);
                     }
-                    hashEsperado = metaCarrera.snapshot_hash;
-                }
-                if (!result) {
-                    throw new Error('La nube cambio dos veces durante la subida; no sobrescribo');
+                    pendingLocalSync = true;
+                    queuedSync = true;
+                    queuedReason = 'fusion-cartera';
+                    setStatus('syncing', 'Fusionando cambios...',
+                        'La nube cambio durante la subida; fusiono y reintento sin pisar nada.');
+                    return;
                 }
             }
             if (!result) {
@@ -2636,7 +2767,7 @@
             lastSeenRemoteHash = lastSyncedHash;
             lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
-            saveMeta({
+            saveMeta(Object.assign({
                 lastSyncedAt: result.data && result.data.updated_at ? result.data.updated_at : nowIso,
                 lastDevice: payload.updated_by,
                 lastSyncedHash: lastSyncedHash,
@@ -2645,7 +2776,7 @@
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
                 lastRemoteFormat: formatoNube,
                 lastPushReason: reason || 'auto'
-            });
+            }, metaCartera(localSnapshot)));
             if (formatoNube === 'parts') {
                 Object.keys(infoPartes.parts).forEach(function (k) {
                     cachePartesDescargadas.set(infoPartes.parts[k].path, cloudSnapshot[k]);
@@ -2870,14 +3001,14 @@
             lastSeenRemoteHash = remoteHash;
             lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
-            saveMeta({
+            saveMeta(Object.assign({
                 lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                 lastDevice: remoteMeta.updated_by || 'cloud',
                 lastSyncedHash: remoteHash,
                 lastLocalHash: localHash,
                 lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
-            });
+            }, metaCartera(localSnapshot)));
             setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
             setSyncLight(pendingLocalSync ? 'pending' : 'synced');
             if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
