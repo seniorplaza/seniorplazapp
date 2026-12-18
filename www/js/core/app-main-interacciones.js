@@ -117,12 +117,12 @@
 
         // ── Rutas limpias por apartado (sin hash) ─────────────────────
         // Web: /seniorplazapp/cartera, /seniorplazapp/compra, ... La raiz
-        // /seniorplazapp es Mis Activos. GitHub Pages sirve 404.html para
+        // /seniorplazapp entra en la app y se resuelve a /mis-activos. GitHub Pages sirve 404.html para
         // esas rutas y redirige a la raiz guardando el apartado; el SW
         // sirve el shell directamente en recargas. En la APK (nativo)
         // no se toca la URL.
         var _SLUG_POR_TAB = {
-            'mis-activos': '', 'ingresos': 'ingresos', 'reformas': 'reformas',
+            'mis-activos': 'mis-activos', 'ingresos': 'ingresos', 'reformas': 'reformas',
             'finanzas-cartera': 'cartera', 'finanzas-categorias': 'categorias',
             'otros': 'contrasenas', 'finanzas-operaciones': 'operaciones',
             'finanzas-estadisticas': 'estadisticas', 'agenda-diario': 'diario',
@@ -147,7 +147,7 @@
             var resto = path;
             if (base && resto.indexOf(base) === 0) resto = resto.slice(base.length);
             resto = resto.replace(/^\/+|\/+$/g, '');
-            if (!resto) return null;
+            if (!resto || resto === 'seniorplazapp') return 'mis-activos';
             if (_TAB_POR_SLUG[resto]) return _TAB_POR_SLUG[resto];
             if (_SLUG_POR_TAB.hasOwnProperty(resto)) return resto;
             return null;
@@ -11513,37 +11513,11 @@
                     return null;
                 };
 
-                /* ---------- Iconos reales (vectoriales / glifo de la fuente local) ----------
-                   Antes se pintaba el nombre de la ligadura con la fuente "Material Icons",
-                   que la app no carga (usa Material Symbols Rounded local): salia el texto
-                   "home"/"construction" recortado. Ahora: dibujo vectorial propio para los
-                   iconos clave y, para el resto, el glifo real de la fuente local
-                   verificando que la ligadura se ha aplicado (ancho ~1em). */
-                const PATHS = {
-                    home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
-                    favorite: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
-                    link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
-                    image: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
-                    check_circle: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
-                    electrical_services: 'M7 2v11h3v9l7-12h-4l4-8z',
-                    bolt: 'M7 2v11h3v9l7-12h-4l4-8z',
-                    lightbulb: 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z',
-                    format_paint: 'M18 4V3c0-.55-.45-1-1-1H5c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h12c.55 0 1-.45 1-1V6h1v4H9v11c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-9h8V4h-3z',
-                    receipt_long: 'M19 3H5c-1.1 0-2 .9-2 2v14l2.5-1.5L8 19l2.5-1.5L13 19l2.5-1.5L18 19l2.5-1.5L23 19V5c0-1.1-.9-2-2-2zm-9 14H7v-2h3v2zm0-4H7v-2h3v2zm7 4h-5v-2h5v2zm0-4h-5v-2h5v2zm0-4H7V7h10v2z',
-                    payments: 'M21 7H5a1 1 0 0 1 0-2h14a1 1 0 0 1 1 1v2h1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h16zm-4 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-                    tv: 'M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z',
-                    bed: 'M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z',
-                    kitchen: 'M7 2v20c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V2c0-1.1-.9-2-2-2H9c-1.1 0-2 .9-2 2zm2 16c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm0-8c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z',
-                    chair: 'M19 3H5c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM5 15v6h3v-4h8v4h3v-6H5z',
-                    plumbing: 'M12 2s6.5 7 6.5 11.5a6.5 6.5 0 1 1-13 0C5.5 9 12 2 12 2z',
-                    handyman: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
-                    carpenter: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
-                    window: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14H5v-6h6v6zm0-8H5V5h6v4zm8 8h-6v-6h6v6zm0-8h-6V5h6v4z',
-                    door_open: 'M14 3H5c-1.1 0-2 .9-2 2v16h2V5h9v16h2V5c0-1.1-.9-2-2-2zm6 8.2L14.5 9v11.1L20 22V11.2z',
-                    shower: 'M12 2a2 2 0 0 1 2 2v1h1a5 5 0 0 1 5 5v1H4v-1a5 5 0 0 1 5-5h1V4a2 2 0 0 1 2-2zM6 14h2v2H6v-2zm5 0h2v2h-2v-2zm5 0h2v2h-2v-2zM6 19h2v2H6v-2zm5 0h2v2h-2v-2zm5 0h2v2h-2v-2z',
-                    design_services: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-                    park: 'M17 12h2L12 2 5.05 12H7l-3.9 6h6.9v4h4v-4h6.9L17 12z'
-                };
+                /* ---------- Iconos Google de la pagina (Material Symbols Rounded) ----------
+                   Todos los iconos del PDF son el glifo exacto de la fuente local
+                   Material Symbols Rounded que usa la pagina, renderizado en canvas
+                   e incrustado como imagen: nunca dibujos propios ni el nombre de
+                   la ligadura como texto. */
                 const rr = (ctx, x, y2, w, h, r) => {
                     ctx.beginPath();
                     ctx.moveTo(x + r, y2);
@@ -11553,39 +11527,6 @@
                     ctx.arcTo(x, y2, x + w, y2, r);
                     ctx.closePath();
                 };
-                const dibujarVector = (ctx, nombre, colorCss, size) => {
-                    const pad = size * 0.19, lado = size - pad * 2, u = lado / 24;
-                    ctx.save();
-                    ctx.translate(pad, pad);
-                    ctx.scale(u, u);
-                    ctx.fillStyle = colorCss;
-                    ctx.strokeStyle = colorCss;
-                    if (nombre === 'construction') {
-                        // Casco de obra: cupula + franja central + visera
-                        ctx.beginPath(); ctx.arc(12, 14, 7.5, Math.PI, 0); ctx.closePath(); ctx.fill();
-                        ctx.fillRect(10.6, 4.6, 2.8, 9.4);
-                        rr(ctx, 2, 14.6, 20, 3.4, 1.7); ctx.fill();
-                        ctx.fillRect(5, 19.6, 14, 2.2);
-                    } else if (nombre === 'weekend') {
-                        // Sofa: respaldo, brazos, asiento y patas
-                        rr(ctx, 4.5, 5, 15, 8, 2.4); ctx.fill();
-                        rr(ctx, 1.8, 10, 4.6, 7.5, 2); ctx.fill();
-                        rr(ctx, 17.6, 10, 4.6, 7.5, 2); ctx.fill();
-                        rr(ctx, 5.6, 13.4, 12.8, 4.2, 1.6); ctx.fill();
-                        ctx.fillRect(4, 18.6, 2.2, 2.6); ctx.fillRect(17.8, 18.6, 2.2, 2.6);
-                    } else if (nombre === 'euro') {
-                        ctx.font = '700 19px Helvetica, Arial, sans-serif';
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.fillText('€', 12, 12.8);
-                    } else if (PATHS[nombre]) {
-                        ctx.fill(new Path2D(PATHS[nombre]));
-                    } else {
-                        ctx.restore();
-                        return false;
-                    }
-                    ctx.restore();
-                    return true;
-                };
                 let fuenteIconosLista = null;
                 const cargarFuenteIconos = () => {
                     if (!fuenteIconosLista) {
@@ -11593,8 +11534,12 @@
                             try {
                                 if (document.fonts && document.fonts.load) {
                                     await Promise.race([
-                                        document.fonts.load('96px "Material Symbols Rounded Local"', 'home'),
-                                        new Promise(r => setTimeout(r, 1200))
+                                        Promise.all([
+                                            document.fonts.load('96px "Material Symbols Rounded Local"', 'construction'),
+                                            document.fonts.load('96px "Material Symbols Rounded Local"', 'weekend'),
+                                            document.fonts.load('96px "Material Symbols Rounded Local"', 'favorite')
+                                        ]),
+                                        new Promise(r => setTimeout(r, 2500))
                                     ]);
                                 }
                             } catch (e) {}
@@ -11606,7 +11551,8 @@
                 const iconoDataUrl = async (nombre, rgb, fondoRgb, sizeMM) => {
                     const clave = nombre + '|' + rgb.join(',') + '|' + (fondoRgb ? fondoRgb.join(',') : 'no') + '|' + sizeMM;
                     if (cacheIconos[clave]) return cacheIconos[clave];
-                    const size = 128;
+                    await cargarFuenteIconos();
+                    const size = 160;
                     const c = document.createElement('canvas');
                     c.width = size; c.height = size;
                     const ctx = c.getContext('2d');
@@ -11616,27 +11562,22 @@
                         ctx.fill();
                     }
                     const colorCss = 'rgb(' + rgb.join(',') + ')';
-                    let ok = dibujarVector(ctx, nombre, colorCss, size);
-                    if (!ok) {
-                        await cargarFuenteIconos();
+                    const pintarGlifo = (nom) => {
                         try {
                             ctx.font = '120px "Material Symbols Rounded Local", "Material Symbols Rounded"';
-                            const ancho = ctx.measureText(nombre).width;
-                            if (ancho > 0 && ancho < 175) {
-                                ctx.fillStyle = colorCss;
-                                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                                ctx.font = Math.round(size * 0.62) + 'px "Material Symbols Rounded Local", "Material Symbols Rounded"';
-                                ctx.fillText(nombre, size / 2, size / 2 + 2);
-                                ok = true;
-                            }
-                        } catch (e) {}
-                    }
-                    if (!ok) {
-                        ctx.fillStyle = colorCss;
-                        ctx.font = '700 ' + Math.round(size * 0.5) + 'px Helvetica, Arial, sans-serif';
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.fillText((nombre || '?').charAt(0).toUpperCase(), size / 2, size / 2 + 2);
-                    }
+                            const ancho = ctx.measureText(nom).width;
+                            // Ligadura aplicada: avance ~1em (120px). Sin glifo, el
+                            // nombre se mide como texto largo y no se pinta.
+                            if (!(ancho > 80 && ancho < 145)) return false;
+                            ctx.fillStyle = colorCss;
+                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                            try { ctx.fontVariationSettings = nom === 'favorite' ? "'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24" : "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24"; } catch (e) {}
+                            ctx.font = Math.round(size * 0.66) + 'px "Material Symbols Rounded Local", "Material Symbols Rounded"';
+                            ctx.fillText(nom, size / 2, size / 2 + 3);
+                            return true;
+                        } catch (e) { return false; }
+                    };
+                    if (!pintarGlifo(nombre)) pintarGlifo('category');
                     const du = c.toDataURL('image/png');
                     cacheIconos[clave] = du;
                     return du;
@@ -11658,7 +11599,7 @@
                     return src;
                 };
                 const cacheImagenes = {};
-                const imagenDataUrl = (src, wPx, hPx, formato, calidad, radioPx) => {
+                const imagenDataUrl = (src, wPx, hPx, formato, calidad, radioPx, zoomExtra) => {
                     const claveImg = String(src).slice(0, 120) + '|' + String(src).length + '|' + wPx + 'x' + hPx + '|' + formato;
                     if (cacheImagenes[claveImg]) return Promise.resolve(cacheImagenes[claveImg]);
                     return new Promise(resolve => {
@@ -11671,10 +11612,14 @@
                             const c = document.createElement('canvas');
                             c.width = wPx; c.height = hPx;
                             const ctx = c.getContext('2d');
-                            ctx.fillStyle = '#ffffff';
-                            ctx.fillRect(0, 0, wPx, hPx);
-                            if (radioPx) { rr(ctx, 0, 0, wPx, hPx, radioPx); ctx.clip(); }
-                            const escala = Math.max(wPx / img.width, hPx / img.height);
+                            if (formato === 'image/png') {
+                                if (radioPx) { rr(ctx, 0, 0, wPx, hPx, radioPx); ctx.clip(); }
+                            } else {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fillRect(0, 0, wPx, hPx);
+                                if (radioPx) { rr(ctx, 0, 0, wPx, hPx, radioPx); ctx.clip(); }
+                            }
+                            const escala = Math.max(wPx / img.width, hPx / img.height) * (zoomExtra || 1);
                             const dw = img.width * escala, dh = img.height * escala;
                             ctx.drawImage(img, (wPx - dw) / 2, (hPx - dh) / 2, dw, dh);
                             const duImg = c.toDataURL(formato || 'image/jpeg', calidad || 0.72);
@@ -11750,12 +11695,11 @@
                 fill([37, 99, 235]); doc.roundedRect(ML + 5, y + cabH - 1.7, CW - 10, 1.2, 0.6, 0.6, 'F');
                 let logoDU = null;
                 for (const ruta of ['ICONO%20APP/SP%20AZUL.png', 'ICONO%20APP/icon-512.png']) {
-                    logoDU = await imagenDataUrl(ruta, 192, 192, 'image/jpeg', 0.85, 40);
+                    logoDU = await imagenDataUrl(ruta, 192, 192, 'image/png', 0.85, 40, 1.22);
                     if (logoDU) break;
                 }
                 if (logoDU) {
-                    fill([255, 255, 255]); doc.roundedRect(ML + 5, y + 4.5, 18, 18, 4, 4, 'F');
-                    doc.addImage(logoDU, 'JPEG', ML + 5.8, y + 5.3, 16.4, 16.4);
+                    doc.addImage(logoDU, 'PNG', ML + 5, y + 4.5, 18, 18);
                 } else {
                     fill([37, 99, 235]); doc.roundedRect(ML + 5, y + 4.5, 18, 18, 4, 4, 'F');
                     fuente('bold', 13); texto([255, 255, 255]);
@@ -11804,14 +11748,13 @@
                 }
 
                 /* ---------- Secciones con tabla ---------- */
-                const COL = { num: ML + 5, thumb: ML + 10, concepto: ML + 26, conceptoW: 92, fav: ML + 128, importe: ML + CW - 4 };
+                const COL = { num: ML + 5, thumb: ML + 10, concepto: ML + 26, conceptoW: 128, importe: ML + CW - 4 };
                 const cabeceraTabla = color => {
                     fill(mezcla(color, 0.08));
                     doc.roundedRect(ML, y, CW, 7.5, 2, 2, 'F');
                     fuente('bold', 7); texto(mezcla(color, 0.75));
                     doc.text('Nº', COL.num, y + 5, { align: 'center' });
                     doc.text('CONCEPTO', COL.concepto, y + 5);
-                    doc.text('FAVORITO', COL.fav, y + 5, { align: 'center' });
                     doc.text('IMPORTE', COL.importe, y + 5, { align: 'right' });
                     y += 7.5;
                 };
@@ -11906,8 +11849,6 @@
                             ty += 4.4;
                         }
 
-                        const icoFav = await iconoDataUrl('favorite', it.favorito ? RED : [203, 209, 219], null, 6);
-                        doc.addImage(icoFav, 'PNG', COL.fav - 3, yFila + 5.4, 6, 6);
                         fuente('bold', 10.5); texto(color);
                         doc.text(fmtEUR(it.valor), COL.importe, yFila + 9.8, { align: 'right' });
 
