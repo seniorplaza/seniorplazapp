@@ -53,6 +53,7 @@
     function lista() {
         if (!window.agendaData) window.agendaData = { habitos: [], tareasRecurrentes: [], tareas: [] };
         if (!Array.isArray(window.agendaData.cartera)) window.agendaData.cartera = [];
+        if (!Array.isArray(window.agendaData.carteraBorradas)) window.agendaData.carteraBorradas = [];
         return window.agendaData.cartera;
     }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -264,10 +265,10 @@
         if (puntos) {
             var actual = Math.round(_pos);
             if (modo === 'vertical') {
-                puntos.style.cssText = 'position:absolute;right:0;top:' + Math.round((altoTarjeta() + 12) / 2) + 'px;transform:translateY(-50%);z-index:130;width:28px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 4px;border-radius:999px;background:rgba(15,23,42,.55);';
+                puntos.style.cssText = 'position:absolute;right:' + (esMovil() ? 10 : 20) + 'px;top:' + Math.round((altoTarjeta() + 12) / 2) + 'px;transform:translateY(-50%);z-index:130;width:24px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 4px;border-radius:999px;background:rgba(15,23,42,.55);';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
-                }).join('') + (items.length ? '<span style="color:#cbd5e1;font-size:10px;font-weight:800;writing-mode:vertical-rl;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+                }).join('');
             } else if (modo === 'todas') {
                 puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 0;padding:18px 0;box-sizing:border-box;';
                 puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
@@ -276,6 +277,18 @@
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
+            }
+        }
+        var botonAnadir = document.getElementById('cartera-anadir');
+        if (botonAnadir) {
+            // En vertical el botón se alinea solo con la tarjeta, sin
+            // incluir el carril de los puntitos de la derecha.
+            if (modo === 'vertical') {
+                botonAnadir.style.width = 'calc(100% - ' + (esMovil() ? 48 : 64) + 'px)';
+                botonAnadir.style.marginLeft = (esMovil() ? 6 : 8) + 'px';
+            } else {
+                botonAnadir.style.width = '100%';
+                botonAnadir.style.marginLeft = '';
             }
         }
         var total = document.getElementById('totalCartera');
@@ -341,7 +354,15 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok).catch(function () {});
     };
     window.borrarCartera = function (id) {
+        lista();
         window.agendaData.cartera = lista().filter(function (x) { return x.id !== id; });
+        // Tombstone: el único borrado que gana en la fusión entre
+        // superficies; sin él, una copia vieja resucitaría la tarjeta
+        // o una nueva perdería otra al sincronizar.
+        window.agendaData.carteraBorradas = (window.agendaData.carteraBorradas || [])
+            .filter(function (t) { return t && t.id !== id; });
+        window.agendaData.carteraBorradas.push({ id: id, borradaEn: Date.now() });
+        window.agendaData.carteraOrdenEn = Date.now();
         _pos = Math.max(0, Math.min(_pos, window.agendaData.cartera.length - 1));
         _revelado = false; guardar(); window.renderCartera();
     };
@@ -399,7 +420,7 @@
                 if (!src) return;
                 var it = lista().filter(function (x) { return x.id === id; })[0];
                 if (!it) return;
-                it.foto = src; guardar(); window.renderCartera();
+                it.foto = src; it.updatedAt = Date.now(); guardar(); window.renderCartera();
             }).catch(function () {});
         };
         input.click();
@@ -525,7 +546,7 @@
         function val(f) { var el = document.getElementById('cartera-' + f); return el ? el.value.trim() : ''; }
         var nombre = val('nombre');
         if (!nombre) return;
-        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, fotoReverso: _fotoReversoTmp, logoBanco: _logoTmp, color: _colorTmp, colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
+        var datos = { nombre: nombre, titular: val('titular'), tipo: _tipoTmp, foto: _fotoTmp, fotoReverso: _fotoReversoTmp, logoBanco: _logoTmp, color: _colorTmp, updatedAt: Date.now(), colorManual: !!_colorTmp && (!_editId || _colorTmp !== (lista().filter(function (x) { return x.id === _editId; })[0] || {}).color || !!(lista().filter(function (x) { return x.id === _editId; })[0] || {}).colorManual) };
         TIPOS[_tipoTmp].campos.forEach(function (c) { datos[c[0]] = val(c[0]); });
         if (_editId) {
             var it = lista().filter(function (x) { return x.id === _editId; })[0];
@@ -535,6 +556,11 @@
             lista().push(datos);
             _pos = lista().length - 1;
         }
+        lista();
+        var idGuardada = _editId || datos.id;
+        window.agendaData.carteraBorradas = (window.agendaData.carteraBorradas || [])
+            .filter(function (t) { return t && t.id !== idGuardada; });
+        window.agendaData.carteraOrdenEn = Date.now();
         _revelado = false; guardar(); window.cerrarModalCartera(); window.renderCartera();
     };
     window.iniciarReordenCartera = function (e, id) {
@@ -570,7 +596,10 @@
             window.removeEventListener('pointermove', mover);
             window.removeEventListener('pointerup', soltar);
             window.removeEventListener('pointercancel', soltar);
-            if (_reordenando && _reordenando.movido) { guardar(); window.renderCartera(); }
+            if (_reordenando && _reordenando.movido) {
+                if (window.agendaData) window.agendaData.carteraOrdenEn = Date.now();
+                guardar(); window.renderCartera();
+            }
             _reordenando = null;
         }
         window.addEventListener('pointermove', mover);

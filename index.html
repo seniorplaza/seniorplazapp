@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-vertical-sesion5', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-cartera-fusion1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -2319,7 +2319,7 @@
                     <div id="cartera-contenedor" style="position:relative;max-width:440px;margin:24px auto 0;">
                         <div id="cartera-pila" style="position:relative;height:430px;perspective:900px;cursor:grab;touch-action:pan-y;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);user-select:none;-webkit-user-select:none;"></div>
                         <div id="cartera-puntos" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 16px;"></div>
-                        <button onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
+                        <button id="cartera-anadir" onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
                             <span class="material-symbols-rounded" style="font-size:17px;">add</span>Añadir tarjeta
                         </button>
                     </div>
@@ -5267,11 +5267,12 @@
             </div>
         </div>
 
-        <script defer src="js/core/app-main-interacciones.js?v=20261218-cartera-vertical-sesion5"></script>
+        <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-cartera-fusion1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-vertical-sesion5"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
@@ -7900,7 +7901,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261218-cartera-vertical-sesion5"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261218-cartera-fusion1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {

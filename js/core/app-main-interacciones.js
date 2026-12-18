@@ -6029,6 +6029,8 @@
                 compraPrecios: window.agendaData.compraPrecios || {},
                 contrasenas: window.agendaData.contrasenas || [],
                 cartera: window.agendaData.cartera || [],
+                carteraBorradas: window.agendaData.carteraBorradas || [],
+                carteraOrdenEn: window.agendaData.carteraOrdenEn || 0,
                 carteraVista: window.agendaData.carteraVista || 'horizontal'
             } : null,
             gymCards: (function() {
@@ -6189,6 +6191,29 @@
         var _ultimoGuardadoForzadoTs = 0;
         var _guardadoPendiente = false; // hay un guardarDatos() esperando su debounce
         var GUARDADO_DEBOUNCE_MS = 900; // Fase 2A: antes 180 ms (serializaba al teclear)
+        // Una pestaña cacheada con la Cartera vieja no debe guardar su
+        // copia encima de la buena que otra pestaña ya dejó en la DB:
+        // al guardar se fusiona por id con lo guardado (borrado solo
+        // con tombstone explícito).
+        async function _fusionarCarteraAlGuardar(datos) {
+            try {
+                if (!window._carteraFusion || !datos || !datos.agendaData) return datos;
+                const guardado = await cargarDesdeDB('seniorPlazAppData');
+                if (!guardado || !guardado.agendaData) return datos;
+                const fusionada = window._carteraFusion.fusionarAgendaCartera(
+                    datos.agendaData, guardado.agendaData, 'local');
+                if (window._carteraFusion.carteraDifiere(fusionada, datos.agendaData)) {
+                    datos.agendaData = fusionada;
+                    if (window.agendaData) {
+                        window.agendaData.cartera = fusionada.cartera;
+                        window.agendaData.carteraBorradas = fusionada.carteraBorradas;
+                        window.agendaData.carteraOrdenEn = fusionada.carteraOrdenEn;
+                        if (typeof window.renderCartera === 'function') window.renderCartera();
+                    }
+                }
+            } catch (e) {}
+            return datos;
+        }
         async function guardarDatosAhora() {
             if (!window._sesionConfirmada) return;
             clearTimeout(saveTimeout);
@@ -6204,6 +6229,7 @@
                 } else if (_snapshotActual !== null) {
                     _undoPushDebounced();
                 }
+                await _fusionarCarteraAlGuardar(datos);
                 _snapshotActual = datos;
                 _ultimosDatos = datos;
                 await guardarEnDB('seniorPlazAppData', datos);
@@ -6464,6 +6490,7 @@
                     if (_snapshotActual !== null) {
                         _undoPushDebounced();
                     }
+                    await _fusionarCarteraAlGuardar(datos);
                     _snapshotActual = datos;
                     _ultimosDatos = datos;
                     await guardarEnDB('seniorPlazAppData', datos);
@@ -6503,6 +6530,11 @@
             if (!window._sesionConfirmada || !db || _cargando || _snapshotActual === null) return;
             try {
                 const datos = _serializarDatos();
+                if (window._carteraFusion && datos.agendaData &&
+                        _snapshotActual && _snapshotActual.agendaData) {
+                    datos.agendaData = window._carteraFusion.fusionarAgendaCartera(
+                        datos.agendaData, _snapshotActual.agendaData, 'local');
+                }
                 const tx = db.transaction([STORE_NAME], 'readwrite');
                 tx.objectStore(STORE_NAME).put(datos, 'seniorPlazAppData');
             } catch(e) {}
@@ -7017,6 +7049,8 @@
                     if (datos.agendaData.compraPrecios && typeof datos.agendaData.compraPrecios === 'object' && !Array.isArray(datos.agendaData.compraPrecios)) window.agendaData.compraPrecios = datos.agendaData.compraPrecios;
                     if (Array.isArray(datos.agendaData.contrasenas)) window.agendaData.contrasenas = datos.agendaData.contrasenas;
                     if (Array.isArray(datos.agendaData.cartera)) window.agendaData.cartera = datos.agendaData.cartera;
+                    if (Array.isArray(datos.agendaData.carteraBorradas)) window.agendaData.carteraBorradas = datos.agendaData.carteraBorradas;
+                    if (typeof datos.agendaData.carteraOrdenEn === 'number') window.agendaData.carteraOrdenEn = datos.agendaData.carteraOrdenEn;
                     if (['horizontal','vertical','todas'].includes(datos.agendaData.carteraVista)) window.agendaData.carteraVista = datos.agendaData.carteraVista;
                     if (typeof window.renderCartera === 'function') window.renderCartera();
                     if (typeof window.renderContrasenas === 'function') window.renderContrasenas();
