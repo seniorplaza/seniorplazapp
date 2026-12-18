@@ -108,30 +108,39 @@
     }
     function campoHTML(it, c) {
         var v = it[c[0]] || '';
-        var oculto = c[2] > 0 && !_revelado;
+        var otraMovil = esMovil() && it.tipo === 'otra';
+        var oculto = c[2] > 0 && !_revelado && !otraMovil;
         var cop = _copiado === it.id + ':' + c[0];
-        return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:9px 12px;">' +
+        return '<div style="display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:' + (otraMovil ? '12px' : '9px') + ' 12px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:9px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:' + tipo(it).acento + ';">' + c[1] + '</div>' +
             '<div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(oculto ? mascara(v, c[2]) : (v || '—')) + '</div></div>' +
             '<button onclick="copiarCartera(\'' + it.id + '\',\'' + c[0] + '\')" style="display:flex;align-items:center;gap:4px;border:none;cursor:pointer;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;color:#fff;background:' + (cop ? '#059669' : 'rgba(255,255,255,0.18)') + ';">' +
             '<span class="material-symbols-rounded" style="font-size:13px;">' + (cop ? 'check' : 'content_copy') + '</span>' + (cop ? 'Copiado' : 'Copiar') + '</button></div>';
     }
     function esMovil() { return window.innerWidth <= 640; }
+    function altoTarjeta() {
+        if (!esMovil()) return 418;
+        // Aprovecha el aire sobre la navegación en APK/móvil sin empujar
+        // «Añadir tarjeta» en pantallas más bajas: 424px mínimo seguro y
+        // hasta 456px cuando la altura lo permite (844px -> 440px).
+        return Math.max(424, Math.min(456, window.innerHeight - 404));
+    }
     function tarjetaHTML(it, i) {
         var t = tipo(it), d = i - _pos;
         var nivel = Math.abs(d);
         var transform = 'translateX(' + (-50 + d * 78) + '%) scale(' + (1 - 0.06 * Math.min(2, nivel)) + ') rotateY(' + Math.max(-22, Math.min(22, -18 * d)) + 'deg)';
         var opacidad = nivel > 2 ? 0 : 1 - 0.28 * Math.min(1, nivel);
         var frente = Math.abs(d) < 0.4;
+        var movil = esMovil(), otraMovil = movil && it.tipo === 'otra';
         var campos = t.campos.map(function (c) { return campoHTML(it, c); }).join('');
         var banco = bancoConocido(it);
         var acento = banco && banco.acento && !it.colorManual ? banco.acento : t.acento;
-        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + (esMovil() ? 424 : 418) + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
+        return '<div data-cartera-i="' + i + '" style="position:absolute;left:50%;top:8px;width:min(560px,88%);height:' + altoTarjeta() + 'px;will-change:transform,opacity;box-sizing:border-box;border-radius:22px;border:1px solid rgba(255,255,255,0.22);box-shadow:0 18px 40px rgba(0,0,0,0.4);background:' + gradiente(it) + ';padding:20px;overflow:hidden;transform-origin:center center;transform:' + transform + ';opacity:' + opacidad + ';filter:brightness(' + (1 - 0.16 * Math.min(3, nivel)) + ');z-index:' + (100 - Math.round(nivel * 10)) + ';pointer-events:' + (opacidad > 0 ? 'auto' : 'none') + ';">' +
             '<div style="position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,0.10);top:-90px;right:-60px;"></div>' +
             '<div style="position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);bottom:-80px;left:-40px;"></div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:10px;">' + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
-            (it.tipo !== 'dni' ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
+            ((movil ? it.tipo === 'debito' : it.tipo !== 'dni') ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
             (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
             '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>' +
@@ -139,20 +148,20 @@
             '</div>' +
             '<div style="position:relative;display:flex;align-items:center;gap:12px;margin-top:14px;">' +
             '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || t.sub) + '</div>' +
-            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
+            '<div style="font-size:11px;color:' + acento + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.sub + ' · ' + esc(otraMovil ? (it.numero || '—') : mascara(it.numero, 1)) + (banco && normalizar(banco.nombre) !== normalizar(it.nombre) ? ' · ' + esc(banco.nombre) : '') + '</div></div>' +
             ((it.foto || it.fotoReverso) ? '<button onclick="verFotoCartera(\'' + it.id + '\')" title="Ver fotocopia en grande" aria-label="Ver fotocopia en grande" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;align-items:center;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:20px;">visibility</span></button>' : '') +
             '<div data-cartera-foto="' + it.id + '" title="Mantén pulsado para poner la fotocopia de la tarjeta" style="width:54px;aspect-ratio:1.586/1;height:auto;border-radius:6px;border:none;background:' + t.chip + ';flex-shrink:0;overflow:hidden;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarFotoCartera(event,\'' + it.id + '\')" onpointerup="soltarFotoCartera()" onpointerleave="soltarFotoCartera()" onpointercancel="soltarFotoCartera()" oncontextmenu="return false;">' + (it.foto ? '<img src="' + esc(it.foto) + '" alt="" style="display:block;width:100%;height:100%;object-fit:cover;">' : '') + '</div></div>' +
-            '<div data-cartera-campos style="position:relative;margin-top:14px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
-            '<div style="display:flex;flex-direction:column;gap:8px;">' + campos + '</div>' +
-            '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
-            '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button></div>' +
+            '<div data-cartera-campos style="position:relative;margin-top:' + (otraMovil ? 22 : 14) + 'px;opacity:' + Math.max(0, 1 - 1.7 * Math.abs(d)) + ';pointer-events:' + (frente ? 'auto' : 'none') + ';">' +
+            '<div style="display:flex;flex-direction:column;gap:' + (otraMovil ? 14 : 8) + 'px;">' + campos + '</div>' +
+            (otraMovil ? '' : '<button onclick="toggleRevelarCartera()" style="width:100%;margin-top:18px;padding:12px;border-radius:16px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+            '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button>') + '</div>' +
             '</div>';
     }
     window.renderCartera = function () {
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
-        pila.style.height = (esMovil() ? 436 : 430) + 'px';
-        if (pila.parentElement) pila.parentElement.style.marginTop = esMovil() ? '12px' : '24px';
+        pila.style.height = (altoTarjeta() + 12) + 'px';
+        if (pila.parentElement) pila.parentElement.style.marginTop = esMovil() ? '8px' : '24px';
         var items = lista();
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
@@ -166,7 +175,7 @@
         }
         var puntos = document.getElementById('cartera-puntos');
         if (puntos) {
-            puntos.style.margin = esMovil() ? '4px 0 10px' : '6px 0 16px';
+            puntos.style.margin = esMovil() ? '2px 0 8px' : '6px 0 16px';
             var actual = Math.round(_pos);
             puntos.innerHTML = items.map(function (_, i) {
                 return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
@@ -480,7 +489,14 @@
             ruedaTimer = setTimeout(function () { animarA(Math.round(_pos)); }, 140);
         }, { passive: false });
     }
-    function init() { conectarGesto(); window.renderCartera(); }
+    function init() {
+        conectarGesto(); window.renderCartera();
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(window.renderCartera, 150);
+        });
+    }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 })();
