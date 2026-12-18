@@ -482,7 +482,7 @@
                     var nombreEl2 = card ? card.querySelector('input[type="text"]:not(.cuenta-saldo-input):not(.ingreso-simple-neto):not(.gasto-cantidad):not(.ingreso-neto-mes)') : null;
                     var nombre2 = nombreEl2 ? nombreEl2.value.trim() : (label || 'Cuenta');
                     window.finanzasData.operaciones.push({
-                        id: 'adj_' + Date.now(),
+                        id: 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                         type: 'ADJUST',
                         accountId: idx,
                         accountName: nombre2,
@@ -5846,6 +5846,7 @@
         function _serializarDatos() {
         const datos = {
             version: '1.0',
+            __sp_fusion_v1: (window._spFusionMeta && typeof window._spFusionMeta === 'object') ? window._spFusionMeta : null,
             hubConfig: (window._hubConfig && typeof window._hubConfig === 'object') ? window._hubConfig : null,
             fecha: new Date().toISOString(),
             gymVisitado: true,
@@ -6099,7 +6100,8 @@
             },
             vidaLaboral: typeof _VL !== 'undefined' ? {
                 activas: _VL.state.activas,
-                miniaturas: _VL.state.miniaturas
+                miniaturas: _VL.state.miniaturas,
+                iconos: _VL.state.iconos || {}
             } : null,
             finanzasData: (window.finanzasData ? {
                 categorias: window.finanzasData.categorias || [],
@@ -6125,7 +6127,8 @@
                 cartera: window.agendaData.cartera || [],
                 carteraBorradas: window.agendaData.carteraBorradas || [],
                 carteraOrdenEn: window.agendaData.carteraOrdenEn || 0,
-                carteraVista: window.agendaData.carteraVista || 'horizontal'
+                carteraVista: window.agendaData.carteraVista || 'horizontal',
+                diarioOrden: window.agendaData.diarioOrden || []
             } : null,
             gymCards: (function() {
                 var hoy = _gymFechaKey(0);
@@ -6289,24 +6292,32 @@
         // copia encima de la buena que otra pestaña ya dejó en la DB:
         // al guardar se fusiona por id con lo guardado (borrado solo
         // con tombstone explícito).
-        async function _fusionarCarteraAlGuardar(datos) {
+        // Fusión general al guardar: una pestaña/superficie atrasada
+        // no debe guardar su copia encima de la buena que otra ya
+        // dejó en la DB, sea el apartado que sea. Tres vías con base
+        // = estado anterior de ESTA superficie (_snapshotActual):
+        // lo que esta superficie cambió gana, lo que la otra cambió
+        // se conserva, los borrados viajan como tombstones.
+        async function _fusionarAlGuardar(datos) {
             try {
-                if (!window._carteraFusion || !datos || !datos.agendaData) return datos;
+                if (!window._snapshotFusion || !datos) return { datos: datos };
+                const anterior = _snapshotActual;
+                let preparados = window._snapshotFusion.prepararParaGuardar(
+                    anterior, datos);
                 const guardado = await cargarDesdeDB('seniorPlazAppData');
-                if (!guardado || !guardado.agendaData) return datos;
-                const fusionada = window._carteraFusion.fusionarAgendaCartera(
-                    datos.agendaData, guardado.agendaData, 'local');
-                if (window._carteraFusion.carteraDifiere(fusionada, datos.agendaData)) {
-                    datos.agendaData = fusionada;
-                    if (window.agendaData) {
-                        window.agendaData.cartera = fusionada.cartera;
-                        window.agendaData.carteraBorradas = fusionada.carteraBorradas;
-                        window.agendaData.carteraOrdenEn = fusionada.carteraOrdenEn;
-                        if (typeof window.renderCartera === 'function') window.renderCartera();
-                    }
+                if (!guardado || !window._snapshotFusion.difiere(
+                        guardado, anterior || preparados)) {
+                    return { datos: preparados };
                 }
-            } catch (e) {}
-            return datos;
+                const fusion = window._snapshotFusion.fusionarSnapshots(
+                    anterior, preparados, guardado, { preferida: 'local' });
+                return {
+                    datos: fusion.snapshot,
+                    recargar: fusion.difiereLocal
+                };
+            } catch (e) {
+                return { datos: datos };
+            }
         }
         async function guardarDatosAhora() {
             if (!window._sesionConfirmada) return;
@@ -6317,17 +6328,20 @@
                 inp.dataset.saldoPrev = parseMoneyInput(inp.value) || 0;
             });
             try {
-                const datos = _serializarDatos();
+                let datos = _serializarDatos();
                 if (_undoRestaurando) {
                     _undoRestaurando = false;
                 } else if (_snapshotActual !== null) {
                     _undoPushDebounced();
                 }
-                await _fusionarCarteraAlGuardar(datos);
+                const fusionGuardado = await _fusionarAlGuardar(datos);
+                datos = fusionGuardado.datos;
                 _snapshotActual = datos;
                 _ultimosDatos = datos;
+                if (datos.__sp_fusion_v1) window._spFusionMeta = datos.__sp_fusion_v1;
                 await guardarEnDB('seniorPlazAppData', datos);
                 mostrarIndicadorGuardado();
+                if (fusionGuardado.recargar) cargarDatos();
             } catch (error) {}
         }
         var _undoSnapshots = [];          // pila de snapshots anteriores (undo)
@@ -6572,7 +6586,7 @@
                 const doSave = async () => {
                 if (_cargando) return;
                 try {
-                    const datos = _serializarDatos();
+                    let datos = _serializarDatos();
                     if (_undoRestaurando) {
                         _undoRestaurando = false;
                         _snapshotActual = datos;
@@ -6584,11 +6598,14 @@
                     if (_snapshotActual !== null) {
                         _undoPushDebounced();
                     }
-                    await _fusionarCarteraAlGuardar(datos);
+                    const fusionGuardado = await _fusionarAlGuardar(datos);
+                    datos = fusionGuardado.datos;
                     _snapshotActual = datos;
                     _ultimosDatos = datos;
+                    if (datos.__sp_fusion_v1) window._spFusionMeta = datos.__sp_fusion_v1;
                     await guardarEnDB('seniorPlazAppData', datos);
                     mostrarIndicadorGuardado();
+                    if (fusionGuardado.recargar) cargarDatos();
                 } catch (error) {
                 }
                 };
@@ -6623,11 +6640,10 @@
             // cargar (actualizacion + PIN + recarga dejaba la web vacia).
             if (!window._sesionConfirmada || !db || _cargando || _snapshotActual === null) return;
             try {
-                const datos = _serializarDatos();
-                if (window._carteraFusion && datos.agendaData &&
-                        _snapshotActual && _snapshotActual.agendaData) {
-                    datos.agendaData = window._carteraFusion.fusionarAgendaCartera(
-                        datos.agendaData, _snapshotActual.agendaData, 'local');
+                let datos = _serializarDatos();
+                if (window._snapshotFusion) {
+                    datos = window._snapshotFusion.prepararParaGuardar(
+                        _snapshotActual, datos);
                 }
                 const tx = db.transaction([STORE_NAME], 'readwrite');
                 tx.objectStore(STORE_NAME).put(datos, 'seniorPlazAppData');
@@ -6672,6 +6688,7 @@
                 }
 
                 if (!datos) return;
+                if (datos.__sp_fusion_v1 && typeof datos.__sp_fusion_v1 === 'object') window._spFusionMeta = datos.__sp_fusion_v1;
                 if (datos.hubConfig && typeof window._hubSetConfig === 'function') window._hubSetConfig(datos.hubConfig);
                 if (datos.reformas) {
                     datos.reformas.forEach(r => {
@@ -7099,6 +7116,7 @@
                 if (datos.vidaLaboral && typeof _VL !== 'undefined') {
                     _VL.state.activas = datos.vidaLaboral.activas || { 0: true };
                     _VL.state.miniaturas = datos.vidaLaboral.miniaturas || {};
+                    if (datos.vidaLaboral.iconos) _VL.state.iconos = datos.vidaLaboral.iconos;
                     renderVidaLaboral();
                 }
                 if (datos.finanzasData) {
@@ -7146,6 +7164,7 @@
                     if (Array.isArray(datos.agendaData.carteraBorradas)) window.agendaData.carteraBorradas = datos.agendaData.carteraBorradas;
                     if (typeof datos.agendaData.carteraOrdenEn === 'number') window.agendaData.carteraOrdenEn = datos.agendaData.carteraOrdenEn;
                     if (['horizontal','vertical','todas'].includes(datos.agendaData.carteraVista)) window.agendaData.carteraVista = datos.agendaData.carteraVista;
+                    if (Array.isArray(datos.agendaData.diarioOrden)) window.agendaData.diarioOrden = datos.agendaData.diarioOrden;
                     if (typeof window.renderCartera === 'function') window.renderCartera();
                     if (typeof window.renderContrasenas === 'function') window.renderContrasenas();
                     if (typeof window.renderCompra === 'function') window.renderCompra();

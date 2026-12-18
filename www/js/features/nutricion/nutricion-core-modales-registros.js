@@ -608,7 +608,7 @@ function confirmarComida() {
     const cantidad = parseFloat(document.getElementById('nutri-input-cantidad')?.value) || 100;
     const unidad = window._nutriUnidadVal || 'g';
     const comida = {
-        id: 'comida_' + Date.now(),
+        id: 'comida_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
         fecha: (function(){ const d=new Date(); d.setDate(d.getDate()+(window._nutriNavOffset||0)); const off=d.getTimezoneOffset(); const local=new Date(d.getTime()-off*60000); return local.toISOString().slice(0,10); })(),
         hora: new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),
         tipo: tipoBtn ? tipoBtn.dataset.tipo : 'Comida',
