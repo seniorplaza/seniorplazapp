@@ -160,14 +160,29 @@
             return (base || '') + (slug ? '/' + slug : (base || '/'));
         }
         (function _rutaInicial() {
-            var tab = _tabDesdePath(window.location.pathname);
-            if (!tab) {
-                try {
-                    var guardada = sessionStorage.getItem('sp_ruta_apartado');
-                    if (guardada) { sessionStorage.removeItem('sp_ruta_apartado'); tab = _tabDesdePath(guardada); }
-                } catch (e) {}
+            var pathActual = window.location.pathname || '/';
+            var tab = _tabDesdePath(pathActual);
+            // La raiz (y la duplicada /seniorplazapp/seniorplazapp) se
+            // resuelven a Mis Activos SOLO si no venimos de una ruta
+            // guardada por 404.html. En recarga dura (Ctrl+F5) el SW no
+            // interviene: Pages sirve 404.html en /cartera, guarda el
+            // apartado y redirige a la raiz; si la raiz ganara aqui,
+            // la recarga caeria siempre en Mis Activos.
+            var restoActual = pathActual;
+            var baseActual = _baseRuta();
+            if (baseActual && restoActual.indexOf(baseActual) === 0) restoActual = restoActual.slice(baseActual.length);
+            restoActual = restoActual.replace(/^\/+|\/+$/g, '');
+            var esRaiz = !restoActual || restoActual === 'seniorplazapp';
+            var guardada = null;
+            try {
+                guardada = sessionStorage.getItem('sp_ruta_apartado');
+                if (guardada) sessionStorage.removeItem('sp_ruta_apartado');
+            } catch (e) {}
+            if (guardada && (esRaiz || !tab)) {
+                var tabGuardada = _tabDesdePath(String(guardada).split(/[?#]/)[0]);
+                if (tabGuardada) tab = tabGuardada;
             }
-            if (!tab) {
+            if (!tab || esRaiz) {
                 var hash = (window.location.hash || '').replace(/^#/, '');
                 if (hash && (_SLUG_POR_TAB.hasOwnProperty(hash) || _TAB_POR_SLUG[hash])) tab = _TAB_POR_SLUG[hash] || hash;
             }
