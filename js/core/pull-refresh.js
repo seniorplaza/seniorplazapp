@@ -8,6 +8,7 @@
 
     var UMBRAL = 72;      // px de arrastre (ya con resistencia) para refrescar
     var TOPE = 104;       // desplazamiento visual máximo del indicador
+    var ZONA_SUPERIOR = 120; // el gesto solo nace tocando cabecera/zona alta
     var refrescando = false;
 
     var estilo = document.createElement('style');
@@ -115,6 +116,9 @@
     document.addEventListener('touchstart', function (e) {
         activo = false; tirando = false;
         if (refrescando || e.touches.length !== 1 || !esMovil() || !arribaDelTodo()) return;
+        // Nunca desde el contenido inferior: arrastrar tarjetas/listas
+        // estando arriba del todo reiniciaba la app sin querer.
+        if (e.touches[0].clientY > ZONA_SUPERIOR) return;
         if (!gestoPermitido(e.target)) return;
         inicioX = e.touches[0].clientX;
         inicioY = e.touches[0].clientY;
@@ -133,6 +137,7 @@
             if (Math.abs(dx) > dy * 0.8 || !arribaDelTodo()) { activo = false; return; }
             tirando = true;
         }
+        if (!arribaDelTodo() || Math.abs(dx) > Math.max(48, dy)) { activo = false; tirando = false; recoger(); return; }
         if (dy <= 0) { pintar(0); return; }
         e.preventDefault();
         pintar(Math.min(dy * 0.52, TOPE));

@@ -165,10 +165,9 @@
             // Tarjeta ajustada al contenido, sin hueco bajo Mostrar.
             return Math.max(392, Math.min(424, window.innerHeight - 446));
         }
-        // Aprovecha el aire sobre la navegación en APK/móvil sin empujar
-        // «Añadir tarjeta» en pantallas más bajas: 424px mínimo seguro y
-        // hasta 456px cuando la altura lo permite (844px -> 440px).
-        return Math.max(424, Math.min(456, window.innerHeight - 404));
+        // APK: altura según contenido (cabecera+nombre+3 campos+Mostrar
+        // ≈373px). Estirarla a 424-456 dejaba un vacío inferior enorme.
+        return 380;
     }
     function mascaraVertical() {
         var total = lista().length;
@@ -226,6 +225,7 @@
         var pila = document.getElementById('cartera-pila');
         if (!pila) return;
         var modo = vista(), contenedor = document.getElementById('cartera-contenedor');
+        document.body.classList.toggle('sp-nativo', esNativo());
         var iconoVista = document.getElementById('cartera-vista-icono');
         if (iconoVista) iconoVista.textContent = modo === 'vertical' ? 'swap_vert' : modo === 'todas' ? 'grid_view' : 'swap_horiz';
         document.querySelectorAll('[data-cartera-vista]').forEach(function (b) {
@@ -246,7 +246,7 @@
         pila.style.gap = modo === 'todas' ? '18px' : '';
         pila.style.overflow = modo === 'todas' ? 'visible' : 'hidden';
         pila.style.touchAction = modo === 'vertical' ? 'none' : 'pan-y';
-        pila.style.marginBottom = modo === 'vertical' ? '26px' : '';
+        pila.style.marginBottom = modo === 'vertical' ? (esNativo() ? '10px' : '26px') : '';
         pila.style.webkitMaskImage = pila.style.maskImage = modo === 'vertical'
             ? mascaraVertical()
             : modo === 'todas' ? 'none'
@@ -271,10 +271,10 @@
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;width:10px;border-radius:999px;padding:0;height:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('');
             } else if (modo === 'todas') {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 0;padding:18px 0;box-sizing:border-box;';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esNativo() ? '0' : 'auto 0') + ';padding:' + (esNativo() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
                 puntos.innerHTML = items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;">' + items.length + (items.length === 1 ? ' tarjeta' : ' tarjetas') + ' · arrastra el asa para ordenar</span>' : '';
             } else {
-                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 0;padding:18px 0;box-sizing:border-box;';
+                puntos.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin:' + (esNativo() ? '0' : 'auto 0') + ';padding:' + (esNativo() ? '8px 0' : '18px 0') + ';box-sizing:border-box;';
                 puntos.innerHTML = items.map(function (_, i) {
                     return '<button onclick="irCartera(' + i + ')" aria-label="Tarjeta ' + (i + 1) + '" style="border:none;cursor:pointer;height:10px;border-radius:999px;padding:0;width:' + (i === actual ? '26px' : '10px') + ';background:' + (i === actual ? '#a78bfa' : 'rgba(100,116,139,0.7)') + ';transition:all .25s;"></button>';
                 }).join('') + (items.length ? '<span style="color:#94a3b8;font-size:12px;font-weight:700;margin-left:8px;">' + (actual + 1) + ' de ' + items.length + '</span>' : '');
