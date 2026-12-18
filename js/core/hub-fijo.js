@@ -30,6 +30,15 @@
                 ordenMigrado.push(id);
             }
         });
+        // Migración: Cartera entra como tarjeta propia tras
+        // Categorías sin mover el resto del orden guardado. Su
+        // visibilidad es independiente (nace visible).
+        if (ordenMigrado.length &&
+                ordenMigrado.indexOf('finanzas-cartera') === -1) {
+            var posCategorias = ordenMigrado.indexOf('finanzas-categorias');
+            if (posCategorias !== -1) ordenMigrado.splice(posCategorias + 1, 0, 'finanzas-cartera');
+            else ordenMigrado.push('finanzas-cartera');
+        }
         window._hubConfig.orden = ordenMigrado;
         if (window._hubConfig.ocultas.indexOf('otros') !== -1 &&
             window._hubConfig.ocultas.indexOf('finanzas-categorias') === -1) {

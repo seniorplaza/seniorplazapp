@@ -35,7 +35,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-cartera-fusion1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-cartera-hub1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -476,6 +476,16 @@
                         <div class="wc-section" style="color:#60a5fa;">Finanzas</div>
                         <div class="wc-label">Categorías</div>
                         <div class="wc-sub">Organiza tus operaciones</div>
+                    </div>
+                </button>
+                <button class="welcome-nav-card" onclick="_welcomeGo('finanzas-cartera', this)"
+                    style="border-color:rgba(167,139,250,0.28);--card-hover-bg:rgba(167,139,250,0.15);--card-hover-border:rgba(167,139,250,0.65);">
+                    <div class="wc-icon" style="background:rgba(167,139,250,0.15);"><span
+                            class="material-symbols-rounded" style="color:#a78bfa;font-size:22px;">wallet</span></div>
+                    <div class="wc-text">
+                        <div class="wc-section" style="color:#a78bfa;">Finanzas</div>
+                        <div class="wc-label">Cartera</div>
+                        <div class="wc-sub">Documentación y tarjetas</div>
                     </div>
                 </button>
                 <button class="welcome-nav-card" onclick="_welcomeGo('otros', this)"
@@ -5414,7 +5424,7 @@
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
     <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
-    <script defer src="js/core/hub-fijo.js?v=20261218-hub-cartera-vistas1"></script>
+    <script defer src="js/core/hub-fijo.js?v=20261218-cartera-hub1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
 
