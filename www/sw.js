@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261218-login-centrado-cartera-webmovil1';
+const VERSION = '20261218-acceso-google1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -47,7 +47,7 @@ const SHELL = [
     'css/features/nutricion/nutricion-edit-modal-responsive.css?v=20261210-cache1',
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/cartera-fusion.js?v=20261218-cartera-fusion1',
-    'js/core/app-main-interacciones.js?v=20261218-login-centrado-cartera-webmovil1',
+    'js/core/app-main-interacciones.js?v=20261218-acceso-google1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
     'js/features/finanzas/finanzas-cartera.js?v=20261218-login-centrado-cartera-webmovil1',
     'js/features/finanzas/inversiones-tiempo-real.js?v=20261218-privacidad-sesion1',
@@ -84,7 +84,7 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20261218-privacidad-sesion1',
-    'js/core/supabase-sync.js?v=20261218-cartera-fusion1',
+    'js/core/supabase-sync.js?v=20261218-acceso-google1',
     'js/features/horario/horario-laboral.js?v=20261218-privacidad-sesion1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',

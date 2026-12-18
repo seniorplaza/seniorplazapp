@@ -36,7 +36,7 @@
                 } catch (e) { /* sin sessionStorage, una sola vez por carga */ }
                 _swRecargando = true; location.reload();
             });
-            navigator.serviceWorker.register('sw.js?v=20261218-login-centrado-cartera-webmovil1', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('sw.js?v=20261218-acceso-google1', { updateViaCache: 'none' })
                 .then(function (reg) {
                     reg.update();
                     document.addEventListener('visibilitychange', function () {
@@ -152,7 +152,14 @@
         // comprobación/renovación. El PIN/huella no se salta: sigue
         // encima si está activo.
         window._sesionLocalProvisional = false;
+        window._oauthCallbackPendiente = /[?&](code|error|error_description)=/.test(window.location.search || '') &&
+            /(?:^|[?&])sp_auth=google(?:&|$)/.test(window.location.search || '');
+        if (window._oauthCallbackPendiente) {
+            document.documentElement.classList.add('sesion-pendiente');
+            document.documentElement.classList.add('sesion-comprobando');
+        }
         (function () {
+            if (window._oauthCallbackPendiente) return;
             var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
             try {
                 for (var i = 0; i < localStorage.length; i++) {
@@ -241,6 +248,9 @@
             <p id="sesionEstado" style="margin:12px 0 24px;color:#94a3b8;font-size:14px;line-height:1.55;">Comprobando tu sesión…</p>
             <div id="sesionCargando" aria-hidden="true" style="align-items:center;justify-content:center;padding:6px 0 14px;"><div id="sesionSpinner"></div></div>
             <div id="sesionFormulario">
+            <button type="button" id="sesionGoogleBtn" onclick="cloudSyncEntrarConGoogle(this)"
+                style="width:100%;display:flex;align-items:center;justify-content:center;gap:11px;border:1px solid rgba(148,163,184,.42);border-radius:14px;padding:14px 16px;background:rgba(248,250,252,.96);color:#1f2937;font:inherit;font-size:15px;font-weight:800;cursor:pointer;"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 48 48" style="flex:0 0 auto"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.5 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Continuar con Google</span></button>
+            <div aria-hidden="true" style="display:flex;align-items:center;gap:12px;margin:20px 0;color:#64748b;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;"><span style="height:1px;flex:1;background:rgba(148,163,184,.22);"></span><span>o con código</span><span style="height:1px;flex:1;background:rgba(148,163,184,.22);"></span></div>
             <label for="sesionEmail" style="display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:0 0 7px;">Correo electrónico</label>
             <input id="sesionEmail" type="email" autocomplete="email" inputmode="email" placeholder="tu@correo.es"
                 style="width:100%;box-sizing:border-box;border:1px solid rgba(148,163,184,.3);background:rgba(2,6,23,.55);color:#f8fafc;border-radius:14px;padding:14px 15px;font:inherit;font-size:15px;outline:none;">
@@ -5319,7 +5329,7 @@
         </div>
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261218-login-centrado-cartera-webmovil1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261218-acceso-google1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -7258,6 +7268,7 @@
                         </div>
 
                         <div id="cloudSyncLoggedOut">
+                            <button type="button" onclick="cloudSyncEntrarConGoogle(this)" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(248,250,252,.96);border:1px solid rgba(148,163,184,.42);border-radius:10px;color:#1f2937;font:inherit;font-size:13px;font-weight:800;padding:10px 14px;cursor:pointer;margin-bottom:10px;"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 48 48" style="flex:0 0 auto"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.5 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Continuar con Google</span></button>
                             <div style="display:flex;gap:8px;align-items:center;">
                                 <input id="cloudSyncEmail" type="email" placeholder="tu@correo.es"
                                     style="flex:1;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 12px;color:white;font-size:13px;outline:none;">
@@ -7275,9 +7286,7 @@
                                     onmouseover="this.style.background='rgba(16,185,129,0.2)'"
                                     onmouseout="this.style.background='rgba(16,185,129,0.12)'">Entrar</button>
                             </div>
-                            <div style="color:#64748b;font-size:11px;margin-top:10px;line-height:1.45;">Usaremos OTP por
-                                email para que la misma cuenta funcione en tu movil y en la web, sin meter claves
-                                secretas dentro de GitHub Pages.</div>
+                            <div style="color:#64748b;font-size:11px;margin-top:10px;line-height:1.45;">Puedes entrar con Google o con un código OTP por email; en ambos casos se usa la misma cuenta de Supabase.</div>
                         </div>
 
                         <div id="cloudSyncLoggedIn" style="display:none;">
@@ -7952,7 +7961,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261218-cartera-fusion1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261218-acceso-google1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {

@@ -95,6 +95,9 @@
     // cargarDatos() y se veia reiniciarse como 4 veces.
     let authProcesadaPara = '';
     let authEnCurso = null;
+    let oauthIntercambioEnCurso = null;
+    let oauthCodigoProcesado = '';
+    let oauthDeepLinkRegistrado = false;
     let aplicandoHash = '';
     let ultimoHashAplicado = '';
     const uploadCache = new Map();
@@ -283,6 +286,15 @@
         if (/app-assets/i.test(raw) && /not found|does not exist/i.test(raw)) {
             return 'Falta crear el bucket privado app-assets en Supabase.';
         }
+        if (/provider is not enabled|Unsupported provider/i.test(raw)) {
+            return 'Google no está activado todavía en Supabase. Puedes entrar con el código por correo.';
+        }
+        if (/redirect.*(not allowed|invalid)|invalid.*redirect/i.test(raw)) {
+            return 'Supabase no permite todavía la dirección de retorno de Google. Puedes entrar con el código por correo.';
+        }
+        if (/code verifier|invalid.*code|code.*expired/i.test(raw)) {
+            return 'El retorno de Google ha caducado o ya se había usado. Inténtalo otra vez o entra con código.';
+        }
         if (/Invalid login credentials/i.test(raw)) {
             return 'El codigo OTP no es valido o ha caducado.';
         }
@@ -350,13 +362,13 @@
 
     function setButtonBusy(button, busy, busyLabel) {
         if (!button) return;
-        if (!button.dataset.idleLabel) {
-            button.dataset.idleLabel = button.textContent.trim();
+        if (!button.dataset.idleHtml) {
+            button.dataset.idleHtml = button.innerHTML;
         }
         button.disabled = !!busy;
         button.style.opacity = busy ? '0.7' : '1';
         button.style.cursor = busy ? 'wait' : 'pointer';
-        button.textContent = busy ? busyLabel : button.dataset.idleLabel;
+        button.innerHTML = busy ? busyLabel : button.dataset.idleHtml;
     }
 
     function renderMeta() {
@@ -530,7 +542,10 @@
             auth: {
                 persistSession: true,
                 autoRefreshToken: true,
-                detectSessionInUrl: true
+                // PKCE + intercambio manual: en web controlamos cuándo
+                // se limpia ?code= y en APK el código llega por deep link.
+                flowType: 'pkce',
+                detectSessionInUrl: false
             }
         });
         return supabaseClient;
@@ -3186,6 +3201,156 @@
         }
     }
 
+
+    function esNativoCapacitor() {
+        return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    }
+    function pluginCapacitor(nombre) {
+        return window.Capacitor && Capacitor.Plugins ? Capacitor.Plugins[nombre] : null;
+    }
+    function limpiarUrlOAuthWeb() {
+        window._oauthCallbackPendiente = false;
+        try {
+            if (/^https?:$/.test(location.protocol)) {
+                history.replaceState(history.state || {}, '', location.pathname);
+            }
+        } catch (e) {}
+    }
+    function parametrosOAuth(urlTexto) {
+        try {
+            const url = new URL(urlTexto);
+            return {
+                url: url,
+                code: url.searchParams.get('code') || '',
+                error: url.searchParams.get('error_description') || url.searchParams.get('error') || '',
+                esGoogle: url.searchParams.get('sp_auth') === 'google'
+            };
+        } catch (e) { return null; }
+    }
+    async function cerrarNavegadorOAuth() {
+        const browser = pluginCapacitor('Browser');
+        if (browser && typeof browser.close === 'function') {
+            try { await browser.close(); } catch (e) {}
+        }
+    }
+    async function procesarCallbackOAuth(urlTexto, esWeb) {
+        const datos = parametrosOAuth(urlTexto);
+        if (!datos || (!datos.code && !datos.error)) return false;
+        if (esWeb && !datos.esGoogle) return false;
+        if (!esWeb) {
+            const hostOk = datos.url.hostname === 'auth' && datos.url.pathname.replace(/\/+$/, '') === '/callback';
+            if (!hostOk) return false;
+        }
+        if (datos.code && datos.code === oauthCodigoProcesado) return true;
+        if (oauthIntercambioEnCurso) return oauthIntercambioEnCurso;
+
+        oauthIntercambioEnCurso = (async function () {
+            await cerrarNavegadorOAuth();
+            if (datos.error) {
+                if (esWeb) limpiarUrlOAuthWeb();
+                if (window._cerrarSesionPuerta) {
+                    window._cerrarSesionPuerta('No se pudo entrar con Google. Puedes intentarlo otra vez o usar el código por correo.');
+                }
+                setStatus('error', 'No pude entrar con Google', friendlyErrorMessage(new Error(datos.error)));
+                return 'error';
+            }
+            oauthCodigoProcesado = datos.code;
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('Completando el acceso con Google…', true);
+            try {
+                await ensureSupabaseLibrary();
+                const client = getSupabaseClient();
+                if (!client) throw new Error('Supabase no se ha cargado');
+                const result = await client.auth.exchangeCodeForSession(datos.code);
+                if (result.error) throw result.error;
+                if (esWeb) limpiarUrlOAuthWeb();
+                const session = result.data ? result.data.session : null;
+                if (!sesionEsValida(session)) throw new Error('Google no devolvió una sesión válida');
+                setTimeout(function () { handleAuthState('SIGNED_IN', session); }, 0);
+            } catch (error) {
+                oauthCodigoProcesado = '';
+                if (esWeb) limpiarUrlOAuthWeb();
+                if (window._cerrarSesionPuerta) {
+                    window._cerrarSesionPuerta('No se pudo completar el acceso con Google. Puedes intentarlo otra vez o usar el código por correo.');
+                }
+                setStatus('error', 'No pude entrar con Google', friendlyErrorMessage(error));
+                return 'error';
+            }
+            return 'ok';
+        })();
+        try { return await oauthIntercambioEnCurso; }
+        finally { oauthIntercambioEnCurso = null; }
+    }
+    function registrarRetornoOAuthNativo() {
+        if (!esNativoCapacitor() || oauthDeepLinkRegistrado) return;
+        const app = pluginCapacitor('App');
+        if (!app || typeof app.addListener !== 'function') return;
+        oauthDeepLinkRegistrado = true;
+        try {
+            const registro = app.addListener('appUrlOpen', function (event) {
+                if (event && event.url) procesarCallbackOAuth(event.url, false);
+            });
+            if (registro && typeof registro.catch === 'function') registro.catch(function () {});
+        } catch (e) {}
+        if (typeof app.getLaunchUrl === 'function') {
+            app.getLaunchUrl().then(function (launch) {
+                if (launch && launch.url) procesarCallbackOAuth(launch.url, false);
+            }).catch(function () {});
+        }
+    }
+    async function redirectNativoGoogle() {
+        let appId = 'com.seniorplazapk.nueva';
+        const app = pluginCapacitor('App');
+        if (app && typeof app.getInfo === 'function') {
+            try {
+                const info = await app.getInfo();
+                if (info && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(info.id || '')) appId = info.id;
+            } catch (e) {}
+        }
+        return appId + '://auth/callback';
+    }
+    function redirectWebGoogle() {
+        const path = location.pathname || '/seniorplazapp/mis-activos';
+        const limpio = /^\/seniorplazapp\/[a-z0-9-]+\/?$/i.test(path)
+            ? path.replace(/\/$/, '')
+            : '/seniorplazapp/mis-activos';
+        return location.origin + limpio + '?sp_auth=google';
+    }
+    async function entrarConGoogle(button) {
+        setButtonBusy(button, true, 'Abriendo Google…');
+        try {
+            await ensureSupabaseLibrary();
+            const client = getSupabaseClient();
+            if (!client) throw new Error('Supabase no se ha cargado');
+            const nativo = esNativoCapacitor();
+            const redirectTo = nativo ? await redirectNativoGoogle() : redirectWebGoogle();
+            const result = await client.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: redirectTo,
+                    skipBrowserRedirect: nativo,
+                    queryParams: { prompt: 'select_account' }
+                }
+            });
+            if (result.error) throw result.error;
+            if (nativo) {
+                const browser = pluginCapacitor('Browser');
+                const url = result.data && result.data.url;
+                if (!browser || typeof browser.open !== 'function' || !url) {
+                    throw new Error('Esta APK todavía no incluye el navegador seguro para Google. Instala la APK nueva o entra con código.');
+                }
+                await browser.open({ url: url });
+                setStatus('auth', 'Google abierto', 'Elige tu cuenta; al terminar volverás automáticamente a seniorplazapp.');
+            }
+        } catch (error) {
+            setStatus('error', 'No pude abrir Google', friendlyErrorMessage(error));
+            if (window._cerrarSesionPuerta && !window._sesionConfirmada) {
+                window._cerrarSesionPuerta('No se pudo abrir Google. Puedes intentarlo otra vez o usar el código por correo.');
+            }
+        } finally {
+            setButtonBusy(button, false);
+        }
+    }
+
     async function sendOtp(button, origen) {
         try {
             await ensureSupabaseLibrary();
@@ -3316,6 +3481,7 @@
 
     async function initSupabaseSync() {
         renderMeta();
+        registrarRetornoOAuthNativo();
 
         try {
             await ensureSupabaseLibrary();
@@ -3343,6 +3509,7 @@
         (async function () {
             hookSavePipeline();
             try {
+                if (await procesarCallbackOAuth(location.href, true) === 'ok') return;
                 const result = await client.auth.getSession();
                 if (result.error) throw result.error;
                 await handleAuthState('INITIAL_SESSION', result.data ? result.data.session : null);
@@ -3461,6 +3628,10 @@
 
     window.cloudSyncVerVersiones = function () { pintarVersiones(); };
     window._cloudSyncLightState = function () { return syncLightState; };
+
+    window.cloudSyncEntrarConGoogle = function (button) {
+        entrarConGoogle(button);
+    };
 
     window.cloudSyncEnviarCodigo = function (button, origen) {
         sendOtp(button, origen);
