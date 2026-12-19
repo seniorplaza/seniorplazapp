@@ -1502,6 +1502,72 @@ function _playSonidoCelebracion() {
     } catch (e) { }
 }
 
+/* Celebración sin competencia en móvil/APK: con los datos de David, el
+ * trabajo que el toggle lanzaba dentro de los ~2,35 s del Lottie (renders
+ * completos de Hábitos/Diario, guardarAgendaData -> serializar el snapshot
+ * entero, sync a los 250 ms con hash/gzip, reprogramar notificaciones a
+ * los 500 ms y el clon de undo) bloqueaba el hilo principal a tirones;
+ * con una cuenta casi vacía no se nota. En móvil ese paquete se difiere
+ * hasta que la animación termina, se cierra la celebración o pasa el
+ * tope; en PC se ejecuta como siempre. El flush está garantizado al
+ * cerrar, al completar el Lottie, por timeout y en pagehide/ocultar la
+ * página (forzando además el volcado del guardado pendiente), y reaplica
+ * el cambio del hábito si una recepción remota reemplazó agendaData
+ * durante la ventana, para no perder el toggle. */
+var _celebracionPendiente = null;
+function _esMovilCelebracion() {
+    return (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) ||
+        !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+}
+function _reaplicarDeltaCelebracion(delta) {
+    if (!delta || !window.agendaData) return;
+    try {
+        const habito = (window.agendaData.habitos || []).find(h => h.id === delta.habitoId);
+        if (!habito) return; // borrado en remoto: no resucitar
+        if (delta.tipo === 'registro') {
+            if (!habito.registros) habito.registros = [];
+            const cantidad = delta.cantidad || 1;
+            let hechos = habito.registros.filter(r => r.fecha === delta.fecha && r.completado).length;
+            while (hechos < cantidad) {
+                const reg = habito.registros.find(r => r.fecha === delta.fecha && !r.completado);
+                if (reg) { reg.completado = true; delete reg.explicit; }
+                else habito.registros.push({ fecha: delta.fecha, completado: true });
+                hechos++;
+            }
+        } else if (delta.tipo === 'subitem') {
+            if (habito.subitems && habito.subitems[delta.subIdx] != null) {
+                habito.subitems[delta.subIdx].completado = delta.completado;
+            }
+        }
+    } catch (e) { }
+}
+function _flushCelebracionPendiente(forzarGuardado) {
+    if (!_celebracionPendiente) return false;
+    const pendiente = _celebracionPendiente;
+    _celebracionPendiente = null;
+    clearTimeout(pendiente.timer);
+    _reaplicarDeltaCelebracion(pendiente.delta);
+    try { pendiente.fn(); } catch (e) { }
+    if (forzarGuardado && typeof window._flushGuardadoPendiente === 'function') {
+        try { window._flushGuardadoPendiente(); } catch (e) { }
+    }
+    return true;
+}
+window._flushCelebracionPendiente = _flushCelebracionPendiente;
+function _diferirTrasCelebracion(fn, delta) {
+    if (!_esMovilCelebracion()) { fn(); return; }
+    if (_celebracionPendiente) _flushCelebracionPendiente(false);
+    const pendiente = { fn: fn, delta: delta, timer: null };
+    _celebracionPendiente = pendiente;
+    pendiente.timer = setTimeout(function () {
+        if (_celebracionPendiente === pendiente) _flushCelebracionPendiente(false);
+    }, 3200);
+}
+document.addEventListener('visibilitychange', function () {
+    if (document.hidden) _flushCelebracionPendiente(true);
+});
+window.addEventListener('pagehide', function () { _flushCelebracionPendiente(true); });
+
 function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
     const prev = document.getElementById('_celebracionRachaOverlay');
     if (prev) prev.remove();
@@ -1523,8 +1589,7 @@ function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
     overlay.id = '_celebracionRachaOverlay';
     overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.35);padding:24px;box-sizing:border-box;';
 
-    const _esMovilCeleb = (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) ||
-        !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    const _esMovilCeleb = _esMovilCelebracion();
     const _cardFondo = _esMovilCeleb
         ? 'background:linear-gradient(180deg,rgba(30,41,59,0.94) 0%,rgba(15,23,42,0.97) 100%);'
         : 'background:linear-gradient(180deg,rgba(30,41,59,0.58) 0%,rgba(15,23,42,0.72) 100%);';
@@ -1586,6 +1651,7 @@ function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
                 _animConfetti.addEventListener('complete', function () {
                     try { _animConfetti.destroy(); } catch (e) { }
                     _animConfetti = null;
+                    _flushCelebracionPendiente(false);
                 });
                 });
             }
@@ -1593,6 +1659,7 @@ function mostrarCelebracionRacha(dias, svgMedalla, nombreHabito) {
     });
 
     const cerrar = () => {
+        _flushCelebracionPendiente(false);
         if (_animConfetti) { try { _animConfetti.destroy(); } catch (e) { } _animConfetti = null; }
         overlay.style.opacity = '0';
         const card = document.getElementById('_celebracionCard');
@@ -1672,7 +1739,6 @@ function habitoToggleDia(id, fechaStr) {
 
     const rachaDespues = _calcRachaHabito(habito);
 
-    guardarAgendaData();
     const hitoAlcanzado = _HITOS.includes(rachaDespues) && rachaDespues > rachaAntes ? rachaDespues : null;
     if (marcandoCompletadoHabito) {
         if (navigator.vibrate) navigator.vibrate([40, 30, 80]);
@@ -1683,9 +1749,20 @@ function habitoToggleDia(id, fechaStr) {
         setTimeout(() => mostrarCelebracionRacha(rachaDespues, window._MEDALLAS_RACHA[hitoAlcanzado] || window._MEDALLAS_RACHA[1], habito.nombre), 50);
     }
 
-    renderHabitosSection();
-    renderDiario && renderDiario();
-    if (window._calHistoricoHabitoId === id) _renderCalHistoricoContenido(id);
+    const _trabajoPesado = () => {
+        guardarAgendaData();
+        renderHabitosSection();
+        renderDiario && renderDiario();
+        if (window._calHistoricoHabitoId === id) _renderCalHistoricoContenido(id);
+    };
+    if (hitoAlcanzado) {
+        _diferirTrasCelebracion(_trabajoPesado, {
+            tipo: 'registro', habitoId: id, fecha: fechaStr,
+            cantidad: habito.registros.filter(r => r.fecha === fechaStr && r.completado).length || 1
+        });
+    } else {
+        _trabajoPesado();
+    }
 }
 (function () {
     function _getItems(listKey) {
@@ -2599,7 +2676,6 @@ function actToggleCompletado(id, tipo, btnEl, fechaStr) {
         else item.registros.push({ fecha: hoy, completado: true });
     }
     const rachaDespues = typeof _calcRachaHabito === 'function' ? _calcRachaHabito(item) : 0;
-    guardarAgendaData();
     if (marcandoCompletado && navigator.vibrate) navigator.vibrate([40, 30, 80]);
     if (btnEl) {
         if (marcandoCompletado) {
@@ -2622,7 +2698,14 @@ function actToggleCompletado(id, tipo, btnEl, fechaStr) {
     if (tipo === 'habito' && hitoAlcanzado && typeof mostrarCelebracionRacha === 'function') {
         setTimeout(() => mostrarCelebracionRacha(rachaDespues, (window._MEDALLAS_RACHA || {})[hitoAlcanzado] || (window._MEDALLAS_RACHA || {})[1], item.nombre), 50);
     }
-    _renderPreservandoDesc(); renderHabitosSection();
+    const _trabajoPesado = () => { guardarAgendaData(); _renderPreservandoDesc(); renderHabitosSection(); };
+    if (tipo === 'habito' && hitoAlcanzado) {
+        _diferirTrasCelebracion(_trabajoPesado, {
+            tipo: 'registro', habitoId: id, fecha: hoy, cantidad: 1
+        });
+    } else {
+        _trabajoPesado();
+    }
 }
 
 function _tryToggleSubitem(event, itemId, tipo, subIdx, checked, esFutura) {
@@ -2668,16 +2751,20 @@ function actToggleSubitem(itemId, tipo, subIdx, checked) {
             item.completada = false;
         }
 
-        guardarAgendaData();
-        _renderPreservandoDesc();
-        if (tipo === 'habito' && checked && item.subitems.length > 0) {
-            const todosCompletados = item.subitems.every(s => s.completado);
-            if (todosCompletados && typeof mostrarCelebracionRacha === 'function' && typeof _calcRachaHabito === 'function') {
-                const racha = _calcRachaHabito(item);
-                const _HITOS = [365, 200, 100, 60, 30, 15, 7, 1];
-                const hitoMedalla = _HITOS.find(h => racha >= h) || 1;
-                setTimeout(() => mostrarCelebracionRacha(racha || 1, (window._MEDALLAS_RACHA || {})[hitoMedalla] || (window._MEDALLAS_RACHA || {})[1], item.nombre), 300);
-            }
+        const _celebraSubitems = tipo === 'habito' && checked && item.subitems.length > 0 &&
+            item.subitems.every(s => s.completado) &&
+            typeof mostrarCelebracionRacha === 'function' && typeof _calcRachaHabito === 'function';
+        if (_celebraSubitems) {
+            const racha = _calcRachaHabito(item);
+            const _HITOS = [365, 200, 100, 60, 30, 15, 7, 1];
+            const hitoMedalla = _HITOS.find(h => racha >= h) || 1;
+            setTimeout(() => mostrarCelebracionRacha(racha || 1, (window._MEDALLAS_RACHA || {})[hitoMedalla] || (window._MEDALLAS_RACHA || {})[1], item.nombre), 300);
+            _diferirTrasCelebracion(() => { guardarAgendaData(); _renderPreservandoDesc(); }, {
+                tipo: 'subitem', habitoId: itemId, subIdx: subIdx, completado: checked
+            });
+        } else {
+            guardarAgendaData();
+            _renderPreservandoDesc();
         }
     }
 }
