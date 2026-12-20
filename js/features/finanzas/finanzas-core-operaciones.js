@@ -3699,11 +3699,20 @@
         allItems.forEach(op => {
             const d = new Date(op.date);
             const key = d.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-            if (!grupos[key]) grupos[key] = [];
-            grupos[key].push(op);
+            if (!grupos[key]) grupos[key] = { fechaDate: d, items: [] };
+            grupos[key].items.push(op);
         });
+        // En móvil/APK la fecha completa se parte en dos filas junto al total
+        // del día; formato corto en una fila (DOMINGO, 20 DIC 2026).
+        // En ordenador se mantiene la fecha completa como siempre.
+        const _opHdrMovil = window.innerWidth < 768;
+        const _opMesesCortos = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+        const _opFechaHeader = (fecha, d) => _opHdrMovil
+            ? d.toLocaleDateString('es-ES', { weekday:'long' }).toUpperCase() + ', ' + d.getDate() + ' ' + _opMesesCortos[d.getMonth()] + ' ' + d.getFullYear()
+            : fecha.charAt(0).toUpperCase() + fecha.slice(1);
 
-        Object.entries(grupos).forEach(([fecha, items]) => {
+        Object.entries(grupos).forEach(([fecha, grupo]) => {
+            const items = grupo.items;
             const _balDia = items.reduce((acc, op) => {
                 if (op._isProgramado) return acc;
                 if (op.type === 'INCOME') return acc + op.amount;
@@ -3715,8 +3724,8 @@
 
             const hdr = document.createElement('div');
             hdr.className = 'op-date-header';
-            hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;';
-            hdr.innerHTML = `<span>${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</span><span style="color:${_balColor};font-size:13px;font-weight:700;font-family:inherit;text-transform:uppercase;letter-spacing:0.08em;">${_balStr}</span>`;
+            hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;';
+            hdr.innerHTML = `<span style="white-space:nowrap;min-width:0;">${_opFechaHeader(fecha, grupo.fechaDate)}</span><span style="color:${_balColor};font-size:13px;font-weight:700;font-family:inherit;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;flex-shrink:0;margin-left:auto;">${_balStr}</span>`;
             container.appendChild(hdr);
 
             items.forEach(op => {
