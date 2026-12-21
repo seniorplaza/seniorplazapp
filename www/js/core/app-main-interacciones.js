@@ -6288,6 +6288,24 @@
         var _ultimoGuardadoForzadoTs = 0;
         var _guardadoPendiente = false; // hay un guardarDatos() esperando su debounce
         var GUARDADO_DEBOUNCE_MS = 900; // Fase 2A: antes 180 ms (serializaba al teclear)
+        // Guardado coalescido: una sola ejecución en curso; si llegan
+        // más peticiones mientras guarda, se repite UNA vez al acabar
+        // serializando los datos más recientes (antes podían solaparse
+        // varias serializaciones/fusiones del snapshot entero y la
+        // última en terminar no era necesariamente la más nueva).
+        var _guardadoEnCurso = null;      // promesa de la ejecución viva
+        var _guardadoRepetir = false;     // repetir al acabar con lo último
+        var _guardadoRepetirModo = null;  // 'ahora' | 'debounce'
+        var _guardadoRepetirInmediato = false;
+        var _despertarYieldGuardado = null; // cancela la cesión de hilo
+        // Recarga tras fusión diferida (oculta/idle): mientras está
+        // pendiente el DOM va por detrás de _snapshotActual y NO se
+        // debe serializar (inferiría tombstones de lo recuperado).
+        var _recargaFusionPendiente = false;
+        // beforeunload escribe síncrono lo último; cualquier guardado
+        // async que serializó antes debe abortar su escritura para no
+        // pisar esa copia buena con datos más viejos.
+        var _genSalidaGuardado = 0;
         // Una pestaña cacheada con la Cartera vieja no debe guardar su
         // copia encima de la buena que otra pestaña ya dejó en la DB:
         // al guardar se fusiona por id con lo guardado (borrado solo
@@ -6311,38 +6329,152 @@
                 }
                 const fusion = window._snapshotFusion.fusionarSnapshots(
                     anterior, preparados, guardado, { preferida: 'local' });
+                // Recargar toda la app solo si el fusionado trae
+                // contenido que el DOM no muestra; si solo cambiaron
+                // sellos updatedAt/meta, el DOM ya es correcto y la
+                // recarga total era puro bloqueo.
+                const recargar = fusion.difiereLocal &&
+                    (typeof window._snapshotFusion.difiereContenido !== 'function' ||
+                     window._snapshotFusion.difiereContenido(
+                         fusion.snapshot, preparados));
                 return {
                     datos: fusion.snapshot,
-                    recargar: fusion.difiereLocal
+                    recargar: recargar
                 };
             } catch (e) {
                 return { datos: datos };
             }
         }
-        async function guardarDatosAhora() {
-            if (!window._sesionConfirmada) return;
-            clearTimeout(saveTimeout);
-            _guardadoPendiente = false;
+        // Cede el hilo antes del trabajo pesado (serializar + fusionar)
+        // para que el toque/tecla que pidió guardar pinte primero.
+        // requestIdleCallback con tope corto; un guardado inmediato
+        // (ocultar/cerrar) lo despierta al instante: nunca se pierde
+        // el flush de salida por estar esperando idle.
+        function _cederHiloGuardado() {
+            return new Promise(function(resolve) {
+                var hecho = false;
+                function fin() {
+                    if (hecho) return;
+                    hecho = true;
+                    if (_despertarYieldGuardado === fin) {
+                        _despertarYieldGuardado = null;
+                    }
+                    resolve();
+                }
+                _despertarYieldGuardado = fin;
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(fin, { timeout: 120 });
+                } else {
+                    setTimeout(fin, 0);
+                }
+            });
+        }
+        // Recarga tras fusión: diferida a idle para no bloquear el
+        // guardado ni la pintura; si la app está oculta se espera a
+        // que vuelva a verse (reconstruir el DOM oculto es gasto
+        // inútil y en APK sumaba al ANR de Recordatorios).
+        function _programarRecargaFusion() {
+            if (_recargaFusionPendiente) return;
+            _recargaFusionPendiente = true;
+            if (document.hidden) return;
+            var ejecutar = function() {
+                if (document.hidden) return; // queda pendiente
+                if (!_recargaFusionPendiente) return;
+                _recargaFusionPendiente = false;
+                cargarDatos();
+            };
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(ejecutar, { timeout: 150 });
+            } else {
+                setTimeout(ejecutar, 0);
+            }
+        }
+        function _ejecutarRecargaFusionSiPendiente() {
+            if (!_recargaFusionPendiente || document.hidden) return;
+            _recargaFusionPendiente = false;
+            cargarDatos();
+        }
+        async function _guardarUnaVez(modo, inmediato) {
+            if (!window._sesionConfirmada || _cargando) return;
+            if (_recargaFusionPendiente) {
+                // El DOM va por detrás del fusionado ya guardado en
+                // DB: serializar ahora inferiría borrados. Recargar
+                // (si se ve) en vez de guardar encima.
+                _ejecutarRecargaFusionSiPendiente();
+                return;
+            }
+            if (!inmediato) await _cederHiloGuardado();
             if (_cargando) return;
+            if (_recargaFusionPendiente) {
+                _ejecutarRecargaFusionSiPendiente();
+                return;
+            }
             document.querySelectorAll('#listaCuentas .cuenta-saldo-input').forEach(function(inp) {
                 inp.dataset.saldoPrev = parseMoneyInput(inp.value) || 0;
             });
+            var genSalida = _genSalidaGuardado;
             try {
                 let datos = _serializarDatos();
+                if (modo === 'debounce' && _undoRestaurando) {
+                    _undoRestaurando = false;
+                    if (genSalida !== _genSalidaGuardado) return;
+                    _snapshotActual = datos;
+                    _ultimosDatos = datos;
+                    await guardarEnDB('seniorPlazAppData', datos);
+                    mostrarIndicadorGuardado();
+                    return;
+                }
                 if (_undoRestaurando) {
                     _undoRestaurando = false;
                 } else if (_snapshotActual !== null) {
                     _undoPushDebounced();
                 }
                 const fusionGuardado = await _fusionarAlGuardar(datos);
+                // beforeunload ya escribió síncrono lo último: no
+                // pisarlo con esta copia serializada antes.
+                if (genSalida !== _genSalidaGuardado) return;
                 datos = fusionGuardado.datos;
                 _snapshotActual = datos;
                 _ultimosDatos = datos;
                 if (datos.__sp_fusion_v1) window._spFusionMeta = datos.__sp_fusion_v1;
                 await guardarEnDB('seniorPlazAppData', datos);
                 mostrarIndicadorGuardado();
-                if (fusionGuardado.recargar) cargarDatos();
+                if (fusionGuardado.recargar) _programarRecargaFusion();
             } catch (error) {}
+        }
+        function _lanzarGuardado(modo, inmediato) {
+            if (_guardadoEnCurso) {
+                _guardadoRepetir = true;
+                if (modo === 'ahora' || !_guardadoRepetirModo) {
+                    _guardadoRepetirModo = modo;
+                }
+                if (inmediato) {
+                    _guardadoRepetirInmediato = true;
+                    if (_despertarYieldGuardado) _despertarYieldGuardado();
+                }
+                return _guardadoEnCurso;
+            }
+            _guardadoEnCurso = (async function() {
+                var modoActual = modo;
+                var inmediatoActual = inmediato;
+                for (;;) {
+                    _guardadoRepetir = false;
+                    _guardadoRepetirModo = null;
+                    _guardadoRepetirInmediato = false;
+                    await _guardarUnaVez(modoActual, inmediatoActual);
+                    if (!_guardadoRepetir) break;
+                    modoActual = _guardadoRepetirModo || 'ahora';
+                    inmediatoActual = _guardadoRepetirInmediato;
+                }
+            })().finally(function() { _guardadoEnCurso = null; });
+            return _guardadoEnCurso;
+        }
+        async function guardarDatosAhora(inmediato) {
+            if (!window._sesionConfirmada) return;
+            clearTimeout(saveTimeout);
+            _guardadoPendiente = false;
+            if (_cargando) return;
+            return _lanzarGuardado('ahora', !!inmediato);
         }
         var _undoSnapshots = [];          // pila de snapshots anteriores (undo)
         var _redoSnapshots = [];          // pila de snapshots para rehacer (redo)
@@ -6385,11 +6517,44 @@
                 }
             }
         }
+        // Tamaño estimado sin construir el JSON: suma longitudes de
+        // cadena (las fotos dominan) y un coste por nodo/clave. Solo
+        // alimenta el presupuesto de memoria del historial.
+        function _estimarTamanoSnapshot(raiz) {
+            var total = 0;
+            var pila = [raiz];
+            var vistos = new Set();
+            while (pila.length) {
+                var v = pila.pop();
+                if (typeof v === 'string') { total += v.length + 2; continue; }
+                if (!v || typeof v !== 'object') { total += 8; continue; }
+                if (vistos.has(v)) continue;
+                vistos.add(v);
+                total += 16;
+                if (Array.isArray(v)) {
+                    for (var i = 0; i < v.length; i++) pila.push(v[i]);
+                } else {
+                    var claves = Object.keys(v);
+                    for (var j = 0; j < claves.length; j++) {
+                        total += claves[j].length + 4;
+                        pila.push(v[claves[j]]);
+                    }
+                }
+            }
+            return total;
+        }
         function _undoClonarConTamano(snapshot) {
             try {
-                var texto = JSON.stringify(snapshot);
-                _ultimoTamanoSnapshot = texto.length;
-                return { clone: JSON.parse(texto), bytes: texto.length };
+                // Clon estructural: las fotos (cadenas inmutables) se
+                // comparten, no se copian MB en cada paso de deshacer
+                // como hacía el JSON.stringify+parse de antes.
+                var clone = (window._snapshotFusion &&
+                        typeof window._snapshotFusion.clonar === 'function')
+                    ? window._snapshotFusion.clonar(snapshot)
+                    : JSON.parse(JSON.stringify(snapshot));
+                var bytes = _estimarTamanoSnapshot(snapshot);
+                _ultimoTamanoSnapshot = bytes;
+                return { clone: clone, bytes: bytes };
             } catch(e) {
                 return { clone: snapshot, bytes: _ultimoTamanoSnapshot || 0 };
             }
@@ -6472,7 +6637,14 @@
             };
             if (typeof window.requestIdleCallback === 'function') {
                 _undoIdleEsTimeout = false;
-                _undoIdleId = window.requestIdleCallback(clonar, { timeout: 1000 });
+                // Con snapshot grande el tope de 1 s forzaba el clon
+                // en mitad de la interacción (sumaba al ANR); se da
+                // más margen al idle. El clon ya es estructural, así
+                // que incluso forzado es mucho más barato que antes.
+                var timeoutIdle = (_ultimoTamanoSnapshot > 4 * 1024 * 1024)
+                    ? 4000 : 1000;
+                _undoIdleId = window.requestIdleCallback(clonar,
+                    { timeout: timeoutIdle });
             } else {
                 _undoIdleEsTimeout = true;
                 _undoIdleId = setTimeout(clonar, 100);
@@ -6583,33 +6755,9 @@
             _guardadoPendiente = true;
             saveTimeout = setTimeout(() => {
                 _guardadoPendiente = false;
-                const doSave = async () => {
-                if (_cargando) return;
-                try {
-                    let datos = _serializarDatos();
-                    if (_undoRestaurando) {
-                        _undoRestaurando = false;
-                        _snapshotActual = datos;
-                        _ultimosDatos = datos;
-                        await guardarEnDB('seniorPlazAppData', datos);
-                        mostrarIndicadorGuardado();
-                        return;
-                    }
-                    if (_snapshotActual !== null) {
-                        _undoPushDebounced();
-                    }
-                    const fusionGuardado = await _fusionarAlGuardar(datos);
-                    datos = fusionGuardado.datos;
-                    _snapshotActual = datos;
-                    _ultimosDatos = datos;
-                    if (datos.__sp_fusion_v1) window._spFusionMeta = datos.__sp_fusion_v1;
-                    await guardarEnDB('seniorPlazAppData', datos);
-                    mostrarIndicadorGuardado();
-                    if (fusionGuardado.recargar) cargarDatos();
-                } catch (error) {
-                }
-                };
-                doSave();
+                // Coalescido con cualquier guardado en curso: si hay
+                // uno vivo, se repite una vez con los datos últimos.
+                _lanzarGuardado('debounce', false).catch(function() {});
             }, GUARDADO_DEBOUNCE_MS);
         }
         // Fase 2A: volcar ya el guardado pendiente (al cambiar de sección).
@@ -6626,19 +6774,33 @@
             var ahora = Date.now();
             if ((ahora - _ultimoGuardadoForzadoTs) < 500) return;
             _ultimoGuardadoForzadoTs = ahora;
-            guardarDatosAhora().catch(function() {});
+            // Inmediato: sin cesión idle y despertando cualquier
+            // guardado que estuviera cediendo el hilo. Al ocultar o
+            // cerrar, el flush no puede quedar esperando.
+            guardarDatosAhora(true).catch(function() {});
         }
         document.addEventListener('visibilitychange', function() {
-            if (document.hidden) _forzarGuardadoSalida();
+            if (document.hidden) {
+                _forzarGuardadoSalida();
+            } else {
+                _ejecutarRecargaFusionSiPendiente();
+            }
         });
         document.addEventListener('pause', _forzarGuardadoSalida);
         window.addEventListener('pagehide', _forzarGuardadoSalida);
         window.addEventListener('beforeunload', function() {
             clearTimeout(saveTimeout);
             _guardadoPendiente = false;
+            // Lo que escriba este handler es lo último: cualquier
+            // guardado async anterior aborta su escritura.
+            _genSalidaGuardado++;
             // Nunca sobrescribir el snapshot guardado con el DOM aun sin
             // cargar (actualizacion + PIN + recarga dejaba la web vacia).
             if (!window._sesionConfirmada || !db || _cargando || _snapshotActual === null) return;
+            // Recarga tras fusión pendiente: la DB ya tiene el
+            // fusionado bueno y el DOM va por detrás; serializarlo
+            // inferiría borrados de lo recuperado.
+            if (_recargaFusionPendiente) return;
             try {
                 let datos = _serializarDatos();
                 if (window._snapshotFusion) {

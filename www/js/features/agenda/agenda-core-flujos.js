@@ -175,8 +175,18 @@ function _agendaFormatDuracionSegundos(totalSegundos) {
 // Ruedas H : M : S como el temporizador nativo: deslizar vertical con
 // el dedo, valor central destacado y snap al soltar. Devuelve
 // { getSegundos, setSegundos } y avisa con onChange(segundos) al mover.
+// Fluidez: el scroll solo repinta el valor que sale y el que entra de
+// su columna (antes: 432 nodos x 4 estilos en cada cambio de valor,
+// con fontSize forzando layout en pleno gesto), el trabajo por evento
+// de scroll se coalesce a un rAF, y las ruedas se reutilizan entre
+// aperturas del modal en vez de reconstruir 432 nodos cada vez.
 function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
     if (!contenedor) return null;
+    if (contenedor._ruedasTimer) {
+        contenedor._ruedasTimer._setOnChange(onChange);
+        contenedor._ruedasTimer.setSegundos(segundosIniciales || 0, false);
+        return contenedor._ruedasTimer;
+    }
     var ALTURA = 38;
     // Tres ruedas independientes: cada una desliza solo su unidad
     // (horas 0-23, minutos 0-59, segundos 0-59) y da la vuelta al
@@ -187,26 +197,44 @@ function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
         { clave: 's', max: 59, etiqueta: 'seg' }
     ];
     var valores = { h: 0, m: 0, s: 0 };
+    var pintados = { h: -1, m: -1, s: -1 };
     var ruedas = {};
     var aplicando = false;
+    var onChangeActual = onChange;
 
     function totalSegundos() { return valores.h * 3600 + valores.m * 60 + valores.s; }
+    function _estiloItem(item, activo) {
+        item.style.color = activo ? '#f1f5f9' : '#475569';
+        item.style.fontSize = activo ? '24px' : '17px';
+        item.style.fontWeight = activo ? '800' : '600';
+        item.style.opacity = activo ? '1' : '0.55';
+    }
     function pintarColumna(clave) {
         var rueda = ruedas[clave];
-        if (!rueda) return;
-        Array.prototype.forEach.call(rueda.children, function (item) {
-            var activo = parseInt(item.getAttribute('data-valor'), 10) === valores[clave];
-            item.style.color = activo ? '#f1f5f9' : '#475569';
-            item.style.fontSize = activo ? '24px' : '17px';
-            item.style.fontWeight = activo ? '800' : '600';
-            item.style.opacity = activo ? '1' : '0.55';
-        });
+        if (!rueda || pintados[clave] === valores[clave]) return;
+        var col = columnas[clave === 'h' ? 0 : clave === 'm' ? 1 : 2];
+        var n = col.max + 1;
+        for (var copia = 0; copia < 3; copia++) {
+            if (pintados[clave] >= 0) {
+                var saliente = rueda.children[copia * n + pintados[clave]];
+                if (saliente) _estiloItem(saliente, false);
+            }
+            var entrante = rueda.children[copia * n + valores[clave]];
+            if (entrante) _estiloItem(entrante, true);
+        }
+        pintados[clave] = valores[clave];
     }
     function pintarTodas() { columnas.forEach(function (c) { pintarColumna(c.clave); }); }
     // Posición de scroll que centra `valor` en la copia central.
     function posicionCentral(col, valor) {
         var n = col.max + 1;
         return (n + valor - 1) * ALTURA;
+    }
+    function valorDesdeScroll(col) {
+        var rueda = ruedas[col.clave];
+        var n = col.max + 1;
+        var indiceCentrado = Math.round(rueda.scrollTop / ALTURA) + 1;
+        return ((indiceCentrado % n) + n) % n;
     }
     function irA(col, valor, suave) {
         var rueda = ruedas[col.clave];
@@ -248,30 +276,44 @@ function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
                     var item = document.createElement('div');
                     item.textContent = _agendaPad2(valor);
                     item.setAttribute('data-valor', String(valor));
-                    item.style.cssText = 'height:' + ALTURA + 'px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;-webkit-user-select:none;';
+                    item.style.cssText = 'height:' + ALTURA + 'px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;-webkit-user-select:none;color:#475569;font-size:17px;font-weight:600;opacity:0.55;';
                     item.onclick = function () {
                         valores[col.clave] = valor;
                         irA(col, valor, true);
-                        pintarTodas();
-                        if (onChange) onChange(totalSegundos());
+                        pintarColumna(col.clave);
+                        if (onChangeActual) onChangeActual(totalSegundos());
                     };
                     rueda.appendChild(item);
                 })(v);
             }
         }
         var temporizador = null;
+        var rafPendiente = false;
         rueda.addEventListener('scroll', function () {
-            var indiceCentrado = Math.round(rueda.scrollTop / ALTURA) + 1;
-            var valor = ((indiceCentrado % n) + n) % n;
-            if (valor !== valores[col.clave]) {
-                valores[col.clave] = valor;
-                pintarTodas();
-                if (!aplicando && onChange) onChange(totalSegundos());
+            if (!rafPendiente) {
+                rafPendiente = true;
+                var procesar = function () {
+                    rafPendiente = false;
+                    var valor = valorDesdeScroll(col);
+                    if (valor !== valores[col.clave]) {
+                        valores[col.clave] = valor;
+                        pintarColumna(col.clave);
+                        if (!aplicando && onChangeActual) onChangeActual(totalSegundos());
+                    }
+                };
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(procesar);
+                else procesar();
             }
             if (temporizador) clearTimeout(temporizador);
             temporizador = setTimeout(function () {
                 // Al parar: recentrar en la copia central (vuelta
                 // infinita) y snap exacto al valor elegido.
+                var valorFinal = valorDesdeScroll(col);
+                if (valorFinal !== valores[col.clave]) {
+                    valores[col.clave] = valorFinal;
+                    pintarColumna(col.clave);
+                    if (!aplicando && onChangeActual) onChangeActual(totalSegundos());
+                }
                 var destino = posicionCentral(col, valores[col.clave]);
                 if (Math.abs(rueda.scrollTop - destino) > 2) {
                     aplicando = true;
@@ -297,9 +339,41 @@ function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
         valores.s = seg % 60;
         columnas.forEach(function (c) { irA(c, valores[c.clave], suave); });
         pintarTodas();
+        if (!suave && typeof requestAnimationFrame === 'function') {
+            // Si el modal aún estaba oculto al posicionar, el scroll
+            // no se aplica; reaplicar en el siguiente frame visible.
+            requestAnimationFrame(function () {
+                columnas.forEach(function (c) {
+                    var rueda = ruedas[c.clave];
+                    // Solo si quedó a 0 (oculto): si ya hay scroll es
+                    // del usuario y no se le pelea el gesto.
+                    if (rueda && rueda.scrollTop === 0) {
+                        irA(c, valores[c.clave], false);
+                    }
+                });
+            });
+        }
     }
+    function getSegundos() {
+        // Fresco desde el scroll por si guarda justo tras soltar la
+        // rueda, antes del rAF que procesa el último evento. Durante
+        // una animación programada (chip) manda el valor destino.
+        if (aplicando) return totalSegundos();
+        columnas.forEach(function (c) {
+            if (ruedas[c.clave] && ruedas[c.clave].scrollTop > 0) {
+                valores[c.clave] = valorDesdeScroll(c);
+            }
+        });
+        return totalSegundos();
+    }
+    var api = {
+        getSegundos: getSegundos,
+        setSegundos: setSegundos,
+        _setOnChange: function (fn) { onChangeActual = fn; }
+    };
+    contenedor._ruedasTimer = api;
     setSegundos(segundosIniciales || 0, false);
-    return { getSegundos: totalSegundos, setSegundos: setSegundos };
+    return api;
 }
 window._crearRuedasTimer = _crearRuedasTimer;
 
@@ -307,25 +381,33 @@ function _nuevoRecordatorioActualizarTimerUI() {
     var modal = document.getElementById('_nuevoRecordatorioModal');
     if (!modal) return;
     var segundos = window._nuevoRecordatorioTimerSegundos || 0;
-    var chips = modal.querySelectorAll('[data-recordatorio-timer-chip]');
-    chips.forEach(function (chip) {
+    if (!modal._timerChips) {
+        modal._timerChips = modal.querySelectorAll('[data-recordatorio-timer-chip]');
+        modal._timerSummary = modal.querySelector('#_nuevoRecordatorioTimerSummary');
+    }
+    modal._timerChips.forEach(function (chip) {
         var mins = parseInt(chip.getAttribute('data-mins') || '0', 10);
         var active = mins * 60 === segundos;
+        if (chip._timerActivo === active) return;
+        chip._timerActivo = active;
         chip.style.borderColor = active ? 'rgba(34,211,238,0.7)' : 'rgba(71,85,105,0.45)';
         chip.style.background = active ? 'rgba(34,211,238,0.14)' : 'rgba(15,23,42,0.72)';
         chip.style.color = active ? '#67e8f9' : '#94a3b8';
         chip.style.boxShadow = active ? '0 0 0 3px rgba(34,211,238,0.12)' : 'none';
     });
-    var summary = modal.querySelector('#_nuevoRecordatorioTimerSummary');
+    var summary = modal._timerSummary;
     if (summary) {
+        var texto, color;
         if (segundos > 0) {
             var data = _agendaBuildReminderTimerDataSegundos(segundos);
-            summary.textContent = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
-            summary.style.color = '#67e8f9';
+            texto = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
+            color = '#67e8f9';
         } else {
-            summary.textContent = 'Sin timer';
-            summary.style.color = '#64748b';
+            texto = 'Sin timer';
+            color = '#64748b';
         }
+        if (summary.textContent !== texto) summary.textContent = texto;
+        if (summary.style.color !== color) summary.style.color = color;
     }
 }
 
@@ -2055,7 +2137,7 @@ function habitoToggleDia(id, fechaStr) {
     };
 })();
 
-function renderHabitosSection() {
+function _renderHabitosSectionReal() {
     const container = document.getElementById('habitosContenido');
     if (!container) return;
     const todosHabitos = (window.agendaData && window.agendaData.habitos) || [];
@@ -2080,7 +2162,7 @@ function _formatFechaTareaHeader(iso) {
     return fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function renderTareasSection() {
+function _renderTareasSectionReal() {
     const container = document.getElementById('tareasContenido');
     if (!container) return;
     const labelEl = document.getElementById('tareas-intervalo-label');
@@ -2261,9 +2343,7 @@ function renderTareasSection() {
     }, 0);
 }
 
-function renderDiario() {
-    renderHabitosSection();
-    renderTareasSection();
+function _renderDiarioReal() {
     const container = document.getElementById('diarioContenido');
     if (!container) return;
     const _dLabel = document.getElementById('diario-intervalo-label');
@@ -2422,6 +2502,99 @@ function renderDiario() {
         });
     }, 0);
 }
+
+
+// ── Renders agenda coalescidos y solo de la sección visible ─────────
+// Antes cada acción renderizaba todo varias veces en el mismo gesto:
+// renderDiario() incluía Hábitos+Tareas y quien lo llamaba solía
+// llamar además a renderHabitosSection()/renderTareasSection()
+// (crear/editar/borrar recordatorio: Tareas x2 + Hábitos + Diario
+// aunque solo se viera RECORDATORIOS), y las secciones ocultas se
+// reconstruían enteras igual. Ahora las peticiones de la misma
+// acción se funden en un solo rAF, la sección no visible solo se
+// marca sucia y se renderiza al entrar en ella (showTab no renderiza
+// agenda, así que un MutationObserver sobre la clase .active hace
+// de disparador), y cambiar de pestaña TAREAS/RECURRENTES/
+// RECORDATORIOS a ráfagas solo renderiza la última vista.
+var _AGENDA_SECCIONES = {
+    diario: 'agenda-diario',
+    habitos: 'agenda-habitos',
+    tareas: 'agenda-tareas'
+};
+var _agendaRenderPendiente = { diario: false, habitos: false, tareas: false };
+var _agendaRenderSucio = { diario: true, habitos: true, tareas: true };
+var _agendaRenderRaf = null;
+
+function _agendaSeccionVisible(clave) {
+    var el = document.getElementById(_AGENDA_SECCIONES[clave]);
+    if (!el) return true; // sin DOM aún: el render real ya no-opera
+    return el.classList.contains('active');
+}
+function _flushRenderAgenda() {
+    _agendaRenderRaf = null;
+    var pendientes = _agendaRenderPendiente;
+    _agendaRenderPendiente = { diario: false, habitos: false, tareas: false };
+    if (pendientes.diario) {
+        if (_agendaSeccionVisible('diario')) { _agendaRenderSucio.diario = false; _renderDiarioReal(); }
+        else _agendaRenderSucio.diario = true;
+    }
+    if (pendientes.habitos) {
+        if (_agendaSeccionVisible('habitos')) { _agendaRenderSucio.habitos = false; _renderHabitosSectionReal(); }
+        else _agendaRenderSucio.habitos = true;
+    }
+    if (pendientes.tareas) {
+        if (_agendaSeccionVisible('tareas')) { _agendaRenderSucio.tareas = false; _renderTareasSectionReal(); }
+        else _agendaRenderSucio.tareas = true;
+    }
+}
+function _pedirRenderAgenda(claves) {
+    var hayPendiente = false;
+    claves.forEach(function (clave) {
+        if (_agendaSeccionVisible(clave)) {
+            _agendaRenderPendiente[clave] = true;
+            hayPendiente = true;
+        } else {
+            _agendaRenderSucio[clave] = true;
+        }
+    });
+    if (hayPendiente && !_agendaRenderRaf) {
+        _agendaRenderRaf = (typeof requestAnimationFrame === 'function')
+            ? requestAnimationFrame(_flushRenderAgenda)
+            : setTimeout(_flushRenderAgenda, 0);
+    }
+}
+function _trasRenderAgenda(cb) {
+    // Tras el flush ya encolado (los rAF corren en orden de registro).
+    if (_agendaRenderRaf && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(cb);
+    } else if (_agendaRenderRaf) {
+        setTimeout(cb, 0);
+    } else {
+        cb();
+    }
+}
+function renderDiario() { _pedirRenderAgenda(['diario', 'habitos', 'tareas']); }
+function renderHabitosSection() { _pedirRenderAgenda(['habitos']); }
+function renderTareasSection() { _pedirRenderAgenda(['tareas']); }
+window._flushRenderAgenda = _flushRenderAgenda;
+
+function _observarSeccionesAgenda() {
+    if (window._agendaSeccionesObservadas || typeof MutationObserver === 'undefined') return;
+    var observadas = 0;
+    Object.keys(_AGENDA_SECCIONES).forEach(function (clave) {
+        var el = document.getElementById(_AGENDA_SECCIONES[clave]);
+        if (!el) return;
+        observadas++;
+        new MutationObserver(function () {
+            if (el.classList.contains('active') && _agendaRenderSucio[clave]) {
+                _pedirRenderAgenda([clave]);
+            }
+        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    if (observadas) window._agendaSeccionesObservadas = true;
+}
+_observarSeccionesAgenda();
+document.addEventListener('DOMContentLoaded', _observarSeccionesAgenda);
 
 function _getPeriodRange(d, periodType) {
     const date = new Date(d); date.setHours(0, 0, 0, 0);
@@ -2774,7 +2947,9 @@ function _renderPreservandoDesc() {
     });
     if (typeof renderDiario === 'function') renderDiario();
     if (typeof renderTareasSection === 'function') renderTareasSection();
-    abiertos.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'block'; });
+    _trasRenderAgenda(function () {
+        abiertos.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'block'; });
+    });
 }
 
 function actToggleCompletado(id, tipo, btnEl, fechaStr) {
