@@ -202,6 +202,17 @@
             if (cachePartesDescargadas.has(parte.path)) {
                 return cachePartesDescargadas.get(parte.path) || {};
             }
+            // La base confirmada de este dispositivo puede ser
+            // exactamente la parte remota (hash identico) aunque la
+            // agenda local ya haya cambiado: reutilizarla evita
+            // descargar de Storage una parte que ya tenemos y que
+            // en la red de David corta con Failed to fetch. Solo
+            // vale con hash exacto verificado, nunca por fecha.
+            var reutilizadaAgenda = await valorReutilizableParte(
+                'agendaData', parte);
+            if (reutilizadaAgenda !== undefined) {
+                return reutilizadaAgenda || {};
+            }
             if (parte.inl) {
                 try {
                     var inline = await fetchInlinePartes();
@@ -2038,6 +2049,45 @@
             if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
             return pedirTrozoStorage(urlFirmada, {}, inicio, fin);
         }
+        // Descarga firmada ENTERA sin Range ni cabeceras propias:
+        // peticion simple, sin preflight CORS. En el WebView de la
+        // APK (origen localhost) las peticiones con Range y
+        // Authorization pueden morir en el preflight con Failed to
+        // fetch aunque el objeto exista; la URL firmada sin
+        // cabeceras es la via que no depende de eso. Se lee por
+        // stream y solo se acepta si llega el total esperado.
+        async function firmadoEntero() {
+            if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
+            var resp = await fetchConTimeout(urlFirmada, {
+                cache: 'no-store', credentials: 'omit'
+            }, 60000);
+            if (!resp.ok) {
+                var error = new Error('Storage HTTP ' + resp.status);
+                error.status = resp.status;
+                throw error;
+            }
+            if (!resp.body || !resp.body.getReader) {
+                return new Uint8Array(await resp.arrayBuffer());
+            }
+            var lector = resp.body.getReader();
+            var trozosEnteros = [];
+            var recibidosEnteros = 0;
+            while (true) {
+                var lectura = await lector.read();
+                if (lectura.done) break;
+                if (lectura.value && lectura.value.length) {
+                    trozosEnteros.push(lectura.value);
+                    recibidosEnteros += lectura.value.length;
+                }
+            }
+            var salidaEntera = new Uint8Array(recibidosEnteros);
+            var desplazamientoEntero = 0;
+            trozosEnteros.forEach(function (trozo) {
+                salidaEntera.set(trozo, desplazamientoEntero);
+                desplazamientoEntero += trozo.length;
+            });
+            return salidaEntera;
+        }
         while (total === null || recibido < total) {
             var inicio = recibido;
             var fin = inicio + TAMANO_TROZO_STORAGE - 1;
@@ -2101,6 +2151,17 @@
             }
         }
         if (total !== null && recibido < total) {
+            // Respaldo sin Range ni cabeceras (sin preflight): la
+            // URL firmada entera. Solo se acepta completa.
+            try {
+                var firmados = await llamadaConReintentosRed(function () {
+                    return firmadoEntero();
+                }, 2);
+                if (firmados.length >= total) return firmados.slice(0, total);
+                throw new Error('Storage devolvio el objeto incompleto');
+            } catch (errorFirmadoEntero) {
+                ultimoError = ultimoError || errorFirmadoEntero;
+            }
             // Ultimo respaldo: SDK entero con timeout duro. Si ya
             // habia trozos, solo se usa si trae el objeto completo.
             try {
@@ -2768,6 +2829,38 @@
         }
         return { cambiadas: cambiadas, bytesSubidos: bytesSubidos };
     }
+    // Valor ya presente en este dispositivo que ES la parte remota:
+    // base confirmada de fusion o snapshot local, verificado por
+    // hash exacto de la parte. Si coincide, descargar de Storage
+    // es redundante (y es la via que falla en la red de David con
+    // la parte agendaData antigua, aun sin inline). Si no coincide
+    // devuelve undefined y se sigue por inline/Storage como antes.
+    async function valorReutilizableParte(clave, parte) {
+        if (!parte || !parte.h || !parte.path) return undefined;
+        if (cachePartesDescargadas.has(parte.path)) {
+            return cachePartesDescargadas.get(parte.path);
+        }
+        var candidatos = [];
+        try {
+            var base = await leerBaseSync();
+            if (base && Object.prototype.hasOwnProperty.call(base, clave)) {
+                candidatos.push(base[clave]);
+            }
+        } catch (e) {}
+        try {
+            var local = await readCurrentLocalSnapshot();
+            if (local && Object.prototype.hasOwnProperty.call(local, clave)) {
+                candidatos.push(local[clave]);
+            }
+        } catch (e) {}
+        for (var i = 0; i < candidatos.length; i++) {
+            if (await valorLocalEsParte(candidatos[i], parte)) {
+                cachePartesDescargadas.set(parte.path, candidatos[i]);
+                return candidatos[i];
+            }
+        }
+        return undefined;
+    }
     async function descargarParte(parte, clave) {
         if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
         var nombreParte = clave || String(parte.path || '').split('/').pop() || 'desconocida';
@@ -2845,12 +2938,17 @@
         var reutilizables = {};
         try {
             var local = await readCurrentLocalSnapshot();
-            if (hasUsableSnapshot(local)) {
-                for (var r = 0; r < claves.length; r++) {
-                    var kr = claves[r];
-                    if (Object.prototype.hasOwnProperty.call(local, kr) &&
-                        await valorLocalEsParte(local[kr], parts[kr])) {
-                        reutilizables[kr] = local[kr];
+            var baseReutilizable = await leerBaseSync();
+            var fuentesReutilizables = [local, baseReutilizable];
+            for (var r = 0; r < claves.length; r++) {
+                var kr = claves[r];
+                for (var f = 0; f < fuentesReutilizables.length; f++) {
+                    var fuente = fuentesReutilizables[f];
+                    if (fuente && hasUsableSnapshot(fuente) &&
+                        Object.prototype.hasOwnProperty.call(fuente, kr) &&
+                        await valorLocalEsParte(fuente[kr], parts[kr])) {
+                        reutilizables[kr] = fuente[kr];
+                        break;
                     }
                 }
             }
@@ -3597,6 +3695,31 @@
             }
 
             const meta = loadMeta();
+            // Si esta sesion aun no cargo la base confirmada (p. ej.
+            // subida tras reabrir), recuperarla de meta: sin ella la
+            // nube parecia distinta y se exigia descargar/fusionar
+            // la copia remota entera para subir un cambio local.
+            if (!lastSyncedHash && meta.lastSyncedHash) {
+                lastSyncedHash = meta.lastSyncedHash;
+            }
+            // Nube sin cambios de contenido desde nuestra ultima
+            // sincronizacion confirmada: todas las partes remotas
+            // tienen el mismo hash que las ultimas confirmadas.
+            // Entonces no hay nada que fusionar ni descargar: la
+            // subida local va directa con CAS sobre el hash remoto.
+            if (manifiestoRemoto && meta.lastParts && remoteHash &&
+                remoteHash !== lastSyncedHash) {
+                var clavesRemotas = Object.keys(manifiestoRemoto.parts || {});
+                var clavesConfirmadas = Object.keys(meta.lastParts || {});
+                var mismasPartes = clavesRemotas.length > 0 &&
+                    clavesRemotas.length === clavesConfirmadas.length &&
+                    clavesRemotas.every(function (k) {
+                        return meta.lastParts[k] &&
+                            manifiestoRemoto.parts[k] &&
+                            meta.lastParts[k].h === manifiestoRemoto.parts[k].h;
+                    });
+                if (mismasPartes) lastSyncedHash = remoteHash;
+            }
             const knownRemoteCount = manifiestoRemoto &&
                     typeof manifiestoRemoto.contentCount === 'number'
                 ? manifiestoRemoto.contentCount
