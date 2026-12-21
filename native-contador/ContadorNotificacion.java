@@ -37,6 +37,7 @@ public final class ContadorNotificacion {
     static final String KEY_OBJETIVO = "objetivo";
     static final String KEY_DESDE_CREACION = "desde_creacion";
     static final String KEY_DURACION_MS = "duracion_ms";
+    static final String KEY_INICIO = "inicio";
     static final String KEY_SIG_TITULO = "sig_titulo";
     static final String KEY_SIG_CUERPO = "sig_cuerpo";
     static final String KEY_SIG_OBJETIVO = "sig_objetivo";
@@ -59,12 +60,23 @@ public final class ContadorNotificacion {
                                  String sigTitulo, String sigCuerpo, long sigObjetivoMs,
                                  boolean sigDesdeCreacion) {
         long ahora = System.currentTimeMillis();
+        long objetivoAnterior = prefs(context).getLong(KEY_OBJETIVO, 0L);
+        long inicioAnterior = prefs(context).getLong(KEY_INICIO, 0L);
+        // Mismo objetivo reprogramado (guardados/sync): conservar el
+        // inicio para que la barra de progreso no vuelva a llenarse.
+        // Objetivo nuevo: el inicio es ahora si se ve desde la
+        // creación, o el arranque de la ventana de última hora.
+        long inicio = (objetivoAnterior == objetivoMs && inicioAnterior > 0L
+                && inicioAnterior < objetivoMs)
+                ? inicioAnterior
+                : (desdeCreacion ? ahora : Math.max(ahora, objetivoMs - VENTANA_MS));
         prefs(context).edit()
                 .putString(KEY_TITULO, titulo == null ? "Recordatorio" : titulo)
                 .putString(KEY_CUERPO, cuerpo == null ? "" : cuerpo)
                 .putLong(KEY_OBJETIVO, objetivoMs)
                 .putBoolean(KEY_DESDE_CREACION, desdeCreacion)
-                .putLong(KEY_DURACION_MS, Math.max(VENTANA_MS, objetivoMs - ahora))
+                .putLong(KEY_DURACION_MS, Math.max(1000L, objetivoMs - inicio))
+                .putLong(KEY_INICIO, inicio)
                 .putString(KEY_SIG_TITULO, sigTitulo == null ? "" : sigTitulo)
                 .putString(KEY_SIG_CUERPO, sigCuerpo == null ? "" : sigCuerpo)
                 .putLong(KEY_SIG_OBJETIVO, sigObjetivoMs)
@@ -75,6 +87,8 @@ public final class ContadorNotificacion {
 
     /** Al vencer el aviso actual, releva al siguiente si sigue futuro. */
     static void finalizarYRelevar(Context context) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(NOTIF_ID);
         SharedPreferences p = prefs(context);
         long sigObjetivo = p.getLong(KEY_SIG_OBJETIVO, 0L);
         if (sigObjetivo > System.currentTimeMillis()) {
@@ -117,6 +131,9 @@ public final class ContadorNotificacion {
         programarAlarma(am, objetivo, pendingIntent(context, ContadorReceiver.ACCION_FIN, REQ_FIN));
         if (desdeCreacion || ahora >= objetivo - VENTANA_MS) {
             publicar(context);
+        } else {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIF_ID);
         }
     }
 
@@ -136,6 +153,17 @@ public final class ContadorNotificacion {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** Restante legible: «52 s», «2 min», «1 h 23 min». */
+    static String formatoRestante(long restanteMs) {
+        long seg = Math.max(0L, (restanteMs + 999L) / 1000L);
+        if (seg < 60L) return seg + " s";
+        long min = (seg + 59L) / 60L;
+        if (min < 60L) return min + " min";
+        long horas = min / 60L;
+        long restoMin = min % 60L;
+        return restoMin == 0L ? horas + " h" : horas + " h " + restoMin + " min";
+    }
+
     /** Publica/actualiza la notificación con la cuenta atrás. */
     static void publicar(Context context) {
         SharedPreferences p = prefs(context);
@@ -145,16 +173,16 @@ public final class ContadorNotificacion {
             finalizarYRelevar(context);
             return;
         }
-        long duracionMs = Math.max(VENTANA_MS, p.getLong(KEY_DURACION_MS, VENTANA_MS));
+        long duracionMs = Math.max(1000L, p.getLong(KEY_DURACION_MS, Math.max(1000L, objetivo - ahora)));
         String titulo = p.getString(KEY_TITULO, "Recordatorio");
         String cuerpo = p.getString(KEY_CUERPO, "");
         String hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(objetivo));
         long restanteMs = objetivo - ahora;
-        long restanteMin = Math.max(1L, (restanteMs + 59999L) / 60000L);
-        String texto = "Faltan " + restanteMin + " min · te avisaré a las " + hora;
+        String texto = "Faltan " + formatoRestante(restanteMs) + " · te avisaré a las " + hora;
         if (cuerpo != null && !cuerpo.trim().isEmpty()
                 && !cuerpo.trim().equalsIgnoreCase(titulo == null ? "" : titulo.trim())) {
-            texto = cuerpo.trim();
+            texto = cuerpo.trim() + " · faltan " + formatoRestante(restanteMs)
+                    + " · te avisaré a las " + hora;
         }
 
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -189,8 +217,8 @@ public final class ContadorNotificacion {
                 .setColor(0xFF60A5FA)
                 .setContentTitle(titulo)
                 .setContentText(texto)
-                .setSubText("Recordatorio")
                 .setOngoing(true)
+                .setTimeoutAfter(restanteMs)
                 .setAutoCancel(false)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(true)
@@ -211,17 +239,20 @@ public final class ContadorNotificacion {
             Bundle extras = new Bundle();
             extras.putBoolean("android.requestPromotedOngoing", true);
             builder.addExtras(extras);
-            long segRestantes = Math.max(0L, restanteMs / 1000L);
-            builder.setShortCriticalText(String.format(Locale.getDefault(), "%d:%02d",
-                    segRestantes / 60L, segRestantes % 60L));
+            // Sin setShortCriticalText a propósito: ese texto estático
+            // pisa el cronómetro del chip y la pastilla se quedaba
+            // fija (0:52 sin bajar). Sin él, Android ticka la cuenta
+            // atrás en tiempo real junto al logo SP.
         }
         nm.notify(NOTIF_ID, builder.build());
 
-        // Refresco cada minuto para la barra de progreso y el texto;
-        // el cronómetro de la pastilla lo ticka el sistema solo.
+        // Refresco para barra de progreso y texto «faltan»; el
+        // cronómetro de la pastilla lo ticka el sistema solo. En el
+        // último minuto se refresca cada 5 s para ir a la par.
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am != null && restanteMs > 60000L) {
-            programarAlarma(am, ahora + 60000L,
+        if (am != null && restanteMs > 5000L) {
+            long intervalo = restanteMs > 120000L ? 60000L : 5000L;
+            programarAlarma(am, ahora + Math.min(intervalo, restanteMs),
                     pendingIntent(context, ContadorReceiver.ACCION_MOSTRAR, REQ_MOSTRAR));
         }
     }
