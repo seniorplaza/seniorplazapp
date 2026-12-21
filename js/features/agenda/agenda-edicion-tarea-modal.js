@@ -9,6 +9,9 @@ window._editTareaVecesPeriodoPer = 'semana';
 window._editTareaSubitems = [];
 window._editRecordatorioTimerMinutes = null;
 window._editRecordatorioTimerTargetAt = '';
+window._editRecordatorioTimerSegundos = 0;
+window._editRecordatorioTimerSegundosInicial = 0;
+window._editRecordatorioRuedas = null;
 
 function _editRecordatorioBuildData(minutes) {
     if (typeof _agendaBuildReminderTimerData === 'function') return _agendaBuildReminderTimerData(minutes);
@@ -56,17 +59,16 @@ function _renderEditRecordatorioTimerUI() {
     var presets = [10, 30, 60, 120];
     if (chips) {
         chips.innerHTML = presets.map(function (mins) {
-            var active = mins === (window._editRecordatorioTimerMinutes || 0);
+            var active = mins * 60 === (window._editRecordatorioTimerSegundos || 0);
             return '<button type="button" onclick="editRecordatorioSetTimer(' + mins + ')" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid ' + (active ? 'rgba(34,211,238,0.7)' : 'rgba(71,85,105,0.45)') + ';background:' + (active ? 'rgba(34,211,238,0.14)' : 'rgba(15,23,42,0.72)') + ';color:' + (active ? '#67e8f9' : '#94a3b8') + ';font-size:12px;font-weight:700;cursor:pointer;box-shadow:' + (active ? '0 0 0 3px rgba(34,211,238,0.12)' : 'none') + ';">' + (mins >= 60 ? (mins / 60) + ' hora' + (mins > 60 ? 's' : '') : mins + ' min') + '</button>';
         }).join('');
     }
     if (summary) {
-        if (window._editRecordatorioTimerTargetAt) {
-            var target = new Date(window._editRecordatorioTimerTargetAt);
-            var label = _editRecordatorioFmtTarget(target);
-            var fecha = isNaN(target.getTime()) ? '' : target.toLocaleString('es-ES', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
-            summary.textContent = label ? (label + (fecha ? ' (' + fecha + ')' : '')) : 'Sin timer';
-            summary.style.color = label ? '#67e8f9' : '#64748b';
+        var segundos = window._editRecordatorioTimerSegundos || 0;
+        if (segundos > 0 && typeof _agendaBuildReminderTimerDataSegundos === 'function') {
+            var data = _agendaBuildReminderTimerDataSegundos(segundos);
+            summary.textContent = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
+            summary.style.color = '#67e8f9';
         } else {
             summary.textContent = 'Sin timer';
             summary.style.color = '#64748b';
@@ -75,24 +77,19 @@ function _renderEditRecordatorioTimerUI() {
 }
 
 function editRecordatorioSetTimer(minutes) {
-    var data = _editRecordatorioBuildData(minutes);
-    if (!data) return;
-    window._editRecordatorioTimerMinutes = data.minutes;
-    window._editRecordatorioTimerTargetAt = data.targetAt;
+    var segundos = Math.max(0, (parseInt(minutes, 10) || 0) * 60);
+    window._editRecordatorioTimerSegundos = segundos;
+    window._editRecordatorioTimerMinutes = segundos ? Math.round(segundos / 60) : null;
+    window._editRecordatorioTimerTargetAt = '';
+    if (window._editRecordatorioRuedas) window._editRecordatorioRuedas.setSegundos(segundos, true);
     _renderEditRecordatorioTimerUI();
-}
-
-function editRecordatorioAplicarTimerCustom() {
-    var input = document.getElementById('editRecordatorioTimerCustom');
-    var mins = input ? Math.max(1, parseInt(input.value, 10) || 0) : 0;
-    if (!mins) return;
-    editRecordatorioSetTimer(mins);
-    if (input) input.value = '';
 }
 
 function editRecordatorioClearTimer() {
     window._editRecordatorioTimerMinutes = null;
     window._editRecordatorioTimerTargetAt = '';
+    window._editRecordatorioTimerSegundos = 0;
+    if (window._editRecordatorioRuedas) window._editRecordatorioRuedas.setSegundos(0, true);
     _renderEditRecordatorioTimerUI();
 }
 
@@ -191,9 +188,20 @@ function abrirEditarTarea(id, tipo) {
         if (recList) recList.innerHTML = '';
         var targetAt = item.timerTargetAt || ((item.fecha && item.hora) ? (item.fecha + 'T' + item.hora + ':00') : '');
         var targetDate = targetAt ? new Date(targetAt) : null;
-        var futureMinutes = targetDate && !isNaN(targetDate.getTime()) ? Math.max(1, Math.ceil((targetDate.getTime() - Date.now()) / 60000)) : 0;
-        window._editRecordatorioTimerMinutes = futureMinutes > 0 ? futureMinutes : null;
-        window._editRecordatorioTimerTargetAt = futureMinutes > 0 && targetDate ? targetDate.toISOString() : '';
+        var segundosRestantes = targetDate && !isNaN(targetDate.getTime()) && targetDate.getTime() > Date.now()
+            ? Math.round((targetDate.getTime() - Date.now()) / 1000) : 0;
+        window._editRecordatorioTimerMinutes = segundosRestantes > 0 ? Math.round(segundosRestantes / 60) : null;
+        window._editRecordatorioTimerTargetAt = segundosRestantes > 0 && targetDate ? targetDate.toISOString() : '';
+        window._editRecordatorioTimerSegundos = segundosRestantes;
+        window._editRecordatorioTimerSegundosInicial = segundosRestantes;
+        window._editRecordatorioRuedas = (typeof _crearRuedasTimer === 'function')
+            ? _crearRuedasTimer(document.getElementById('editRecordatorioRuedas'), segundosRestantes,
+                function (segundos) {
+                    window._editRecordatorioTimerSegundos = segundos;
+                    window._editRecordatorioTimerMinutes = segundos ? Math.round(segundos / 60) : null;
+                    _renderEditRecordatorioTimerUI();
+                })
+            : null;
         _renderEditRecordatorioTimerUI();
     }
     if (!esRecordatorio) {
@@ -298,25 +306,41 @@ function guardarEditarTarea() {
     item.nota = notaVal;
     item.desc = notaVal;
     if (item.esRecordatorio) {
+        // Lo que marquen las ruedas H:M:S es el temporizador. Si no
+        // se han tocado, se conserva el objetivo original exacto.
+        var segundosRuedas = window._editRecordatorioRuedas
+            ? window._editRecordatorioRuedas.getSegundos()
+            : (window._editRecordatorioTimerSegundos || 0);
+        window._editRecordatorioTimerSegundos = segundosRuedas;
+        if (segundosRuedas > 0 && segundosRuedas !== window._editRecordatorioTimerSegundosInicial) {
+            window._editRecordatorioTimerTargetAt = '';
+        }
         delete item.subitems;
         delete item.categoriaId;
         delete item.etiqueta;
         item.categoria = { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
+        var timerData = null;
         if (window._editRecordatorioTimerTargetAt) {
-            var timerData = _editRecordatorioDataFromTarget(window._editRecordatorioTimerTargetAt, window._editRecordatorioTimerMinutes || 1);
-            if (timerData) {
-                item.fecha = timerData.fecha;
-                item.hora = timerData.hora;
-                item.recordatorios = [timerData.hora];
-                item.timerTargetAt = timerData.targetAt;
-                item.timerMinutes = timerData.minutes;
-            }
+            timerData = _editRecordatorioDataFromTarget(window._editRecordatorioTimerTargetAt, window._editRecordatorioTimerMinutes || 1);
+            if (timerData) timerData.seconds = window._editRecordatorioTimerSegundos || timerData.minutes * 60;
+        } else if ((window._editRecordatorioTimerSegundos || 0) > 0
+                && typeof _agendaBuildReminderTimerDataSegundos === 'function') {
+            timerData = _agendaBuildReminderTimerDataSegundos(window._editRecordatorioTimerSegundos);
+        }
+        if (timerData) {
+            item.fecha = timerData.fecha;
+            item.hora = timerData.hora;
+            item.recordatorios = [timerData.hora];
+            item.timerTargetAt = timerData.targetAt;
+            item.timerMinutes = timerData.minutes;
+            item.timerSeconds = timerData.seconds;
         } else {
             delete item.fecha;
             delete item.hora;
             delete item.recordatorios;
             delete item.timerTargetAt;
             delete item.timerMinutes;
+            delete item.timerSeconds;
         }
     } else {
         item.subitems = window._editTareaSubitems.length ? window._editTareaSubitems : undefined;
@@ -350,6 +374,19 @@ function guardarEditarTarea() {
     cerrarEditarTarea();
     if (typeof renderDiario === 'function') renderDiario();
     if (typeof renderTareasSection === 'function') renderTareasSection();
-    if (typeof _mostrarToast === 'function') _mostrarToast('check_circle','#10b981', item.esRecordatorio ? 'Recordatorio actualizado' : 'Cambios guardados');
+    if (typeof _mostrarToast === 'function') {
+        var mensaje = 'Cambios guardados';
+        if (item.esRecordatorio) {
+            if (item.timerTargetAt && new Date(item.timerTargetAt).getTime() > Date.now()) {
+                var objetivo = new Date(item.timerTargetAt);
+                var hoy = new Date();
+                var mismoDia = objetivo.getFullYear() === hoy.getFullYear() && objetivo.getMonth() === hoy.getMonth() && objetivo.getDate() === hoy.getDate();
+                mensaje = 'Recordatorio guardado · aviso ' + (mismoDia ? 'a las ' : 'el ' + String(objetivo.getDate()).padStart(2, '0') + '/' + String(objetivo.getMonth() + 1).padStart(2, '0') + ' a las ') + (item.hora || '');
+            } else {
+                mensaje = 'Recordatorio guardado sin aviso';
+            }
+        }
+        _mostrarToast('check_circle','#10b981', mensaje);
+    }
 }
 

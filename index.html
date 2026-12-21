@@ -7484,7 +7484,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261219-confeti-sin-competencia1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261221-recordatorios-contador1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7783,14 +7783,10 @@
                         style="padding:14px;border-radius:16px;background:rgba(8,47,73,0.28);border:1px solid rgba(34,211,238,0.16);">
                         <div id="editRecordatorioTimerChips"
                             style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>
-                        <div style="display:flex;gap:8px;align-items:center;">
-                            <input id="editRecordatorioTimerCustom" type="number" min="1" max="10080"
-                                placeholder="Minutos"
-                                style="flex:1;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:12px;color:#f1f5f9;font-size:13px;font-weight:600;padding:10px 12px;outline:none;box-sizing:border-box;">
-                            <button type="button" onclick="editRecordatorioAplicarTimerCustom()"
-                                style="height:38px;padding:0 14px;border-radius:12px;background:rgba(34,211,238,0.14);border:1px solid rgba(34,211,238,0.28);color:#67e8f9;font-size:12px;font-weight:800;cursor:pointer;">Aplicar</button>
+                        <div id="editRecordatorioRuedas"></div>
+                        <div style="display:flex;justify-content:flex-end;margin-top:4px;">
                             <button type="button" onclick="editRecordatorioClearTimer()"
-                                style="height:38px;padding:0 12px;border-radius:12px;background:transparent;border:1px solid rgba(71,85,105,0.45);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">Quitar</button>
+                                style="height:32px;padding:0 12px;border-radius:12px;background:transparent;border:1px solid rgba(71,85,105,0.45);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">Quitar</button>
                         </div>
                         <div id="editRecordatorioTimerSummary"
                             style="margin-top:10px;color:#64748b;font-size:12px;font-weight:700;">Sin timer</div>
@@ -7804,7 +7800,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261210-cache1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-recordatorios-contador1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261210-cache1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
@@ -7965,11 +7961,11 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261218-privacidad-sesion1"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261221-recordatorios-contador1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261218-logo-redondo2"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261221-recordatorios-contador1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
