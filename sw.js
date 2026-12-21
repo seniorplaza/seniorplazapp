@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261221-recordatorios-contador1';
+const VERSION = '20261221-recordatorios-contador2';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -68,11 +68,11 @@ const SHELL = [
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-sin-toast1',
     'js/features/nutricion/nutricion-core-modales-registros.js?v=20261218-logo-redondo2',
-    'js/features/agenda/agenda-core-flujos.js?v=20261221-recordatorios-contador1',
+    'js/features/agenda/agenda-core-flujos.js?v=20261221-recordatorios-contador2',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
     'js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1',
     'js/features/agenda/agenda-calendario-selector.js?v=20261210-cache1',
-    'js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-recordatorios-contador1',
+    'js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-recordatorios-contador2',
     'js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261210-cache1',
     'js/core/medallas-carrusel-interacciones.js?v=20261210-cache1',
     'js/core/gym-miniatura-selector.js?v=20261210-cache1',
@@ -84,8 +84,8 @@ const SHELL = [
     'js/core/cloudinary-lazy-loading.js?v=20261210-cache1',
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
-    'js/core/notifications-agenda.js?v=20261221-recordatorios-contador1',
-    'js/core/supabase-sync.js?v=20261221-recordatorios-contador1',
+    'js/core/notifications-agenda.js?v=20261221-recordatorios-contador2',
+    'js/core/supabase-sync.js?v=20261221-recordatorios-contador2',
     'js/features/horario/horario-laboral.js?v=20261218-privacidad-sesion1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',
