@@ -57,22 +57,39 @@ function _renderEditRecordatorioTimerUI() {
     var chips = document.getElementById('editRecordatorioTimerChips');
     var summary = document.getElementById('editRecordatorioTimerSummary');
     var presets = [10, 30, 60, 120];
+    var segundos = window._editRecordatorioTimerSegundos || 0;
     if (chips) {
-        chips.innerHTML = presets.map(function (mins) {
-            var active = mins * 60 === (window._editRecordatorioTimerSegundos || 0);
-            return '<button type="button" onclick="editRecordatorioSetTimer(' + mins + ')" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid ' + (active ? 'rgba(34,211,238,0.7)' : 'rgba(71,85,105,0.45)') + ';background:' + (active ? 'rgba(34,211,238,0.14)' : 'rgba(15,23,42,0.72)') + ';color:' + (active ? '#67e8f9' : '#94a3b8') + ';font-size:12px;font-weight:700;cursor:pointer;box-shadow:' + (active ? '0 0 0 3px rgba(34,211,238,0.12)' : 'none') + ';">' + (mins >= 60 ? (mins / 60) + ' hora' + (mins > 60 ? 's' : '') : mins + ' min') + '</button>';
-        }).join('');
+        // Chips construidos una sola vez: antes se reescribía el
+        // innerHTML en cada cambio de valor de las ruedas al deslizar.
+        if (!chips._timerChips) {
+            chips.innerHTML = presets.map(function (mins) {
+                return '<button type="button" data-edit-timer-chip="' + mins + '" onclick="editRecordatorioSetTimer(' + mins + ')" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(71,85,105,0.45);background:rgba(15,23,42,0.72);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;box-shadow:none;">' + (mins >= 60 ? (mins / 60) + ' hora' + (mins > 60 ? 's' : '') : mins + ' min') + '</button>';
+            }).join('');
+            chips._timerChips = chips.querySelectorAll('[data-edit-timer-chip]');
+        }
+        chips._timerChips.forEach(function (chip) {
+            var mins = parseInt(chip.getAttribute('data-edit-timer-chip') || '0', 10);
+            var active = mins * 60 === segundos;
+            if (chip._timerActivo === active) return;
+            chip._timerActivo = active;
+            chip.style.borderColor = active ? 'rgba(34,211,238,0.7)' : 'rgba(71,85,105,0.45)';
+            chip.style.background = active ? 'rgba(34,211,238,0.14)' : 'rgba(15,23,42,0.72)';
+            chip.style.color = active ? '#67e8f9' : '#94a3b8';
+            chip.style.boxShadow = active ? '0 0 0 3px rgba(34,211,238,0.12)' : 'none';
+        });
     }
     if (summary) {
-        var segundos = window._editRecordatorioTimerSegundos || 0;
+        var texto, color;
         if (segundos > 0 && typeof _agendaBuildReminderTimerDataSegundos === 'function') {
             var data = _agendaBuildReminderTimerDataSegundos(segundos);
-            summary.textContent = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
-            summary.style.color = '#67e8f9';
+            texto = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
+            color = '#67e8f9';
         } else {
-            summary.textContent = 'Sin timer';
-            summary.style.color = '#64748b';
+            texto = 'Sin timer';
+            color = '#64748b';
         }
+        if (summary.textContent !== texto) summary.textContent = texto;
+        if (summary.style.color !== color) summary.style.color = color;
     }
 }
 
