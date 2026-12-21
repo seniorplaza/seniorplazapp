@@ -670,64 +670,8 @@
         }, 250);
     }
 
-    // Recordatorio vencido que nunca saltó (o no consta entregado):
-    // se muestra una sola vez como aviso perdido al abrir/volver,
-    // en vez de descartarlo en silencio.
-    var LS_VENCIDOS = '_recordatoriosVencidosMostrados';
-    var _revisandoVencidos = false;
-
-    async function _revisarRecordatoriosVencidos() {
-        if (_revisandoVencidos) return;
-        if (!window._sesionConfirmada || !window.agendaData) return;
-        _revisandoVencidos = true;
-        try {
-            var ahora = Date.now();
-            var mostrados = [];
-            try { mostrados = JSON.parse(localStorage.getItem(LS_VENCIDOS) || '[]'); } catch (e) {}
-            var candidatos = (window.agendaData.tareas || []).filter(function (t) {
-                if (!t.esRecordatorio || t.completada) return false;
-                var target = _parseReminderTimerTarget(t);
-                if (!target) return false;
-                var ms = target.getTime();
-                if (ms > ahora || ahora - ms > 7 * 86400000) return false;
-                return mostrados.indexOf(t.id + '_' + ms) === -1;
-            });
-            if (!candidatos.length) return;
-            // Si la notificación consta entregada en la sombra, no es
-            // un aviso perdido: se marca como visto sin decir nada.
-            var entregados = Object.create(null);
-            try {
-                var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
-                if (ln && ln.getDeliveredNotifications) {
-                    var res = await ln.getDeliveredNotifications();
-                    ((res && res.notifications) || []).forEach(function (n) { entregados[n.id] = true; });
-                }
-            } catch (e) {}
-            var perdidos = candidatos.filter(function (t) {
-                var target = _parseReminderTimerTarget(t);
-                return !entregados[_hashId('tarea_timer_' + t.id + '_' + target.getTime())];
-            });
-            candidatos.forEach(function (t) {
-                var target = _parseReminderTimerTarget(t);
-                mostrados.push(t.id + '_' + target.getTime());
-            });
-            try { localStorage.setItem(LS_VENCIDOS, JSON.stringify(mostrados.slice(-50))); } catch (e) {}
-            if (perdidos.length && typeof _mostrarToast === 'function') {
-                perdidos.sort(function (a, b) {
-                    return _parseReminderTimerTarget(b).getTime() - _parseReminderTimerTarget(a).getTime();
-                });
-                var t = perdidos[0];
-                var target = _parseReminderTimerTarget(t);
-                var hora = _padTime(target.getHours(), target.getMinutes());
-                _mostrarToast('notifications_off', '#f59e0b',
-                    'Recordatorio vencido sin aviso: ' + (t.nombre || 'Recordatorio') + ' (era a las ' + hora + ')');
-            }
-        } catch (e) {
-            console.warn('[NotifAgenda] vencidos:', e);
-        } finally {
-            _revisandoVencidos = false;
-        }
-    }
+    // Sin avisos internos de recordatorio vencido (decisión de
+    // David 2026-12-21): solo la notificación nativa al llegar a cero.
     window._notifLogradoNativo = function (tipo, itemId) {
         try {
             var data = window.agendaData;
@@ -910,7 +854,7 @@
         _guardarIds([]);
     };
     document.addEventListener('seniorplazapp:sesion-confirmada', function () {
-        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); _revisarRecordatoriosVencidos(); });
+        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); });
     else window._cancelarNotificacionesSesion();
     });
     document.addEventListener('seniorplazapp:sesion-cerrada', function () {
@@ -928,7 +872,7 @@
 
     document.addEventListener('resume', function () {
         programarNotificacionesAgenda();
-        _revisarRecordatoriosVencidos();
+       
     });
 
     // Volver a primer plano (Capacitor): reprogramar y revisar vencidos.
@@ -938,7 +882,7 @@
             appPlugin.addListener('appStateChange', function (estado) {
                 if (estado && estado.isActive) {
                     programarNotificacionesAgenda();
-                    _revisarRecordatoriosVencidos();
+                   
                 }
             });
         }
@@ -948,7 +892,7 @@
     // en la web del PC): reprogramar con lo recién aplicado.
     document.addEventListener('seniorplazapp:datos-sync-aplicados', function () {
         programarNotificacionesAgenda();
-        _revisarRecordatoriosVencidos();
+       
     });
 
     window._notifAgendaInternals = {
@@ -956,7 +900,6 @@
         build: _buildNotifsNative,
         seleccionar: _seleccionarNotifs,
         sincronizarContador: _sincronizarContador,
-        revisarVencidos: _revisarRecordatoriosVencidos,
         stats: _stats,
         estado: function () {
             return {

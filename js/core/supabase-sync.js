@@ -43,6 +43,10 @@
     let syncLightState = 'unknown';
     let etapaSync = '';
     let reintentosRedSync = 0;
+    // Preparación de subida cacheada por hash local: si un reintento
+    // por fallo de red no cambió nada en local, no se repite
+    // serializar/preparar partes (trabajo pesado) en cada intento.
+    let _prepSubidaCache = null;
     let syncLightTimer = null;
     const SYNC_LIGHT_LABELS = {
         unknown: 'Sincronización: comprobando',
@@ -2654,8 +2658,8 @@
     // snapshot.__sp_inline_v1 como gzip en base64, y el receptor las
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
-    const INLINE_MAX_GZ = 393216;       // 384 KB gzip por parte
-    const INLINE_PRESUPUESTO_B64 = 983040; // 960 KB base64 en la fila
+    const INLINE_MAX_GZ = 786432;       // 768 KB gzip por parte (agendaData ~411 KB incluido)
+    const INLINE_PRESUPUESTO_B64 = 1835008; // 1,75 MB base64 en la fila
     function bytesABase64(bytes) {
         var binario = '';
         for (var i = 0; i < bytes.length; i += 0x8000) {
@@ -2683,13 +2687,18 @@
         var totalBytes = 0;
         // Hash de cada parte en paralelo (antes en serie: la suma de
         // todos los SHA-256 del snapshot en cada subida).
-        var preparadas = await Promise.all(claves.map(async function (clave) {
+        var preparadas = [];
+        for (var pi = 0; pi < claves.length; pi++) {
+            var clave = claves[pi];
             var valor = cloudSnapshot[clave] === undefined ? null : cloudSnapshot[clave];
             var texto = JSON.stringify(valor);
             var hash = await sha256HexFromText(texto);
-            return { clave: clave, hash: hash,
-                bytes: new TextEncoder().encode(texto).length };
-        }));
+            preparadas.push({ clave: clave, hash: hash,
+                bytes: new TextEncoder().encode(texto).length });
+            // Ceder el hilo entre partes: preparar la subida nunca
+            // debe congelar la app (ANR en Gimnasio con sync fallando).
+            await esperarSync(0);
+        }
         preparadas.forEach(function (preparada) {
             totalBytes += preparada.bytes;
             parts[preparada.clave] = {
@@ -2794,10 +2803,14 @@
     async function valorLocalEsParte(valorLocal, parte) {
         if (!parte || !parte.h) return false;
         try {
-            if (await sha256HexFromText(JSON.stringify(
-                valorLocal === undefined ? null : valorLocal)) === parte.h) return true;
-            var clon = JSON.parse(JSON.stringify(
-                valorLocal === undefined ? null : valorLocal));
+            var textoLocal = JSON.stringify(
+                valorLocal === undefined ? null : valorLocal);
+            if (await sha256HexFromText(textoLocal) === parte.h) return true;
+            // Sin fotos data: grandes no hay ref que sustituir: no
+            // clonar la parte entera en cada comprobación.
+            if (textoLocal.indexOf('data:') === -1 ||
+                textoLocal.length < 300000) return false;
+            var clon = JSON.parse(textoLocal);
             var pila = [clon];
             var cambio = false;
             while (pila.length) {
@@ -3525,8 +3538,17 @@
             }
 
             etapaSync = 'preparar la copia';
-            let cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
-            let infoPartes = await prepararPartes(cloudSnapshot);
+            let cloudSnapshot, infoPartes;
+            if (_prepSubidaCache && localHash &&
+                _prepSubidaCache.localHash === localHash) {
+                cloudSnapshot = _prepSubidaCache.cloudSnapshot;
+                infoPartes = _prepSubidaCache.infoPartes;
+            } else {
+                cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
+                infoPartes = await prepararPartes(cloudSnapshot);
+                _prepSubidaCache = { localHash: localHash,
+                    cloudSnapshot: cloudSnapshot, infoPartes: infoPartes };
+            }
             let cloudHash = infoPartes.hash;
             let localCount = contarContenido(localSnapshot);
 
@@ -3668,6 +3690,9 @@
                         cloudSnapshot = await serializeSnapshotForCloud(
                             localSnapshot, activeUser.id);
                         infoPartes = await prepararPartes(cloudSnapshot);
+                        _prepSubidaCache = { localHash: localHash,
+                            cloudSnapshot: cloudSnapshot,
+                            infoPartes: infoPartes };
                         cloudHash = infoPartes.hash;
                         localCount = contarContenido(localSnapshot);
                     }
@@ -3829,9 +3854,14 @@
         } catch (error) {
             pendingLocalSync = true;
             setSyncLight('error');
-            if (esErrorRedTransitorio(error) && reintentosRedSync < 6) {
+            if (esErrorRedTransitorio(error) && reintentosRedSync < 8) {
                 reintentosRedSync += 1;
-                var espera = Math.min(60000, 15000 * reintentosRedSync);
+                // Backoff de verdad (30 s → 5 min): reintentar cada
+                // 15-45 s repitiendo descarga/fusión saturaba la
+                // conexión y el hilo (ANR). Datos locales intactos.
+                var espera = Math.min(300000,
+                    30000 * Math.pow(2, reintentosRedSync - 1));
+                recepcionNoAntesDe = Date.now() + espera;
                 setStatus('error', 'No pude subir los datos',
                     friendlyErrorMessage(error) +
                     ' Reintento automatico en ' + Math.round(espera / 1000) + ' s.');
