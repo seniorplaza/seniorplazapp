@@ -667,6 +667,13 @@
             } catch (error) {
             }
         }
+        // Avisar a quien dependa de los datos recién aplicados (p. ej.
+        // reprogramar notificaciones de agenda en la APK). No toca
+        // datos ni sync: solo notifica que la recepción terminó.
+        try {
+            document.dispatchEvent(new CustomEvent('seniorplazapp:datos-sync-aplicados'));
+        } catch (error) {
+        }
     }
 
     async function sha256HexFromBytes(bytes) {

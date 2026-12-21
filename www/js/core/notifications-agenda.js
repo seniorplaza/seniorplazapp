@@ -1,4 +1,4 @@
-﻿/**
+/**
  * notifications-agenda.js
  * Programa notificaciones locales (Android) usando AlarmManager nativo
  * a través de AndroidNotificador.agendarNotificaciones().
@@ -195,6 +195,8 @@
                     fotoUrl:    fotoUrl,
                     fotoBase64: fotoBase64,
                     horaOriginal: _padTime(timerTarget.getHours(), timerTarget.getMinutes()),
+                    puntual: true,
+                    esRecordatorio: !!t.esRecordatorio,
                     timestamp: timerTarget.getTime()
                 });
                 return;
@@ -222,6 +224,8 @@
                     fotoUrl:    fotoUrl,
                     fotoBase64: fotoBase64,
                     horaOriginal: _padTime(hm.hour, hm.minute),
+                    puntual: true,
+                    esRecordatorio: !!t.esRecordatorio,
                     timestamp: dt.getTime()
                 });
             });
@@ -268,6 +272,7 @@
                         fotoUrl:    fotoUrl,
                         fotoBase64: fotoBase64,
                         horaOriginal: _padTime(hm.hour, hm.minute),
+                        puntual: false,
                         timestamp: dt.getTime()
                     });
                 });
@@ -289,37 +294,113 @@
         try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; }
     }
 
+    // Cupo de 200: primero la próxima ocurrencia de cada recurrente
+    // (el hábito de las 10:00 nunca queda fuera), después los
+    // recordatorios/tareas puntuales por fecha, y el resto de
+    // ocurrencias recurrentes hasta llenar.
+    function _seleccionarNotifs(notifs) {
+        var ordenadas = notifs.slice().sort(function (a, b) { return a.timestamp - b.timestamp; });
+        var puntuales = ordenadas.filter(function (n) { return n.puntual; });
+        var recurrentes = ordenadas.filter(function (n) { return !n.puntual; });
+        var vistos = Object.create(null);
+        var reservadas = [];
+        var restoRecurrentes = [];
+        recurrentes.forEach(function (n) {
+            if (!vistos[n.itemId]) { vistos[n.itemId] = true; reservadas.push(n); }
+            else restoRecurrentes.push(n);
+        });
+        return reservadas.concat(puntuales, restoRecurrentes).slice(0, 200);
+    }
+
+    var _permisoOk = false;
+    var _canalOk = false;
+    var _exactaComprobada = false;
+
+    async function _prepararPlugin(ln) {
+        if (!_permisoOk) {
+            try {
+                var perm = await ln.requestPermissions();
+                if (perm && perm.display && perm.display !== 'granted') return false;
+                _permisoOk = true;
+            } catch (e) { /* si falla la comprobación, se intenta programar igual */ }
+        }
+        if (!_canalOk) {
+            try {
+                if (ln.createChannel) await ln.createChannel({
+                    id: 'agenda', name: 'Tareas y recordatorios',
+                    description: 'Avisos de tareas, habitos y recordatorios',
+                    importance: 5, visibility: 1, vibration: true
+                });
+                _canalOk = true;
+            } catch (e) {}
+        }
+        if (!_exactaComprobada) {
+            _exactaComprobada = true;
+            try {
+                if (ln.checkExactNotificationSetting) {
+                    var exact = await ln.checkExactNotificationSetting();
+                    if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted' && ln.requestExactNotificationSetting) {
+                        await ln.requestExactNotificationSetting();
+                    }
+                }
+            } catch (e) {}
+        }
+        return true;
+    }
+
+    // Contador nativo en la barra de estado: un solo contador, el
+    // aviso más próximo. Si es un recordatorio con temporizador
+    // puntual se ve desde que se crea (como el temporizador nativo,
+    // aunque falten 83 min); si es de calendario o recurrente
+    // (hábito), solo en su última hora para no tener pastilla todo
+    // el día. Sin plugin (web/APK antigua), nada.
+    function _sincronizarContador() {
+        try {
+            var contador = Capacitor.Plugins && Capacitor.Plugins.ContadorRecordatorio;
+            if (!contador) return;
+            if (!window._sesionConfirmada || !window.agendaData) {
+                if (contador.cancelar) contador.cancelar();
+                return;
+            }
+            var ahora = Date.now();
+            var candidatos = _buildNotifsNative(window.agendaData)
+                .filter(function (n) { return n.timestamp > ahora; })
+                .sort(function (a, b) { return a.timestamp - b.timestamp; });
+            var proximo = candidatos[0] || null;
+            var siguiente = null;
+            for (var i = 1; i < candidatos.length; i++) {
+                if (candidatos[i].itemId !== (proximo && proximo.itemId)) { siguiente = candidatos[i]; break; }
+            }
+            if (proximo && contador.programar) {
+                contador.programar({
+                    titulo: proximo.titulo || 'Recordatorio',
+                    cuerpo: proximo.cuerpo || '',
+                    objetivo: proximo.timestamp,
+                    desdeCreacion: !!(proximo.puntual && proximo.esRecordatorio),
+                    siguienteTitulo: siguiente ? (siguiente.titulo || 'Recordatorio') : '',
+                    siguienteCuerpo: siguiente ? (siguiente.cuerpo || '') : '',
+                    siguienteObjetivo: siguiente ? siguiente.timestamp : 0,
+                    siguienteDesdeCreacion: siguiente ? !!(siguiente.puntual && siguiente.esRecordatorio) : false
+                });
+            } else if (contador.cancelar) {
+                contador.cancelar();
+            }
+        } catch (e) { console.warn('[NotifAgenda] contador:', e); }
+    }
+
     async function _programarConPlugin(notifs, prevIds) {
         // APK Capacitor nueva: no existe el puente AndroidNotificador de
         // la app original; se programa con @capacitor/local-notifications.
         var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
         if (!ln) return;
-        try {
-            var perm = await ln.requestPermissions();
-            if (perm && perm.display && perm.display !== 'granted') return;
-        } catch (e) {}
-        try {
-            if (ln.createChannel) await ln.createChannel({
-                id: 'agenda', name: 'Tareas y recordatorios',
-                description: 'Avisos de tareas, habitos y recordatorios',
-                importance: 5, visibility: 1, vibration: true
-            });
-        } catch (e) {}
-        try {
-            if (ln.checkExactNotificationSetting) {
-                var exact = await ln.checkExactNotificationSetting();
-                if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted' && ln.requestExactNotificationSetting) {
-                    await ln.requestExactNotificationSetting();
-                }
-            }
-        } catch (e) {}
-        if (prevIds.length && ln.cancel) {
-            try { await ln.cancel({ notifications: prevIds.map(function (id) { return { id: id }; }) }); } catch (e) {}
-        }
-        if (!notifs.length) return;
-        var ordenadas = notifs.slice().sort(function (a, b) { return a.timestamp - b.timestamp; }).slice(0, 200);
-        await ln.schedule({
-            notifications: ordenadas.map(function (n) {
+        if (!(await _prepararPlugin(ln))) return;
+        var seleccionadas = _seleccionarNotifs(notifs);
+        var nuevosIds = seleccionadas.map(function (n) { return n.id; });
+        if (seleccionadas.length) {
+            // Programar primero el lote nuevo y cancelar después solo
+            // los ids que ya no están: si el lote falla, los avisos
+            // anteriores siguen vivos en vez de quedarse a cero.
+            var aProgramar = seleccionadas.map(function (n) {
                 return {
                     id: n.id,
                     title: n.titulo,
@@ -328,31 +409,124 @@
                     schedule: { at: new Date(n.timestamp), allowWhileIdle: true },
                     extra: { tipo: n.tipo, itemId: n.itemId }
                 };
-            })
-        });
-        _guardarIds(ordenadas.map(function (n) { return n.id; }));
+            });
+            await ln.schedule({ notifications: aProgramar });
+            // Verificación: los puntuales deben constar como pendientes;
+            // si falta alguno, se reintenta solo ese.
+            try {
+                if (ln.getPending) {
+                    var pendientes = await ln.getPending();
+                    var idsPendientes = Object.create(null);
+                    ((pendientes && pendientes.notifications) || []).forEach(function (n) { idsPendientes[n.id] = true; });
+                    var faltan = aProgramar.filter(function (n, i) {
+                        return seleccionadas[i].puntual && !idsPendientes[n.id];
+                    });
+                    if (faltan.length) await ln.schedule({ notifications: faltan });
+                }
+            } catch (e) {}
+        }
+        var aCancelar = prevIds.filter(function (id) { return nuevosIds.indexOf(id) === -1; });
+        if (aCancelar.length && ln.cancel) {
+            try { await ln.cancel({ notifications: aCancelar.map(function (id) { return { id: id }; }) }); } catch (e) {}
+        }
+        _guardarIds(nuevosIds);
+    }
+
+    // Reprogramaciones serializadas: una en curso y, si llegan más
+    // mientras tanto, una sola repetición con los datos más recientes.
+    // Así dos guardados seguidos no se cancelan los avisos entre sí.
+    var _programando = false;
+    var _reprogramarPendiente = false;
+
+    async function _programarSerializado() {
+        if (_programando) { _reprogramarPendiente = true; return; }
+        _programando = true;
+        try {
+            do {
+                _reprogramarPendiente = false;
+                if (!window._sesionConfirmada || !window.agendaData) break;
+                var android = _getAndroid();
+                var prevIds = _getIds();
+                var notifs = _buildNotifsNative(window.agendaData);
+                if (android) {
+                    if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
+                    _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
+                    if (notifs.length) android.agendarNotificaciones(JSON.stringify(notifs));
+                } else {
+                    await _programarConPlugin(notifs, prevIds);
+                }
+                _sincronizarContador();
+            } while (_reprogramarPendiente);
+        } catch (e) {
+            console.warn('[NotifAgenda] programar:', e);
+        } finally {
+            _programando = false;
+        }
     }
 
     function programarNotificacionesAgenda() {
         if (!window._sesionConfirmada || !window.agendaData) return;
-        try {
-            var android = _getAndroid();
-            var prevIds = _getIds();
-            var notifs = _buildNotifsNative(window.agendaData);
-            if (android) {
-                if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
-                _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
-                if (notifs.length) android.agendarNotificaciones(JSON.stringify(notifs));
-            } else {
-                _programarConPlugin(notifs, prevIds).catch(function (e) {
-                    console.warn('[NotifAgenda] plugin:', e);
-                });
-            }
-        } catch (e) {
-            console.warn('[NotifAgenda] programar:', e);
-        }
+        _programarSerializado();
     }
 
+    // Recordatorio vencido que nunca saltó (o no consta entregado):
+    // se muestra una sola vez como aviso perdido al abrir/volver,
+    // en vez de descartarlo en silencio.
+    var LS_VENCIDOS = '_recordatoriosVencidosMostrados';
+    var _revisandoVencidos = false;
+
+    async function _revisarRecordatoriosVencidos() {
+        if (_revisandoVencidos) return;
+        if (!window._sesionConfirmada || !window.agendaData) return;
+        _revisandoVencidos = true;
+        try {
+            var ahora = Date.now();
+            var mostrados = [];
+            try { mostrados = JSON.parse(localStorage.getItem(LS_VENCIDOS) || '[]'); } catch (e) {}
+            var candidatos = (window.agendaData.tareas || []).filter(function (t) {
+                if (!t.esRecordatorio || t.completada) return false;
+                var target = _parseReminderTimerTarget(t);
+                if (!target) return false;
+                var ms = target.getTime();
+                if (ms > ahora || ahora - ms > 7 * 86400000) return false;
+                return mostrados.indexOf(t.id + '_' + ms) === -1;
+            });
+            if (!candidatos.length) return;
+            // Si la notificación consta entregada en la sombra, no es
+            // un aviso perdido: se marca como visto sin decir nada.
+            var entregados = Object.create(null);
+            try {
+                var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+                if (ln && ln.getDeliveredNotifications) {
+                    var res = await ln.getDeliveredNotifications();
+                    ((res && res.notifications) || []).forEach(function (n) { entregados[n.id] = true; });
+                }
+            } catch (e) {}
+            var perdidos = candidatos.filter(function (t) {
+                var target = _parseReminderTimerTarget(t);
+                return !entregados[_hashId('tarea_timer_' + t.id + '_' + target.getTime())];
+            });
+            candidatos.forEach(function (t) {
+                var target = _parseReminderTimerTarget(t);
+                mostrados.push(t.id + '_' + target.getTime());
+            });
+            try { localStorage.setItem(LS_VENCIDOS, JSON.stringify(mostrados.slice(-50))); } catch (e) {}
+            if (perdidos.length && typeof _mostrarToast === 'function') {
+                perdidos.sort(function (a, b) {
+                    return _parseReminderTimerTarget(b).getTime() - _parseReminderTimerTarget(a).getTime();
+                });
+                var t = perdidos[0];
+                var target = _parseReminderTimerTarget(t);
+                var hora = _padTime(target.getHours(), target.getMinutes());
+                _mostrarToast('notifications_off', '#f59e0b',
+                    'Recordatorio vencido sin aviso: ' + (t.nombre || 'Recordatorio') + ' (era a las ' + hora + ')');
+            }
+        } catch (e) {
+            console.warn('[NotifAgenda] vencidos:', e);
+        } finally {
+            _revisandoVencidos = false;
+        }
+    }
     window._notifLogradoNativo = function (tipo, itemId) {
         try {
             var data = window.agendaData;
@@ -504,6 +678,12 @@
     window.programarNotificacionesAgenda = programarNotificacionesAgenda;
     window._cancelarNotificacionesSesion = async function () {
         var prevIds = _getIds();
+        _permisoOk = false;
+        _canalOk = false;
+        try {
+            var contador = Capacitor.Plugins && Capacitor.Plugins.ContadorRecordatorio;
+            if (contador && contador.cancelar) contador.cancelar();
+        } catch (e) {}
         try {
             var android = _getAndroid();
             if (android && prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
@@ -522,7 +702,7 @@
         _guardarIds([]);
     };
     document.addEventListener('seniorplazapp:sesion-confirmada', function () {
-        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); });
+        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); _revisarRecordatoriosVencidos(); });
     else window._cancelarNotificacionesSesion();
     });
     document.addEventListener('seniorplazapp:sesion-cerrada', function () {
@@ -532,11 +712,35 @@
     var _origGuardar = window.guardarAgendaData;
     window.guardarAgendaData = function () {
         if (typeof _origGuardar === 'function') _origGuardar.apply(this, arguments);
-        setTimeout(programarNotificacionesAgenda, 500);
+        // Inmediato, sin esperar 500 ms: si David crea un recordatorio
+        // y cierra la app enseguida, el aviso ya queda agendado. Las
+        // reprogramaciones van serializadas y se coalescen solas.
+        programarNotificacionesAgenda();
     };
 
     document.addEventListener('resume', function () {
-        setTimeout(programarNotificacionesAgenda, 1000);
+        programarNotificacionesAgenda();
+        _revisarRecordatoriosVencidos();
+    });
+
+    // Volver a primer plano (Capacitor): reprogramar y revisar vencidos.
+    try {
+        var appPlugin = Capacitor.Plugins && Capacitor.Plugins.App;
+        if (appPlugin && appPlugin.addListener) {
+            appPlugin.addListener('appStateChange', function (estado) {
+                if (estado && estado.isActive) {
+                    programarNotificacionesAgenda();
+                    _revisarRecordatoriosVencidos();
+                }
+            });
+        }
+    } catch (e) {}
+
+    // Datos recibidos por sincronización (p. ej. recordatorio creado
+    // en la web del PC): reprogramar con lo recién aplicado.
+    document.addEventListener('seniorplazapp:datos-sync-aplicados', function () {
+        programarNotificacionesAgenda();
+        _revisarRecordatoriosVencidos();
     });
 
     _pedirPermiso().then(function () { _esperarDataYProgramar(); });
