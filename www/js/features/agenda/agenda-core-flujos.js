@@ -431,7 +431,7 @@ function _ensureNuevoRecordatorioModal() {
     modal = document.createElement('div');
     modal.id = '_nuevoRecordatorioModal';
     modal.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.82);z-index:10026;align-items:center;justify-content:center;padding:18px;';
-    modal.innerHTML = `<div style="width:min(100%,460px);background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border:1px solid rgba(34,211,238,0.18);border-radius:28px;padding:24px 22px 22px;box-shadow:0 28px 80px rgba(0,0,0,0.55);">
+    modal.innerHTML = `<div style="width:min(100%,460px);background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border:1px solid rgba(34,211,238,0.18);border-radius:28px;padding:24px 22px 22px;box-shadow:0 28px 80px rgba(0,0,0,0.55);max-height:92dvh;overflow-y:auto;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
             <div style="display:flex;align-items:center;gap:12px;min-width:0;">
                 <div style="width:44px;height:44px;border-radius:14px;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -444,9 +444,7 @@ function _ensureNuevoRecordatorioModal() {
             </div>
             <button onclick="cerrarNuevoRecordatorio()" style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">close</span></button>
         </div>
-        <input id="_nuevoRecordatorioTitulo" type="text" rows="1" maxlength="80" placeholder="Titulo del recordatorio" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.2;padding:14px 16px;outline:none;box-sizing:border-box;margin-bottom:10px;">
-        <textarea id="_nuevoRecordatorioTexto" rows="5" maxlength="280" placeholder="Ej: Comprar pilas para el mando" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.45;padding:14px 16px;outline:none;box-sizing:border-box;resize:none;"></textarea>
-        <div style="margin-top:14px;padding:14px;border-radius:18px;background:rgba(8,47,73,0.28);border:1px solid rgba(34,211,238,0.16);">
+        <div style="margin-top:0;padding:14px;border-radius:18px;background:rgba(8,47,73,0.28);border:1px solid rgba(34,211,238,0.16);">
             <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;">Timer del recordatorio</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                 <button type="button" data-recordatorio-timer-chip="1" data-mins="10" onclick="nuevoRecordatorioSetTimer(10)" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(71,85,105,0.45);background:rgba(15,23,42,0.72);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">10 min</button>
@@ -460,6 +458,10 @@ function _ensureNuevoRecordatorioModal() {
             </div>
             <div id="_nuevoRecordatorioTimerSummary" style="margin-top:10px;color:#64748b;font-size:12px;font-weight:700;">Sin timer</div>
         </div>
+<div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:14px 0 8px;">Nombre</div>
+        <input id="_nuevoRecordatorioTitulo" type="text" rows="1" maxlength="80" placeholder="Nombre del recordatorio" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.2;padding:14px 16px;outline:none;box-sizing:border-box;margin-bottom:10px;">
+        <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:2px 0 8px;">Descripción <span style="color:#475569;font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</span></div>
+        <textarea id="_nuevoRecordatorioTexto" rows="3" maxlength="280" placeholder="Ej: Comprar pilas para el mando" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.45;padding:14px 16px;outline:none;box-sizing:border-box;resize:none;"></textarea>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;">
             <span style="color:#475569;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">Visible siempre en recordatorios</span>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -488,9 +490,8 @@ function abrirNuevoRecordatorio() {
         });
     _nuevoRecordatorioActualizarTimerUI();
     modal.style.display = 'flex';
-    setTimeout(function () {
-        if (inputTitulo) inputTitulo.focus();
-    }, 30);
+    // Sin autofocus: el teclado solo sale si David pulsa un campo.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function cerrarNuevoRecordatorio() {
     const modal = document.getElementById('_nuevoRecordatorioModal');
@@ -507,15 +508,16 @@ function guardarNuevoRecordatorio() {
         ? window._nuevoRecordatorioRuedas.getSegundos()
         : (window._nuevoRecordatorioTimerSegundos || 0);
     const timerData = segundosTimer > 0 ? _agendaBuildReminderTimerDataSegundos(segundosTimer) : null;
-    if (!titulo || !texto) {
-        const objetivo = !titulo ? inputTitulo : textarea;
-        if (objetivo) {
-            objetivo.focus();
-            objetivo.style.borderColor = '#ef4444';
+    if (!titulo) {
+        // Nombre obligatorio; la descripción es opcional y se puede
+        // guardar solo con nombre. Sin focus: no abrir el teclado.
+        if (inputTitulo) {
+            inputTitulo.style.borderColor = '#ef4444';
             setTimeout(function () {
-                objetivo.style.borderColor = 'rgba(34,211,238,0.16)';
+                inputTitulo.style.borderColor = 'rgba(34,211,238,0.16)';
             }, 1200);
         }
+        if (typeof _mostrarToast === 'function') _mostrarToast('error', '#ef4444', 'Pon un nombre al recordatorio');
         return;
     }
     const recordatorio = {

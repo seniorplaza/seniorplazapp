@@ -7484,7 +7484,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261221-fluidez-general1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261221-modal-recordatorio1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7573,15 +7573,15 @@
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:6px;">Categoría</label>
                 </div>
                 <!-- Nombre -->
-                <div style="margin-bottom:16px;">
+                <div style="margin-bottom:16px;" id="editTareaNombreWrap">
                     <label
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:6px;">Nombre</label>
                     <input id="editHabitoNombre" type="text"
                         style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(59,130,246,0.25);border-radius:12px;padding:12px 14px;color:white;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;">
                 </div>
                 <!-- Nota -->
-                <div style="margin-bottom:16px;">
-                    <label
+                <div style="margin-bottom:16px;" id="editTareaDescWrap">
+                    <label id="editTareaDescLabel"
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:6px;">Nota
                         <span style="color:#475569;font-weight:400;">(opcional)</span></label>
                     <textarea id="editHabitoDesc" rows="2" onkeydown="if(event.key==='Enter'){event.stopPropagation();}"
@@ -7800,7 +7800,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-fluidez-general1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-modal-recordatorio1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261210-cache1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>

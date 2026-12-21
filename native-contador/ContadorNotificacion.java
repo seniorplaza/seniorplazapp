@@ -178,11 +178,11 @@ public final class ContadorNotificacion {
         String cuerpo = p.getString(KEY_CUERPO, "");
         String hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(objetivo));
         long restanteMs = objetivo - ahora;
-        String texto = "Faltan " + formatoRestante(restanteMs) + " · te avisaré a las " + hora;
+        String texto = "Faltan " + formatoRestante(restanteMs) + " · " + hora;
         if (cuerpo != null && !cuerpo.trim().isEmpty()
                 && !cuerpo.trim().equalsIgnoreCase(titulo == null ? "" : titulo.trim())) {
             texto = cuerpo.trim() + " · faltan " + formatoRestante(restanteMs)
-                    + " · te avisaré a las " + hora;
+                    + " · " + hora;
         }
 
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
