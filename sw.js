@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261221-fluidez-general1';
+const VERSION = '20261221-modal-recordatorio1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -68,11 +68,11 @@ const SHELL = [
     'js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261210-cache1',
     'css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-sin-toast1',
     'js/features/nutricion/nutricion-core-modales-registros.js?v=20261218-logo-redondo2',
-    'js/features/agenda/agenda-core-flujos.js?v=20261221-fluidez-general1',
+    'js/features/agenda/agenda-core-flujos.js?v=20261221-modal-recordatorio1',
     'css/features/agenda/habitos-estadisticas-modal.css?v=20261210-cache1',
     'js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1',
     'js/features/agenda/agenda-calendario-selector.js?v=20261210-cache1',
-    'js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-fluidez-general1',
+    'js/features/agenda/agenda-edicion-tarea-modal.js?v=20261221-modal-recordatorio1',
     'js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261210-cache1',
     'js/core/medallas-carrusel-interacciones.js?v=20261210-cache1',
     'js/core/gym-miniatura-selector.js?v=20261210-cache1',

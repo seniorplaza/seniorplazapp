@@ -241,7 +241,25 @@ function abrirEditarTarea(id, tipo) {
         if (detail) detail.innerHTML = '';
     }
 
+    // Recordatorio: ruedas primero y nombre/descripción debajo, como
+    // al añadir. Para tarea/recurrente se restaura el orden de siempre.
+    var _nombreWrap = document.getElementById('editTareaNombreWrap');
+    var _descLabel = document.getElementById('editTareaDescLabel');
+    if (_descLabel) _descLabel.innerHTML = (esRecordatorio ? 'Descripción' : 'Nota')
+        + ' <span style="color:#475569;font-weight:400;">(opcional)</span>';
+    if (recordatorioTimerWrap && _nombreWrap && _nombreWrap.parentNode) {
+        if (esRecordatorio) {
+            _nombreWrap.parentNode.insertBefore(recordatorioTimerWrap, _nombreWrap);
+        } else {
+            var _guardarBtn = document.getElementById('editTareaGuardarBtn');
+            if (_guardarBtn && _guardarBtn.parentNode === _nombreWrap.parentNode) {
+                _nombreWrap.parentNode.insertBefore(recordatorioTimerWrap, _guardarBtn);
+            }
+        }
+    }
     document.getElementById('modalEditarTarea').style.display = 'flex';
+    // Sin autofocus: el teclado solo sale si David pulsa un campo.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 
 function cerrarEditarTarea() {
@@ -318,7 +336,15 @@ function guardarEditarTarea() {
     const item = arr.find(x => x.id === id);
     if (!item) return;
 
-    item.nombre = document.getElementById('editTareaNombre').value.trim() || item.nombre;
+    var _nombreVal = document.getElementById('editTareaNombre').value.trim();
+    if (item.esRecordatorio && !_nombreVal) {
+        var _nombreInput = document.getElementById('editTareaNombre');
+        _nombreInput.style.borderColor = '#ef4444';
+        setTimeout(function () { _nombreInput.style.borderColor = 'rgba(59,130,246,0.25)'; }, 1200);
+        if (typeof _mostrarToast === 'function') _mostrarToast('error', '#ef4444', 'Pon un nombre al recordatorio');
+        return;
+    }
+    item.nombre = _nombreVal || item.nombre;
     const notaVal = document.getElementById('editTareaDesc').value.trim();
     item.nota = notaVal;
     item.desc = notaVal;
