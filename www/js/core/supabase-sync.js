@@ -1866,6 +1866,27 @@
             safeStorageSet(CONFIG.assetFingerprintKey, JSON.stringify(mapa));
         } catch (e) {}
     }
+    // Referencia sbasset:// determinista sin depender de la cache
+    // de huellas: mismo path que construye la subida
+    // (userId/sha256-de-los-bytes.ext). Solo calcula, no sube nada;
+    // se usa para reconocer una parte remota confirmada aunque la
+    // cache local no exista (reinstalacion, limpieza, otra
+    // superficie). La reutilizacion sigue exigiendo hash exacto
+    // de la parte entera, asi que no puede pisar cambios web.
+    async function refDeterministaDataUrl(userId, dataUrl) {
+        if (!userId) return '';
+        var refHuella = refPorHuella(userId, dataUrl);
+        if (refHuella) return refHuella;
+        try {
+            var partes = dataUrlToParts(dataUrl);
+            var hash = await sha256HexFromBytes(partes.bytes);
+            if (!hash || hash.indexOf('fallback-') === 0) return '';
+            var ref = makeAssetRef(
+                userId + '/' + hash + '.' + partes.extension, partes.mime);
+            recordarHuella(userId, dataUrl, ref);
+            return ref;
+        } catch (e) { return ''; }
+    }
     async function uploadDataUrlAndGetRef(dataUrl, userId) {
         // Asset grande ya verificado en sesiones anteriores: ni
         // decodificar ni hashear megabytes otra vez en cada subida.
@@ -2045,6 +2066,90 @@
                 }, inicio, fin);
             }
         }
+        // Via nativa APK: CapacitorHttp directo, sin pasar por el
+        // fetch parcheado del WebView (la via que muere con Failed
+        // to fetch en el GET de Storage). Range 32 KB sobre el
+        // endpoint autenticado; el llamante verifica longitud y
+        // hash de la parte antes de aceptarla.
+        function bytesDesdeNativo(datos) {
+            if (!datos) return new Uint8Array(0);
+            if (datos instanceof ArrayBuffer) return new Uint8Array(datos);
+            if (ArrayBuffer.isView(datos)) {
+                return new Uint8Array(datos.buffer, datos.byteOffset,
+                    datos.byteLength);
+            }
+            if (typeof datos === 'string') {
+                var binario = atob(datos);
+                var salida = new Uint8Array(binario.length);
+                for (var i = 0; i < binario.length; i++) {
+                    salida[i] = binario.charCodeAt(i);
+                }
+                return salida;
+            }
+            if (typeof datos === 'object' && datos.data) {
+                return bytesDesdeNativo(datos.data);
+            }
+            return new Uint8Array(0);
+        }
+        async function trozoNativo(inicio, fin) {
+            var http = pluginCapacitor('CapacitorHttp');
+            if (!http || typeof http.request !== 'function') {
+                throw new Error('CapacitorHttp no disponible');
+            }
+            var sesion = await sesionLista();
+            if (!sesion || !sesion.access_token) {
+                throw new Error('Sesion cloud no disponible');
+            }
+            var url = CONFIG.supabaseUrl +
+                '/storage/v1/object/authenticated/' +
+                CONFIG.assetBucket + '/' + rutaStorageCodificada(path);
+            async function pedir(token) {
+                var resp = await http.request({
+                    url: url, method: 'GET',
+                    headers: { apikey: CONFIG.publishableKey,
+                        Authorization: 'Bearer ' + token,
+                        Range: 'bytes=' + inicio + '-' + fin },
+                    responseType: 'arraybuffer',
+                    connectTimeout: 15000, readTimeout: 30000
+                });
+                var cabeceras = resp.headers || {};
+                var rangoTexto = '';
+                Object.keys(cabeceras).forEach(function (k) {
+                    if (k.toLowerCase() === 'content-range') {
+                        rangoTexto = cabeceras[k];
+                    }
+                });
+                if (resp.status === 416) {
+                    var cr416 = parseContentRange(
+                        String(rangoTexto || '').replace(
+                            'bytes */', 'bytes 0-0/'));
+                    var e416 = new Error('Storage HTTP 416');
+                    e416.status = 416;
+                    e416.total = cr416 ? cr416.total : null;
+                    throw e416;
+                }
+                if (resp.status < 200 || resp.status >= 300) {
+                    var error = new Error('Storage HTTP ' + resp.status);
+                    error.status = resp.status;
+                    throw error;
+                }
+                return { bytes: bytesDesdeNativo(resp.data),
+                    status: resp.status,
+                    rango: parseContentRange(rangoTexto) };
+            }
+            try {
+                return await pedir(sesion.access_token);
+            } catch (error) {
+                if (!error || (error.status !== 401 &&
+                    error.status !== 403)) throw error;
+                var renovada = await sesionLista(true);
+                if (!renovada || !renovada.access_token ||
+                    renovada.access_token === sesion.access_token) {
+                    throw error;
+                }
+                return pedir(renovada.access_token);
+            }
+        }
         async function trozoFirmado(inicio, fin) {
             if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
             return pedirTrozoStorage(urlFirmada, {}, inicio, fin);
@@ -2093,10 +2198,28 @@
             var fin = inicio + TAMANO_TROZO_STORAGE - 1;
             if (total !== null) fin = Math.min(fin, total - 1);
             var resultado = null;
+            if (esNativoCapacitor()) {
+                try {
+                    resultado = await llamadaConReintentosRed(function () {
+                        return trozoNativo(inicio, fin);
+                    }, 3);
+                } catch (errorNativo) {
+                    ultimoError = errorNativo;
+                    if (errorNativo && errorNativo.status === 416 &&
+                        errorNativo.total !== null &&
+                        inicio >= errorNativo.total) {
+                        total = errorNativo.total;
+                        break;
+                    }
+                    resultado = null;
+                }
+            }
             try {
-                resultado = await llamadaConReintentosRed(function () {
-                    return trozoAutenticado(inicio, fin);
-                }, 4);
+                if (!resultado) {
+                    resultado = await llamadaConReintentosRed(function () {
+                        return trozoAutenticado(inicio, fin);
+                    }, 4);
+                }
             } catch (errorAutenticado) {
                 ultimoError = errorAutenticado;
                 if (errorAutenticado && errorAutenticado.status === 416 &&
@@ -2958,7 +3081,7 @@
                 textoLocal.length < 300000) return false;
             var clon = JSON.parse(textoLocal);
             var pila = [clon];
-            var cambio = false;
+            var tareasRef = [];
             while (pila.length) {
                 var actual = pila.pop();
                 if (!actual || typeof actual !== 'object') continue;
@@ -2968,11 +3091,24 @@
                 for (var i = 0; i < entradas.length; i++) {
                     var v = entradas[i][1];
                     if (isDataUrl(v) && v.length > 300000) {
-                        var ref = refPorHuella(activeUser.id, v);
-                        if (ref) { actual[entradas[i][0]] = ref; cambio = true; }
+                        tareasRef.push({ padre: actual,
+                            clave: entradas[i][0], valor: v });
                     } else if (v && typeof v === 'object') pila.push(v);
                 }
             }
+            if (!tareasRef.length || !activeUser) return false;
+            var refsPorValor = new Map();
+            var unicosRef = Array.from(new Set(
+                tareasRef.map(function (t) { return t.valor; })));
+            for (var u = 0; u < unicosRef.length; u++) {
+                refsPorValor.set(unicosRef[u],
+                    await refDeterministaDataUrl(activeUser.id, unicosRef[u]));
+            }
+            var cambio = false;
+            tareasRef.forEach(function (t) {
+                var ref = refsPorValor.get(t.valor);
+                if (ref) { t.padre[t.clave] = ref; cambio = true; }
+            });
             if (!cambio) return false;
             return await sha256HexFromText(JSON.stringify(clon)) === parte.h;
         } catch (e) { return false; }
@@ -3175,8 +3311,17 @@
             trabajadoresCompresion.push(trabajadorCompresion());
         }
         await Promise.all(trabajadoresCompresion);
+        // Tras las cambiadas, agendaData va antes que el resto
+        // aunque sea grande: es el cajon con Cartera/Contrasenas/
+        // Compra/Habitos y dejarla fuera del presupuesto perpetua
+        // la dependencia del GET de Storage en cada receptor. En
+        // sync parcial sigue excluida arriba (excluir), nunca con
+        // inline local bajo el hash remoto.
         candidatas.sort(function (a, b) {
             if (a.cambiada !== b.cambiada) return a.cambiada ? -1 : 1;
+            var agendaA = a.clave === 'agendaData' ? 0 : 1;
+            var agendaB = b.clave === 'agendaData' ? 0 : 1;
+            if (agendaA !== agendaB) return agendaA - agendaB;
             return a.gzLength - b.gzLength;
         });
         var inline = {};
