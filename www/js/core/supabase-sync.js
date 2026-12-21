@@ -2625,7 +2625,7 @@
             return Array.isArray(datos) ? (datos[0] || null) : datos;
         });
         if (fila && !(opciones && opciones.sinResolver)) {
-            fila = await resolverSnapshotFila(fila);
+            fila = await resolverSnapshotFila(fila, opciones);
         }
         return fila || null;
     }
@@ -2835,10 +2835,63 @@
     // es redundante (y es la via que falla en la red de David con
     // la parte agendaData antigua, aun sin inline). Si no coincide
     // devuelve undefined y se sigue por inline/Storage como antes.
+    // La parte remota es exactamente la ultima confirmada en ESTE
+    // dispositivo (mismo hash en meta.lastParts): su contenido ya
+    // esta incorporado en local/base aunque la representacion local
+    // difiera (fotos data: frente a sbasset:// en la parte), asi que
+    // el hash JSON del valor local puede no coincidir nunca con el
+    // de la parte. sync-anr2 solo reutilizaba si coincidia ese hash
+    // de valor, y en el caso de David no coincidia: seguia bajando
+    // agendaData de Storage y muriendo con Failed to fetch.
+    function parteConfirmadaSinCambios(clave, parte) {
+        if (!clave || !parte || !parte.h) return false;
+        var metaConfirmadas = loadMeta();
+        // En sync parcial lastParts apunta a la agenda remota aun
+        // sin fusionar: eso no es una parte confirmada.
+        if (clave === 'agendaData' &&
+            metaConfirmadas.agendaPendienteFusion &&
+            metaConfirmadas.agendaPendienteFusion.h === parte.h) {
+            return false;
+        }
+        var confirmadas = metaConfirmadas.lastParts;
+        return !!(confirmadas && confirmadas[clave] &&
+            confirmadas[clave].h === parte.h);
+    }
+    async function hashInfoPartes(info) {
+        var claves = Object.keys(info.parts).sort();
+        var compuesto = claves.map(function (k) {
+            return k + ':' + info.parts[k].h;
+        }).join('|');
+        return sha256HexFromText('sp-parts-v1|' + compuesto);
+    }
+    // Agenda remota que no se pudo descargar para fusionar: queda
+    // referenciada en el manifiesto (no se pisa con la local) y se
+    // reintenta espaciado. El resto de secciones sincroniza igual.
+    function agendaPendienteMeta() {
+        var pendiente = loadMeta().agendaPendienteFusion;
+        return pendiente && pendiente.h && pendiente.path
+            ? pendiente : null;
+    }
     async function valorReutilizableParte(clave, parte) {
         if (!parte || !parte.h || !parte.path) return undefined;
         if (cachePartesDescargadas.has(parte.path)) {
             return cachePartesDescargadas.get(parte.path);
+        }
+        if (parteConfirmadaSinCambios(clave, parte)) {
+            try {
+                var localConfirmado = await readCurrentLocalSnapshot();
+                if (localConfirmado &&
+                    Object.prototype.hasOwnProperty.call(localConfirmado, clave)) {
+                    return localConfirmado[clave];
+                }
+            } catch (e) {}
+            try {
+                var baseConfirmada = await leerBaseSync();
+                if (baseConfirmada &&
+                    Object.prototype.hasOwnProperty.call(baseConfirmada, clave)) {
+                    return baseConfirmada[clave];
+                }
+            } catch (e) {}
         }
         var candidatos = [];
         try {
@@ -2924,8 +2977,10 @@
             return await sha256HexFromText(JSON.stringify(clon)) === parte.h;
         } catch (e) { return false; }
     }
-    async function resolverSnapshotFila(fila) {
+    async function resolverSnapshotFila(fila, opciones) {
         if (!fila || !esManifiestoPartes(fila.snapshot)) return fila;
+        var tolerarAgenda = !(opciones && opciones.sinTolerarAgenda);
+        var sinConfirmadas = !!(opciones && opciones.sinReutilizarConfirmadas);
         var manifiesto = fila.snapshot.__sp_parts_v1;
         var parts = manifiesto.parts || {};
         var claves = Object.keys(parts);
@@ -2942,6 +2997,23 @@
             var fuentesReutilizables = [local, baseReutilizable];
             for (var r = 0; r < claves.length; r++) {
                 var kr = claves[r];
+                // Parte remota identica a la ultima confirmada aqui:
+                // local ya desciende de ella, no hay nada que bajar
+                // aunque su JSON local no hashee como la parte.
+                if (!sinConfirmadas &&
+                    parteConfirmadaSinCambios(kr, parts[kr])) {
+                    if (local && hasUsableSnapshot(local) &&
+                        Object.prototype.hasOwnProperty.call(local, kr)) {
+                        reutilizables[kr] = local[kr];
+                        continue;
+                    }
+                    if (baseReutilizable &&
+                        hasUsableSnapshot(baseReutilizable) &&
+                        Object.prototype.hasOwnProperty.call(baseReutilizable, kr)) {
+                        reutilizables[kr] = baseReutilizable[kr];
+                        continue;
+                    }
+                }
                 for (var f = 0; f < fuentesReutilizables.length; f++) {
                     var fuente = fuentesReutilizables[f];
                     if (fuente && hasUsableSnapshot(fuente) &&
@@ -2999,10 +3071,25 @@
         // Las partes pequenas llegan inline por PostgREST (abajo);
         // Storage queda para las grandes, sin competencia.
         var indice = 0;
+        var partesNoResueltas = {};
         async function trabajadorParte() {
             while (indice < pendientes.length) {
                 var clave = pendientes[indice++];
-                snapshot[clave] = await descargarParte(parts[clave], clave);
+                try {
+                    snapshot[clave] = await descargarParte(parts[clave], clave);
+                } catch (errorParte) {
+                    // Solo agendaData puede quedar pendiente sin
+                    // tumbar el resto: su parte remota se conserva
+                    // referenciada en el manifiesto y se fusiona
+                    // cuando la descarga responda. Cualquier otra
+                    // parte sigue abortando como antes.
+                    if (clave === 'agendaData' && tolerarAgenda &&
+                        esErrorRedTransitorio(errorParte)) {
+                        partesNoResueltas[clave] = parts[clave];
+                        continue;
+                    }
+                    throw errorParte;
+                }
             }
         }
         var trabajadores = [];
@@ -3014,7 +3101,9 @@
             snapshot: snapshot,
             _parts: parts,
             _formato: 'parts',
-            _contentCount: manifiesto.contentCount
+            _contentCount: manifiesto.contentCount,
+            _partesNoResueltas: Object.keys(partesNoResueltas).length
+                ? partesNoResueltas : null
         });
     }
     // Elige que partes viajan inline en la fila: primero las que
@@ -3023,8 +3112,16 @@
     // Asi un receptor atrasado tambien resuelve sin Storage las
     // partes pequenas que le faltan. Marca parte.inl=1 en el
     // manifiesto para que el receptor sepa que puede pedirlas.
-    async function construirInline(cloudSnapshot, info, cambiadas) {
-        var claves = Object.keys(info.parts);
+    async function construirInline(cloudSnapshot, info, cambiadas, excluir) {
+        var claves = Object.keys(info.parts).filter(function (k) {
+            return !(excluir && excluir[k]);
+        });
+        // Una parte excluida (agenda remota conservada en sync
+        // parcial) nunca lleva inline: el valor local no es el de
+        // esa parte y cachearlo bajo su hash lo envenenaria.
+        Object.keys(excluir || {}).forEach(function (k) {
+            if (info.parts[k]) delete info.parts[k].inl;
+        });
         var candidatas = [];
         var porComprimir = [];
         for (var i = 0; i < claves.length; i++) {
@@ -3381,7 +3478,7 @@
                     snapshot_hash: (guardada.__sp_version_manifest_v1 &&
                         guardada.__sp_version_manifest_v1.hash) || manifiesto.hash || '',
                     updated_at: manifiesto.fecha || new Date().toISOString()
-                });
+                }, { sinTolerarAgenda: true, sinReutilizarConfirmadas: true });
                 snapshot = filaResuelta.snapshot;
                 partesRestauradas = manifiesto.parts || null;
             }
@@ -3517,15 +3614,37 @@
             var fusionPendienteSubida = false;
             var remotoParaBase = restoredSnapshot;
             var localAntes = null;
-            if (reason !== 'restore-version' && fusionSnapshot()) {
+            var agendaNoResuelta = row._partesNoResueltas &&
+                row._partesNoResueltas.agendaData
+                ? row._partesNoResueltas.agendaData : null;
+            if (agendaNoResuelta) {
+                // Agenda remota no descargada: se conserva la local
+                // tal cual y se aplica el resto. La parte remota
+                // sigue referenciada en el manifiesto; su fusion
+                // queda pendiente, nunca se pisa con la local.
                 localAntes = await readCurrentLocalSnapshot();
+                var baseAgendaPendiente = await leerBaseSync();
+                restoredSnapshot = Object.assign({}, restoredSnapshot, {
+                    agendaData: (localAntes && localAntes.agendaData) ||
+                        (baseAgendaPendiente && baseAgendaPendiente.agendaData) || {}
+                });
+                remotoParaBase = Object.assign({}, restoredSnapshot, {
+                    agendaData: (baseAgendaPendiente &&
+                        baseAgendaPendiente.agendaData) ||
+                        restoredSnapshot.agendaData
+                });
+                fusionPendienteSubida = true;
+            }
+            if (reason !== 'restore-version' && fusionSnapshot()) {
+                if (!localAntes) localAntes = await readCurrentLocalSnapshot();
                 if (hasUsableSnapshot(localAntes)) {
                     var baseSync = await leerBaseSync();
                     var fusionRecepcion = fusionSnapshot().fusionarSnapshots(
                         baseSync, localAntes, restoredSnapshot,
                         { preferida: 'remota' });
                     restoredSnapshot = fusionRecepcion.snapshot;
-                    fusionPendienteSubida = fusionRecepcion.difiereRemoto;
+                    fusionPendienteSubida = fusionPendienteSubida ||
+                        fusionRecepcion.difiereRemoto;
                 }
             }
             await applySnapshotLocally(restoredSnapshot,
@@ -3546,7 +3665,12 @@
                 lastRemoteContentCount: contarContenido(row.snapshot),
                 lastParts: row._parts || loadMeta().lastParts || null,
                 lastRemoteFormat: row._formato || 'full',
-                lastPullReason: reason || 'remote'
+                lastPullReason: reason || 'remote',
+                agendaPendienteFusion: agendaNoResuelta || null,
+                agendaProximoIntento: agendaNoResuelta
+                    ? Date.now() + 60000 : 0,
+                agendaPendienteLocalHash: agendaNoResuelta
+                    ? lastLocalSnapshotHash : ''
             }, metaCartera(restoredSnapshot)));
             guardarBaseSync(remotoParaBase);
             if (fusionPendienteSubida || pendienteAntesDeAplicar) {
@@ -3561,8 +3685,14 @@
                 pendingLocalSync = false;
             }
             etapaSync = '';
-            setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
-            setSyncLight('applied');
+            if (agendaNoResuelta) {
+                setStatus('syncing', 'Sincronizacion parcial',
+                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
+                setSyncLight('pending');
+            } else {
+                setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
+                setSyncLight('applied');
+            }
             if (restoreEnSegundoPlano) {
                 promesaRestore.then(function () { reembeberSbassetsLocales(); })
                     .catch(function () {});
@@ -3627,7 +3757,8 @@
             let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
-            if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
+            if (!isForce && localHash && localHash === lastLocalSnapshotHash &&
+                !agendaPendienteMeta()) {
                 pendingLocalSync = false;
                 initialSyncDone = true;
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios reales para subir.');
@@ -3649,6 +3780,8 @@
             }
             let cloudHash = infoPartes.hash;
             let localCount = contarContenido(localSnapshot);
+            let agendaParcial = null;
+            let baseParcial = null;
 
             // Metadatos primero: antes se descargaba el snapshot remoto
             // entero (~10 MB) en CADA subida solo para comparar el hash,
@@ -3687,7 +3820,10 @@
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
                     lastRemoteContentCount: localCount,
-                    lastPushReason: reason || 'noop'
+                    lastPushReason: reason || 'noop',
+                    agendaPendienteFusion: null,
+                    agendaProximoIntento: 0,
+                    agendaPendienteLocalHash: ''
                 }, metaCartera(localSnapshot)));
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
                 setSyncLight('synced');
@@ -3727,6 +3863,23 @@
                     ? meta.lastRemoteContentCount : null);
             const conflicto = !!(remoteMeta && remoteHash && lastSyncedHash &&
                 remoteHash !== lastSyncedHash);
+            const agendaPendientePrevia = agendaPendienteMeta();
+            if (agendaPendientePrevia && !isForce &&
+                Date.now() < Number(meta.agendaProximoIntento || 0) &&
+                localHash && localHash === meta.agendaPendienteLocalHash &&
+                manifiestoRemoto && manifiestoRemoto.parts &&
+                manifiestoRemoto.parts.agendaData &&
+                manifiestoRemoto.parts.agendaData.h ===
+                    agendaPendientePrevia.h) {
+                // Sin cambios locales nuevos: no reintentar la
+                // descarga de agenda en cada poll/guardado.
+                pendingLocalSync = true;
+                initialSyncDone = true;
+                setStatus('syncing', 'Sincronizacion parcial',
+                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
+                setSyncLight('pending');
+                return;
+            }
             const archivoToca = !!(remoteMeta && remoteHash &&
                 meta.lastArchivedHash !== remoteHash &&
                 (isForce || !meta.lastVersionAt ||
@@ -3792,7 +3945,8 @@
                 });
                 var nubeDistinta = !!(remoteHash &&
                     remoteHash !== lastSyncedHash);
-                if (isForce || conflicto || faltanConocidas || nubeDistinta) {
+                if (isForce || conflicto || faltanConocidas || nubeDistinta ||
+                    agendaPendientePrevia) {
                     etapaSync = 'fusionar con la nube';
                     var filaRemotaFusion = await fetchRemoteSnapshotRow();
                     if (!filaRemotaFusion || !filaRemotaFusion.snapshot) {
@@ -3801,6 +3955,20 @@
                     var remotoFusion = await restoreSnapshotFromCloud(
                         filaRemotaFusion.snapshot);
                     var basePush = await leerBaseSync();
+                    if (filaRemotaFusion._partesNoResueltas &&
+                        filaRemotaFusion._partesNoResueltas.agendaData) {
+                        // Agenda remota inaccesible: no bloquear todo
+                        // ni pisarla. Se fusiona el resto usando la
+                        // agenda base como ancestro y el manifiesto
+                        // nuevo conserva la parte remota de agenda.
+                        agendaParcial =
+                            filaRemotaFusion._partesNoResueltas.agendaData;
+                        remotoFusion = Object.assign({}, remotoFusion, {
+                            agendaData: (basePush && basePush.agendaData) ||
+                                localSnapshot.agendaData || {}
+                        });
+                        baseParcial = Object.assign({}, remotoFusion);
+                    }
                     var fusionSubida = fusionSnapshot().fusionarSnapshots(
                         basePush, localSnapshot, remotoFusion,
                         { preferida: 'local' });
@@ -3849,6 +4017,61 @@
                 }
             }
 
+            if (!agendaParcial && agendaPendientePrevia &&
+                manifiestoRemoto && manifiestoRemoto.parts &&
+                manifiestoRemoto.parts.agendaData &&
+                manifiestoRemoto.parts.agendaData.h ===
+                    agendaPendientePrevia.h &&
+                remoteHash && remoteHash === lastSyncedHash) {
+                // Nube sin cambios desde la sync parcial y fusion
+                // no ejecutada: conservar la parte remota igual.
+                agendaParcial = manifiestoRemoto.parts.agendaData;
+            }
+            if (agendaParcial) {
+                // Sync parcial: el manifiesto nuevo apunta agenda a
+                // la parte REMOTA intacta; solo suben las demas
+                // secciones fusionadas. La agenda local queda
+                // pendiente de fusion, nunca pisa la de la web.
+                infoPartes = {
+                    parts: Object.assign({}, infoPartes.parts),
+                    hash: infoPartes.hash,
+                    totalBytes: infoPartes.totalBytes
+                };
+                infoPartes.parts.agendaData = Object.assign(
+                    {}, agendaParcial);
+                delete infoPartes.parts.agendaData.inl;
+                delete infoPartes.parts.agendaData._gzBytes;
+                cloudHash = await hashInfoPartes(infoPartes);
+                infoPartes.hash = cloudHash;
+                _prepSubidaCache = null;
+                if (remoteHash && cloudHash === remoteHash) {
+                    // Nada mas que subir: solo queda fusionar agenda
+                    // cuando su descarga responda.
+                    pendingLocalSync = true;
+                    initialSyncDone = true;
+                    lastSyncedHash = remoteHash;
+                    lastSeenRemoteHash = remoteHash;
+                    lastLocalSnapshotHash = '';
+                    if (baseParcial) guardarBaseSync(baseParcial);
+                    saveMeta(Object.assign({
+                        lastSyncedHash: remoteHash,
+                        lastLocalHash: localHash,
+                        lastParts: infoPartes.parts,
+                        lastRemoteFormat: 'parts',
+                        agendaPendienteFusion: agendaParcial,
+                        agendaProximoIntento: Date.now() + 60000,
+                        agendaPendienteLocalHash: localHash
+                    }, metaCartera(localSnapshot)));
+                    setStatus('syncing', 'Sincronizacion parcial',
+                        'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
+                    setSyncLight('pending');
+                    setTimeout(function () {
+                        scheduleSync('agenda-pendiente', 0);
+                    }, 60000);
+                    return;
+                }
+            }
+
             const nowIso = new Date().toISOString();
             let snapshotParaNube = cloudSnapshot;
             let formatoNube = 'full';
@@ -3857,11 +4080,15 @@
                 var subidaPartes = await subirPartesCambiadas(
                     cloudSnapshot, infoPartes, partesPrevias);
                 var inlinePartes = await construirInline(
-                    cloudSnapshot, infoPartes, subidaPartes.cambiadas);
+                    cloudSnapshot, infoPartes, subidaPartes.cambiadas,
+                    agendaParcial ? { agendaData: true } : null);
                 snapshotParaNube = manifiestoDesdeInfo(
                     infoPartes, cloudSnapshot, inlinePartes);
                 formatoNube = 'parts';
             } catch (partesError) {
+                // En sync parcial nunca caer a formato entero: eso
+                // pisaria la agenda remota con la local.
+                if (agendaParcial) throw partesError;
                 // Respaldo seguro: formato entero de siempre.
                 snapshotParaNube = cloudSnapshot;
                 formatoNube = 'full';
@@ -3941,13 +4168,16 @@
                 if (result.error) throw result.error;
             }
 
-            pendingLocalSync = false;
+            pendingLocalSync = !!agendaParcial;
             reintentosRedSync = 0;
             etapaSync = '';
-            guardarBaseSync(localSnapshot);
+            if (!agendaParcial || baseParcial) {
+                guardarBaseSync(agendaParcial && baseParcial
+                    ? baseParcial : localSnapshot);
+            }
             lastSyncedHash = result.data && result.data.snapshot_hash ? result.data.snapshot_hash : cloudHash;
             lastSeenRemoteHash = lastSyncedHash;
-            lastLocalSnapshotHash = localHash;
+            lastLocalSnapshotHash = agendaParcial ? '' : localHash;
             initialSyncDone = true;
             saveMeta(Object.assign({
                 lastSyncedAt: result.data && result.data.updated_at ? result.data.updated_at : nowIso,
@@ -3957,17 +4187,33 @@
                 lastRemoteContentCount: localCount,
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
                 lastRemoteFormat: formatoNube,
-                lastPushReason: reason || 'auto'
+                lastPushReason: reason || 'auto',
+                agendaPendienteFusion: agendaParcial || null,
+                agendaProximoIntento: agendaParcial
+                    ? Date.now() + 60000 : 0,
+                agendaPendienteLocalHash: agendaParcial ? localHash : ''
             }, metaCartera(localSnapshot)));
             if (formatoNube === 'parts') {
                 Object.keys(infoPartes.parts).forEach(function (k) {
+                    // La parte remota de agenda conservada no es el
+                    // valor local: no envenenar la cache con el.
+                    if (agendaParcial && k === 'agendaData') return;
                     cachePartesDescargadas.set(infoPartes.parts[k].path, cloudSnapshot[k]);
                 });
             }
-            setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
-            setSyncLight(queuedSync ? 'pending' : 'synced');
+            if (agendaParcial) {
+                setStatus('syncing', 'Sincronizacion parcial',
+                    'El resto ya esta en la nube; la agenda se fusionara cuando responda su descarga. Tus datos locales estan intactos.');
+                setSyncLight('pending');
+                setTimeout(function () {
+                    scheduleSync('agenda-pendiente', 0);
+                }, 60000);
+            } else {
+                setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
+                setSyncLight(queuedSync ? 'pending' : 'synced');
+            }
             if (formatoNube === 'parts') limpiarPartesAntiguas(infoPartes);
-            if (archivoToca) {
+            if (archivoToca && !agendaParcial) {
                 // Historial periodico FUERA de la ruta critica: se
                 // archiva en segundo plano la version recien subida
                 // (ya en memoria, sin descargar la anterior). Forzado,
@@ -4179,11 +4425,15 @@
             }
 
             // Sin cambios en ningun sitio: ni descargar ni repintar.
+            // Con agenda pendiente, la base hibrida no se pisa con
+            // la local y la fusion se reintenta en la subida.
+            var agendaPendienteInicial = agendaPendienteMeta();
             lastSyncedHash = remoteHash;
             lastSeenRemoteHash = remoteHash;
-            lastLocalSnapshotHash = localHash;
+            lastLocalSnapshotHash = agendaPendienteInicial ? '' : localHash;
             initialSyncDone = true;
-            guardarBaseSync(localSnapshot);
+            if (!agendaPendienteInicial) guardarBaseSync(localSnapshot);
+            if (agendaPendienteInicial) pendingLocalSync = true;
             saveMeta(Object.assign({
                 lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                 lastDevice: remoteMeta.updated_by || 'cloud',
@@ -4192,7 +4442,12 @@
                 lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
             }, metaCartera(localSnapshot)));
-            setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
+            if (agendaPendienteInicial) {
+                setStatus('syncing', 'Sincronizacion parcial',
+                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
+            } else {
+                setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
+            }
             setSyncLight(pendingLocalSync ? 'pending' : 'synced');
             if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
         } catch (error) {
