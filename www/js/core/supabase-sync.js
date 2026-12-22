@@ -3,6 +3,7 @@
         supabaseUrl: 'https://uospeezksosukewznwkx.supabase.co',
         publishableKey: 'sb_publishable_ptqXC6LvOsOQtQOCGB4SOQ_FiSdfbMR',
         snapshotTable: 'user_snapshots',
+        chunksTable: 'snapshot_inline_chunks',
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
         defaultEmail: '',
@@ -1732,7 +1733,8 @@
     function parteInlineCompleta(parte) {
         if (!parte) return false;
         if (parte.inl === 1) return true;
-        if (parte.inl === 2 && parte.inlChunks > 0) {
+        if ((parte.inl === 2 || parte.inl === 3) &&
+            parte.inlChunks > 0) {
             if (!parte.gz) return true;
             return parte.inlChunks >=
                 Math.ceil(parte.gz / INLINE_TROZO_GZ);
@@ -1750,6 +1752,22 @@
         return Object.keys(info.parts).every(function (clave) {
             return parteInlineCompleta(info.parts[clave]);
         });
+    }
+    // inl=3: trozos en snapshot_inline_chunks, direccionados por
+    // hash de parte. El manifiesto en la fila queda ligero (KB) y
+    // solo suben los trozos que faltan; inl=1/2 (fila) se sigue
+    // leyendo para compatibilidad dual durante la migracion.
+    function manifiestoTablaCompleto(manifiesto) {
+        if (!manifiesto || !manifiesto.parts) return false;
+        var claves = Object.keys(manifiesto.parts);
+        return claves.length > 0 && claves.every(function (clave) {
+            var parte = manifiesto.parts[clave];
+            return parte && parte.inl === 3 &&
+                parteInlineCompleta(parte);
+        });
+    }
+    function infoTablaCompleta(info) {
+        return manifiestoTablaCompleto(info);
     }
     function bytesABase64(bytes) {
         var binario = '';
@@ -2078,9 +2096,10 @@
         candidatas.forEach(function (c) {
             var parteCandidata = info.parts[c.clave];
             parteCandidata.gz = c.gz.length;
-            recordarInlineB64(parteCandidata.h, bytesABase64(c.gz));
+            var b64Completo = bytesABase64(c.gz);
+            recordarInlineB64(parteCandidata.h, b64Completo);
             if (c.gz.length <= INLINE_MAX_GZ) {
-                inline[c.clave] = bytesABase64(c.gz);
+                inline[c.clave] = b64Completo;
                 parteCandidata.inl = 1;
                 delete parteCandidata.inlChunks;
             } else {
@@ -2109,6 +2128,187 @@
             salida.__sp_inline_v1 = inline;
         }
         return salida;
+    }
+    async function obtenerGzParte(clave, parte, cloudSnapshot) {
+        if (parte._gzBytes) {
+            parte.gz = parte._gzBytes.length;
+            return parte._gzBytes;
+        }
+        var b64Cache = cacheInlineB64.get(parte.h);
+        if (b64Cache) {
+            var gzCache = base64ABytes(b64Cache);
+            parte.gz = gzCache.length;
+            return gzCache;
+        }
+        var gz = await comprimirTexto(JSON.stringify(
+            cloudSnapshot[clave] === undefined
+                ? null : cloudSnapshot[clave]));
+        if (!gz) throw new Error('CompressionStream no disponible');
+        parte.gz = gz.length;
+        recordarInlineB64(parte.h, bytesABase64(gz));
+        return gz;
+    }
+    async function consultarMetadatosTrozos(hashes) {
+        var unicos = Array.from(new Set((hashes || []).filter(Boolean)));
+        if (!unicos.length) return [];
+        var client = getSupabaseClient();
+        var resultado = await llamadaConReintentosRed(function () {
+            return client.from(CONFIG.chunksTable)
+                .select('part_hash,chunk_index,chunk_count,gz_len')
+                .eq('user_id', activeUser.id)
+                .in('part_hash', unicos);
+        }, 2, 15000);
+        if (resultado.error) throw resultado.error;
+        return resultado.data || [];
+    }
+    function mapaMetadatosTrozos(filas) {
+        var mapa = {};
+        (filas || []).forEach(function (fila) {
+            if (!fila || !fila.part_hash) return;
+            if (!mapa[fila.part_hash]) mapa[fila.part_hash] = {};
+            mapa[fila.part_hash][fila.chunk_index] = fila;
+        });
+        return mapa;
+    }
+    function trozosCompletosEnMapa(parte, mapa) {
+        var porIndice = mapa && parte ? mapa[parte.h] : null;
+        if (!porIndice) return null;
+        var primero = porIndice[0];
+        if (!primero) return null;
+        var total = Number(primero.chunk_count || 0);
+        var gzLen = Number(primero.gz_len || 0);
+        if (!total || !gzLen) return null;
+        if (parte.gz && Number(parte.gz) !== gzLen) return null;
+        if (total !== Math.ceil(gzLen / INLINE_TROZO_GZ)) return null;
+        for (var i = 0; i < total; i++) {
+            var fila = porIndice[i];
+            if (!fila || Number(fila.chunk_count) !== total ||
+                Number(fila.gz_len) !== gzLen) return null;
+        }
+        return { total: total, gzLen: gzLen };
+    }
+    // Sube SOLO los trozos que faltan en la tabla (cambiadas o
+    // migracion inicial) y verifica metadatos de TODAS las partes
+    // antes de que el manifiesto pueda apuntar a inl=3. Si la tabla
+    // no existe o RLS lo impide, lanza y el llamante cae al inline
+    // en fila actual, sin migrar ni romper la sincronizacion.
+    async function subirTrozosTabla(cloudSnapshot, info) {
+        var claves = Object.keys(info.parts);
+        var hashes = claves.map(function (k) { return info.parts[k].h; });
+        var mapa = mapaMetadatosTrozos(
+            await consultarMetadatosTrozos(hashes));
+        var filasNuevas = [];
+        var bytesNuevos = 0;
+        for (var i = 0; i < claves.length; i++) {
+            var clave = claves[i];
+            var parte = info.parts[clave];
+            var existente = trozosCompletosEnMapa(parte, mapa);
+            if (existente) {
+                parte.gz = existente.gzLen;
+                parte.inl = 3;
+                parte.inlChunks = existente.total;
+                continue;
+            }
+            var gz = await obtenerGzParte(clave, parte, cloudSnapshot);
+            var total = Math.ceil(gz.length / INLINE_TROZO_GZ);
+            for (var ti = 0; ti < total; ti++) {
+                filasNuevas.push({
+                    user_id: activeUser.id,
+                    part_hash: parte.h,
+                    chunk_index: ti,
+                    chunk_count: total,
+                    gz_len: gz.length,
+                    data_b64: bytesABase64(gz.subarray(
+                        ti * INLINE_TROZO_GZ,
+                        (ti + 1) * INLINE_TROZO_GZ))
+                });
+            }
+            bytesNuevos += gz.length;
+            parte.inl = 3;
+            parte.inlChunks = total;
+        }
+        var client = getSupabaseClient();
+        for (var b = 0; b < filasNuevas.length; b += 4) {
+            var lote = filasNuevas.slice(b, b + 4);
+            var subida = await llamadaConReintentosRed(function () {
+                return client.from(CONFIG.chunksTable).upsert(lote, {
+                    onConflict: 'user_id,part_hash,chunk_index'
+                });
+            }, 3, 30000);
+            if (subida.error) throw subida.error;
+        }
+        var mapaVerificado = mapaMetadatosTrozos(
+            await consultarMetadatosTrozos(hashes));
+        for (var v = 0; v < claves.length; v++) {
+            var parteV = info.parts[claves[v]];
+            var verificado = trozosCompletosEnMapa(parteV, mapaVerificado);
+            if (!verificado || verificado.total !== parteV.inlChunks ||
+                verificado.gzLen !== parteV.gz) {
+                throw new Error('Trozos no verificados en tabla: ' +
+                    claves[v]);
+            }
+        }
+        claves.forEach(function (k) { delete info.parts[k]._gzBytes; });
+        return { filasNuevas: filasNuevas.length,
+            bytesNuevos: bytesNuevos };
+    }
+    async function prepararSnapshotNube(cloudSnapshot, info, cambiadas) {
+        try {
+            etapaSync = 'subir los trozos cambiados';
+            await subirTrozosTabla(cloudSnapshot, info);
+            return { snapshot: manifiestoDesdeInfo(
+                info, cloudSnapshot, null), tabla: true };
+        } catch (e) {
+            // Tabla ausente/RLS/red: fallback exacto al transporte
+            // actual (inline completo en fila), sin migrar.
+            var inline = await construirInline(
+                cloudSnapshot, info, cambiadas);
+            return { snapshot: manifiestoDesdeInfo(
+                info, cloudSnapshot, inline), tabla: false };
+        }
+    }
+    async function fetchTrozoTabla(parte, clave, indice) {
+        var sesion = await sesionLista();
+        if (!sesion || !sesion.access_token) {
+            throw new Error('Sesion cloud no disponible para leer trozos');
+        }
+        var url = CONFIG.supabaseUrl + '/rest/v1/' + CONFIG.chunksTable +
+            '?select=chunk_index,chunk_count,gz_len,data_b64' +
+            '&user_id=eq.' + encodeURIComponent(activeUser.id) +
+            '&part_hash=eq.' + encodeURIComponent(parte.h) +
+            '&chunk_index=eq.' + encodeURIComponent(indice);
+        async function pedir(token) {
+            return fetchConTimeout(url, {
+                headers: { apikey: CONFIG.publishableKey,
+                    Authorization: 'Bearer ' + token,
+                    Accept: 'application/json' },
+                cache: 'no-store'
+            }, 30000);
+        }
+        var resp = await pedir(sesion.access_token);
+        if (resp.status === 401) {
+            var renovada = await sesionLista(true);
+            if (renovada && renovada.access_token &&
+                renovada.access_token !== sesion.access_token) {
+                resp = await pedir(renovada.access_token);
+            }
+        }
+        if (!resp.ok) {
+            var error = new Error('Supabase HTTP ' + resp.status +
+                ' al leer trozos de ' + clave);
+            error.status = resp.status;
+            throw error;
+        }
+        var datos = await resp.json();
+        var fila = Array.isArray(datos) ? datos[0] : datos;
+        if (!fila || Number(fila.chunk_index) !== indice ||
+            Number(fila.chunk_count) !== Number(parte.inlChunks) ||
+            (parte.gz && Number(fila.gz_len) !== Number(parte.gz)) ||
+            typeof fila.data_b64 !== 'string' || !fila.data_b64) {
+            throw new Error('Falta el trozo ' + indice + ' de ' + clave +
+                ' en la tabla; recepcion abortada sin aplicar nada');
+        }
+        return fila.data_b64;
     }
     // Lee una parte inline de la fila por PostgREST (la via que si
     // responde en sus navegadores) sin bajar la fila ni todo el
@@ -2219,6 +2419,20 @@
     // reintentos. Trozo ausente/corrupto lanza (aborta y
     // reintenta la recepcion); nunca cae en silencio a Storage.
     async function obtenerValorInline(parte, clave, inlineEnFila) {
+        if (parte && parte.inl === 3) {
+            var trozosTabla = [];
+            var totalTabla = parte.inlChunks || 0;
+            for (var ti = 0; ti < totalTabla; ti++) {
+                trozosTabla.push(await llamadaConReintentosRed(
+                    (function (indiceTrozo) {
+                        return function () {
+                            return fetchTrozoTabla(
+                                parte, clave, indiceTrozo);
+                        };
+                    })(ti), 3));
+            }
+            return valorDesdeInlineTroceado(parte, clave, trozosTabla);
+        }
         if (parte && parte.inl === 2) {
             var trozos = [];
             var totalTrozos = parte.inlChunks || 0;
@@ -2488,10 +2702,9 @@
                 var subidaRestaurar = await subirPartesCambiadas(
                     snapshot, infoRestaurar,
                     partesRestauradas || loadMeta().lastParts || null);
-                var inlineRestaurar = await construirInline(
+                var preparadoRestaurar = await prepararSnapshotNube(
                     snapshot, infoRestaurar, subidaRestaurar.cambiadas);
-                snapshotNube = manifiestoDesdeInfo(
-                    infoRestaurar, snapshot, inlineRestaurar);
+                snapshotNube = preparadoRestaurar.snapshot;
             } catch (e) { snapshotNube = snapshot; }
             etapaSync = 'confirmar la restauracion';
             var up = await llamadaConReintentosRed(function () {
@@ -2638,6 +2851,9 @@
                 lastInlineCompletoHash: row._parts &&
                     manifiestoInlineCompleto({ parts: row._parts })
                     ? lastSyncedHash : '',
+                lastTablaTrozosHash: row._parts &&
+                    manifiestoTablaCompleto({ parts: row._parts })
+                    ? lastSyncedHash : '',
                 lastUserId: activeUser.id,
                 lastRemoteContentCount: contarContenido(row.snapshot),
                 lastParts: row._parts || loadMeta().lastParts || null,
@@ -2726,8 +2942,8 @@
             const isForce = reason === 'manual-push';
 
             if (!isForce && localHash && localHash === lastLocalSnapshotHash &&
-                metaPrevia.lastInlineCompletoHash &&
-                metaPrevia.lastInlineCompletoHash === lastSyncedHash) {
+                metaPrevia.lastTablaTrozosHash &&
+                metaPrevia.lastTablaTrozosHash === lastSyncedHash) {
                 cambioLocalSinComprobar = false;
                 pendingLocalSync = false;
                 initialSyncDone = true;
@@ -2757,9 +2973,30 @@
                 : (manifiestoRemoto && manifiestoRemoto.hash ? manifiestoRemoto.hash : '');
 
             const inlineRemotoCompleto = manifiestoInlineCompleto(manifiestoRemoto);
+            const tablaRemotaCompleta = manifiestoTablaCompleto(manifiestoRemoto);
+            let remanifiestoTabla = false;
+            var falloTablaReciente = !isForce &&
+                metaPrevia.lastTablaTrozosFalloHash === remoteHash &&
+                metaPrevia.lastTablaTrozosFalloAt &&
+                Date.now() - metaPrevia.lastTablaTrozosFalloAt < 30 * 60 * 1000;
+            if (remoteHash && cloudHash === remoteHash && manifiestoRemoto &&
+                inlineRemotoCompleto && !tablaRemotaCompleta &&
+                !falloTablaReciente) {
+                // Migracion a tabla solo si ya existe y RLS deja leer
+                // metadatos; si no, no-op verde con el inline en fila
+                // actual y se reintenta al abrir tras ejecutar el SQL.
+                try {
+                    await consultarMetadatosTrozos(Object.keys(
+                        manifiestoRemoto.parts).map(function (k) {
+                            return manifiestoRemoto.parts[k].h;
+                        }));
+                    remanifiestoTabla = true;
+                } catch (e) { remanifiestoTabla = false; }
+            }
             const remanifiestoInline = !!(remoteHash && cloudHash === remoteHash &&
-                manifiestoRemoto && !inlineRemotoCompleto);
-            if (remoteHash && cloudHash === remoteHash && inlineRemotoCompleto) {
+                manifiestoRemoto && (!inlineRemotoCompleto || remanifiestoTabla));
+            if (remoteHash && cloudHash === remoteHash && inlineRemotoCompleto &&
+                !remanifiestoInline) {
                 // Si una subida anterior llego a Supabase pero se perdio
                 // la respuesta (Failed to fetch al confirmar), este
                 // dispositivo no guardo formato/partes: se recuperan del
@@ -2783,6 +3020,7 @@
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
                     lastInlineCompletoHash: remoteHash,
+                    lastTablaTrozosHash: tablaRemotaCompleta ? remoteHash : '',
                     lastUserId: activeUser.id,
                     lastRemoteContentCount: localCount,
                     lastPushReason: reason || 'noop'
@@ -2813,7 +3051,7 @@
             setStatus('syncing',
                 remanifiestoInline ? 'Completando la sincronizacion...' : 'Subiendo cambios...',
                 remanifiestoInline
-                    ? 'Dejando todas las partes en la fila para la web.'
+                    ? 'Dejando las partes en trozos ligeros para la web.'
                     : 'Guardando la ultima version en Supabase.');
             // La copia completa anterior SOLO baja si hay que archivarla
             // antes de sobrescribir (forzado/conflicto) o confirmar un
@@ -2936,14 +3174,15 @@
             const nowIso = new Date().toISOString();
             let snapshotParaNube = cloudSnapshot;
             let formatoNube = 'full';
+            let tablaNube = false;
             try {
                 etapaSync = 'subir las partes cambiadas';
                 var subidaPartes = await subirPartesCambiadas(
                     cloudSnapshot, infoPartes, partesPrevias);
-                var inlinePartes = await construirInline(
+                var preparadoNube = await prepararSnapshotNube(
                     cloudSnapshot, infoPartes, subidaPartes.cambiadas);
-                snapshotParaNube = manifiestoDesdeInfo(
-                    infoPartes, cloudSnapshot, inlinePartes);
+                snapshotParaNube = preparadoNube.snapshot;
+                tablaNube = preparadoNube.tabla;
                 formatoNube = 'parts';
             } catch (partesError) {
                 // Respaldo seguro: formato entero de siempre.
@@ -3041,6 +3280,10 @@
                 lastLocalHash: localHash,
                 lastInlineCompletoHash: formatoNube === 'parts' &&
                     infoInlineCompleta(infoPartes) ? lastSyncedHash : '',
+                lastTablaTrozosHash: formatoNube === 'parts' && tablaNube &&
+                    infoTablaCompleta(infoPartes) ? lastSyncedHash : '',
+                lastTablaTrozosFalloHash: tablaNube ? '' : cloudHash,
+                lastTablaTrozosFalloAt: tablaNube ? 0 : Date.now(),
                 lastUserId: activeUser.id,
                 lastRemoteContentCount: localCount,
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
@@ -3280,7 +3523,7 @@
             guardarBaseSync(localSnapshot);
             var manifiestoInicial = remoteMeta.manifiesto &&
                 remoteMeta.manifiesto.parts ? remoteMeta.manifiesto : null;
-            if (manifiestoInicial && !manifiestoInlineCompleto(manifiestoInicial)) {
+            if (manifiestoInicial && !manifiestoTablaCompleto(manifiestoInicial)) {
                 queuedSync = false;
                 queuedReason = '';
                 await pushLocalSnapshot('remanifiesto-inline');
@@ -3295,7 +3538,12 @@
                 lastDevice: remoteMeta.updated_by || 'cloud',
                 lastSyncedHash: remoteHash,
                 lastLocalHash: localHash,
-                lastInlineCompletoHash: manifiestoInicial ? remoteHash : '',
+                lastInlineCompletoHash: manifiestoInicial &&
+                    manifiestoInlineCompleto(manifiestoInicial)
+                    ? remoteHash : '',
+                lastTablaTrozosHash: manifiestoInicial &&
+                    manifiestoTablaCompleto(manifiestoInicial)
+                    ? remoteHash : '',
                 lastUserId: activeUser.id,
                 lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
