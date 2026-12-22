@@ -146,57 +146,292 @@ function _agendaFormatReminderTimer(targetAt) {
     return 'En ' + days + ' d' + (remHours ? ' ' + remHours + ' h' : '');
 }
 
+function _agendaBuildReminderTimerDataSegundos(totalSegundos) {
+    var seg = Math.max(0, parseInt(totalSegundos, 10) || 0);
+    if (!seg) return null;
+    var target = new Date(Date.now() + seg * 1000);
+    return {
+        seconds: seg,
+        minutes: Math.max(1, Math.round(seg / 60)),
+        targetAt: target.toISOString(),
+        fecha: _agendaDateToLocalYMD(target),
+        hora: _agendaPad2(target.getHours()) + ':' + _agendaPad2(target.getMinutes())
+    };
+}
+
+function _agendaFormatDuracionSegundos(totalSegundos) {
+    var seg = Math.max(0, parseInt(totalSegundos, 10) || 0);
+    if (!seg) return 'Sin timer';
+    var h = Math.floor(seg / 3600);
+    var m = Math.floor((seg % 3600) / 60);
+    var s = seg % 60;
+    var partes = [];
+    if (h) partes.push(h + ' h');
+    if (m) partes.push(m + ' min');
+    if (s) partes.push(s + ' s');
+    return partes.join(' ');
+}
+
+// Ruedas H : M : S como el temporizador nativo: deslizar vertical con
+// el dedo, valor central destacado y snap al soltar. Devuelve
+// { getSegundos, setSegundos } y avisa con onChange(segundos) al mover.
+// Fluidez: el scroll solo repinta el valor que sale y el que entra de
+// su columna (antes: 432 nodos x 4 estilos en cada cambio de valor,
+// con fontSize forzando layout en pleno gesto), el trabajo por evento
+// de scroll se coalesce a un rAF, y las ruedas se reutilizan entre
+// aperturas del modal en vez de reconstruir 432 nodos cada vez.
+function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
+    if (!contenedor) return null;
+    if (contenedor._ruedasTimer) {
+        contenedor._ruedasTimer._setOnChange(onChange);
+        contenedor._ruedasTimer.setSegundos(segundosIniciales || 0, false);
+        return contenedor._ruedasTimer;
+    }
+    var ALTURA = 38;
+    // Tres ruedas independientes: cada una desliza solo su unidad
+    // (horas 0-23, minutos 0-59, segundos 0-59) y da la vuelta al
+    // llegar al final; al mover una no se mueven las demás.
+    var columnas = [
+        { clave: 'h', max: 23, etiqueta: 'horas' },
+        { clave: 'm', max: 59, etiqueta: 'min' },
+        { clave: 's', max: 59, etiqueta: 'seg' }
+    ];
+    var valores = { h: 0, m: 0, s: 0 };
+    var pintados = { h: -1, m: -1, s: -1 };
+    var ruedas = {};
+    var aplicando = false;
+    var onChangeActual = onChange;
+
+    function totalSegundos() { return valores.h * 3600 + valores.m * 60 + valores.s; }
+    function _estiloItem(item, activo) {
+        item.style.color = activo ? '#f1f5f9' : '#475569';
+        item.style.fontSize = activo ? '24px' : '17px';
+        item.style.fontWeight = activo ? '800' : '600';
+        item.style.opacity = activo ? '1' : '0.55';
+    }
+    function pintarColumna(clave) {
+        var rueda = ruedas[clave];
+        if (!rueda || pintados[clave] === valores[clave]) return;
+        var col = columnas[clave === 'h' ? 0 : clave === 'm' ? 1 : 2];
+        var n = col.max + 1;
+        for (var copia = 0; copia < 3; copia++) {
+            if (pintados[clave] >= 0) {
+                var saliente = rueda.children[copia * n + pintados[clave]];
+                if (saliente) _estiloItem(saliente, false);
+            }
+            var entrante = rueda.children[copia * n + valores[clave]];
+            if (entrante) _estiloItem(entrante, true);
+        }
+        pintados[clave] = valores[clave];
+    }
+    function pintarTodas() { columnas.forEach(function (c) { pintarColumna(c.clave); }); }
+    // Posición de scroll que centra `valor` en la copia central.
+    function posicionCentral(col, valor) {
+        var n = col.max + 1;
+        return (n + valor - 1) * ALTURA;
+    }
+    function valorDesdeScroll(col) {
+        var rueda = ruedas[col.clave];
+        var n = col.max + 1;
+        var indiceCentrado = Math.round(rueda.scrollTop / ALTURA) + 1;
+        return ((indiceCentrado % n) + n) % n;
+    }
+    function irA(col, valor, suave) {
+        var rueda = ruedas[col.clave];
+        if (!rueda) return;
+        aplicando = true;
+        rueda.scrollTo({ top: posicionCentral(col, valor), behavior: suave ? 'smooth' : 'auto' });
+        setTimeout(function () { aplicando = false; }, suave ? 350 : 50);
+    }
+
+    contenedor.innerHTML = '';
+    // Cada rueda es una pieza separada con su propia cajita en el
+    // estilo del modal (fondo azul noche, borde cian, radio 16) y su
+    // propio resaltado central; hueco claro entre columnas y los dos
+    // puntos fuera de las cajas. Nada de banda común.
+    var fila = document.createElement('div');
+    fila.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;';
+
+    columnas.forEach(function (col, idx) {
+        if (idx > 0) {
+            var sep = document.createElement('div');
+            sep.textContent = ':';
+            sep.style.cssText = 'display:flex;align-items:center;color:#67e8f9;font-size:22px;font-weight:800;';
+            fila.appendChild(sep);
+        }
+        var caja = document.createElement('div');
+        caja.style.cssText = 'position:relative;display:flex;flex-direction:column;align-items:center;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;padding:6px 4px 4px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);';
+        var banda = document.createElement('div');
+        banda.style.cssText = 'position:absolute;left:5px;right:5px;top:' + (6 + ALTURA) + 'px;height:' + ALTURA + 'px;border-top:1px solid rgba(34,211,238,0.35);border-bottom:1px solid rgba(34,211,238,0.35);background:rgba(34,211,238,0.08);border-radius:10px;pointer-events:none;';
+        caja.appendChild(banda);
+        var rueda = document.createElement('div');
+        rueda.setAttribute('data-rueda-timer', col.clave);
+        rueda.style.cssText = 'height:' + (ALTURA * 3) + 'px;width:64px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;';
+        // Tres copias de la lista para dar la vuelta sin fin visible:
+        // 59 -> 00 y 00 -> 59 deslizando, como el temporizador nativo.
+        var n = col.max + 1;
+        for (var copia = 0; copia < 3; copia++) {
+            for (var v = 0; v <= col.max; v++) {
+                (function (valor) {
+                    var item = document.createElement('div');
+                    item.textContent = _agendaPad2(valor);
+                    item.setAttribute('data-valor', String(valor));
+                    item.style.cssText = 'height:' + ALTURA + 'px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;-webkit-user-select:none;color:#475569;font-size:17px;font-weight:600;opacity:0.55;';
+                    item.onclick = function () {
+                        valores[col.clave] = valor;
+                        irA(col, valor, true);
+                        pintarColumna(col.clave);
+                        if (onChangeActual) onChangeActual(totalSegundos());
+                    };
+                    rueda.appendChild(item);
+                })(v);
+            }
+        }
+        var temporizador = null;
+        var rafPendiente = false;
+        rueda.addEventListener('scroll', function () {
+            if (!rafPendiente) {
+                rafPendiente = true;
+                var procesar = function () {
+                    rafPendiente = false;
+                    var valor = valorDesdeScroll(col);
+                    if (valor !== valores[col.clave]) {
+                        valores[col.clave] = valor;
+                        pintarColumna(col.clave);
+                        if (!aplicando && onChangeActual) onChangeActual(totalSegundos());
+                    }
+                };
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(procesar);
+                else procesar();
+            }
+            if (temporizador) clearTimeout(temporizador);
+            temporizador = setTimeout(function () {
+                // Al parar: recentrar en la copia central (vuelta
+                // infinita) y snap exacto al valor elegido.
+                var valorFinal = valorDesdeScroll(col);
+                if (valorFinal !== valores[col.clave]) {
+                    valores[col.clave] = valorFinal;
+                    pintarColumna(col.clave);
+                    if (!aplicando && onChangeActual) onChangeActual(totalSegundos());
+                }
+                var destino = posicionCentral(col, valores[col.clave]);
+                if (Math.abs(rueda.scrollTop - destino) > 2) {
+                    aplicando = true;
+                    rueda.scrollTo({ top: destino, behavior: 'auto' });
+                    setTimeout(function () { aplicando = false; }, 50);
+                }
+            }, 140);
+        }, { passive: true });
+        ruedas[col.clave] = rueda;
+        caja.appendChild(rueda);
+        var etiqueta = document.createElement('div');
+        etiqueta.textContent = col.etiqueta;
+        etiqueta.style.cssText = 'color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-top:2px;';
+        caja.appendChild(etiqueta);
+        fila.appendChild(caja);
+    });
+    contenedor.appendChild(fila);
+
+    function setSegundos(seg, suave) {
+        seg = Math.max(0, parseInt(seg, 10) || 0);
+        valores.h = Math.min(23, Math.floor(seg / 3600));
+        valores.m = Math.floor((seg % 3600) / 60);
+        valores.s = seg % 60;
+        columnas.forEach(function (c) { irA(c, valores[c.clave], suave); });
+        pintarTodas();
+        if (!suave && typeof requestAnimationFrame === 'function') {
+            // Si el modal aún estaba oculto al posicionar, el scroll
+            // no se aplica; reaplicar en el siguiente frame visible.
+            requestAnimationFrame(function () {
+                columnas.forEach(function (c) {
+                    var rueda = ruedas[c.clave];
+                    // Solo si quedó a 0 (oculto): si ya hay scroll es
+                    // del usuario y no se le pelea el gesto.
+                    if (rueda && rueda.scrollTop === 0) {
+                        irA(c, valores[c.clave], false);
+                    }
+                });
+            });
+        }
+    }
+    function getSegundos() {
+        // Fresco desde el scroll por si guarda justo tras soltar la
+        // rueda, antes del rAF que procesa el último evento. Durante
+        // una animación programada (chip) manda el valor destino.
+        if (aplicando) return totalSegundos();
+        columnas.forEach(function (c) {
+            if (ruedas[c.clave] && ruedas[c.clave].scrollTop > 0) {
+                valores[c.clave] = valorDesdeScroll(c);
+            }
+        });
+        return totalSegundos();
+    }
+    var api = {
+        getSegundos: getSegundos,
+        setSegundos: setSegundos,
+        _setOnChange: function (fn) { onChangeActual = fn; }
+    };
+    contenedor._ruedasTimer = api;
+    setSegundos(segundosIniciales || 0, false);
+    return api;
+}
+window._crearRuedasTimer = _crearRuedasTimer;
+
 function _nuevoRecordatorioActualizarTimerUI() {
     var modal = document.getElementById('_nuevoRecordatorioModal');
     if (!modal) return;
-    var chips = modal.querySelectorAll('[data-recordatorio-timer-chip]');
-    chips.forEach(function (chip) {
+    var segundos = window._nuevoRecordatorioTimerSegundos || 0;
+    if (!modal._timerChips) {
+        modal._timerChips = modal.querySelectorAll('[data-recordatorio-timer-chip]');
+        modal._timerSummary = modal.querySelector('#_nuevoRecordatorioTimerSummary');
+    }
+    modal._timerChips.forEach(function (chip) {
         var mins = parseInt(chip.getAttribute('data-mins') || '0', 10);
-        var active = mins === (window._nuevoRecordatorioTimerMinutes || 0);
+        var active = mins * 60 === segundos;
+        if (chip._timerActivo === active) return;
+        chip._timerActivo = active;
         chip.style.borderColor = active ? 'rgba(34,211,238,0.7)' : 'rgba(71,85,105,0.45)';
         chip.style.background = active ? 'rgba(34,211,238,0.14)' : 'rgba(15,23,42,0.72)';
         chip.style.color = active ? '#67e8f9' : '#94a3b8';
         chip.style.boxShadow = active ? '0 0 0 3px rgba(34,211,238,0.12)' : 'none';
     });
-    var summary = modal.querySelector('#_nuevoRecordatorioTimerSummary');
+    var summary = modal._timerSummary;
     if (summary) {
-        if (window._nuevoRecordatorioTimerMinutes) {
-            var data = _agendaBuildReminderTimerData(window._nuevoRecordatorioTimerMinutes);
-            summary.textContent = 'Avisará ' + _agendaFormatReminderTimer(data.targetAt) + ' (' + data.fecha.split('-').reverse().join('/') + ' ' + data.hora + ')';
-            summary.style.color = '#67e8f9';
+        var texto, color;
+        if (segundos > 0) {
+            var data = _agendaBuildReminderTimerDataSegundos(segundos);
+            texto = _agendaFormatDuracionSegundos(segundos) + ' · Te avisaré a las ' + data.hora;
+            color = '#67e8f9';
         } else {
-            summary.textContent = 'Sin timer';
-            summary.style.color = '#64748b';
+            texto = 'Sin timer';
+            color = '#64748b';
         }
+        if (summary.textContent !== texto) summary.textContent = texto;
+        if (summary.style.color !== color) summary.style.color = color;
     }
 }
 
 function nuevoRecordatorioSetTimer(minutes) {
-    window._nuevoRecordatorioTimerMinutes = Math.max(1, parseInt(minutes, 10) || 0) || null;
-    _nuevoRecordatorioActualizarTimerUI();
-}
-
-function nuevoRecordatorioAplicarTimerCustom() {
-    var input = document.getElementById('_nuevoRecordatorioTimerCustom');
-    var mins = input ? Math.max(1, parseInt(input.value, 10) || 0) : 0;
-    if (!mins) return;
-    window._nuevoRecordatorioTimerMinutes = mins;
-    if (input) input.value = '';
+    var segundos = Math.max(0, (parseInt(minutes, 10) || 0) * 60);
+    window._nuevoRecordatorioTimerSegundos = segundos;
+    window._nuevoRecordatorioTimerMinutes = segundos ? Math.round(segundos / 60) : null;
+    if (window._nuevoRecordatorioRuedas) window._nuevoRecordatorioRuedas.setSegundos(segundos, true);
     _nuevoRecordatorioActualizarTimerUI();
 }
 
 function nuevoRecordatorioClearTimer() {
+    window._nuevoRecordatorioTimerSegundos = 0;
     window._nuevoRecordatorioTimerMinutes = null;
+    if (window._nuevoRecordatorioRuedas) window._nuevoRecordatorioRuedas.setSegundos(0, true);
     _nuevoRecordatorioActualizarTimerUI();
 }
-
 function _ensureNuevoRecordatorioModal() {
     let modal = document.getElementById('_nuevoRecordatorioModal');
     if (modal) return modal;
     modal = document.createElement('div');
     modal.id = '_nuevoRecordatorioModal';
     modal.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.82);z-index:10026;align-items:center;justify-content:center;padding:18px;';
-    modal.innerHTML = `<div style="width:min(100%,460px);background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border:1px solid rgba(34,211,238,0.18);border-radius:28px;padding:24px 22px 22px;box-shadow:0 28px 80px rgba(0,0,0,0.55);">
+    modal.innerHTML = `<div style="width:min(100%,460px);background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);border:1px solid rgba(34,211,238,0.18);border-radius:28px;padding:24px 22px 22px;box-shadow:0 28px 80px rgba(0,0,0,0.55);max-height:92dvh;overflow-y:auto;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
             <div style="display:flex;align-items:center;gap:12px;min-width:0;">
                 <div style="width:44px;height:44px;border-radius:14px;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -209,9 +444,7 @@ function _ensureNuevoRecordatorioModal() {
             </div>
             <button onclick="cerrarNuevoRecordatorio()" style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">close</span></button>
         </div>
-        <input id="_nuevoRecordatorioTitulo" type="text" rows="1" maxlength="80" placeholder="Titulo del recordatorio" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.2;padding:14px 16px;outline:none;box-sizing:border-box;margin-bottom:10px;">
-        <textarea id="_nuevoRecordatorioTexto" rows="5" maxlength="280" placeholder="Ej: Comprar pilas para el mando" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.45;padding:14px 16px;outline:none;box-sizing:border-box;resize:none;"></textarea>
-        <div style="margin-top:14px;padding:14px;border-radius:18px;background:rgba(8,47,73,0.28);border:1px solid rgba(34,211,238,0.16);">
+        <div style="margin-top:0;padding:14px;border-radius:18px;background:rgba(8,47,73,0.28);border:1px solid rgba(34,211,238,0.16);">
             <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;">Timer del recordatorio</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                 <button type="button" data-recordatorio-timer-chip="1" data-mins="10" onclick="nuevoRecordatorioSetTimer(10)" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(71,85,105,0.45);background:rgba(15,23,42,0.72);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">10 min</button>
@@ -219,13 +452,16 @@ function _ensureNuevoRecordatorioModal() {
                 <button type="button" data-recordatorio-timer-chip="1" data-mins="60" onclick="nuevoRecordatorioSetTimer(60)" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(71,85,105,0.45);background:rgba(15,23,42,0.72);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">1 hora</button>
                 <button type="button" data-recordatorio-timer-chip="1" data-mins="120" onclick="nuevoRecordatorioSetTimer(120)" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(71,85,105,0.45);background:rgba(15,23,42,0.72);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">2 horas</button>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-                <input id="_nuevoRecordatorioTimerCustom" type="number" min="1" max="10080" placeholder="Minutos" style="flex:1;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:12px;color:#f1f5f9;font-size:13px;font-weight:600;padding:10px 12px;outline:none;box-sizing:border-box;">
-                <button type="button" onclick="nuevoRecordatorioAplicarTimerCustom()" style="height:38px;padding:0 14px;border-radius:12px;background:rgba(34,211,238,0.14);border:1px solid rgba(34,211,238,0.28);color:#67e8f9;font-size:12px;font-weight:800;cursor:pointer;">Aplicar</button>
-                <button type="button" onclick="nuevoRecordatorioClearTimer()" style="height:38px;padding:0 12px;border-radius:12px;background:transparent;border:1px solid rgba(71,85,105,0.45);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">Quitar</button>
+            <div id="_nuevoRecordatorioRuedas"></div>
+            <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+                <button type="button" onclick="nuevoRecordatorioClearTimer()" style="height:32px;padding:0 12px;border-radius:12px;background:transparent;border:1px solid rgba(71,85,105,0.45);color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">Quitar</button>
             </div>
             <div id="_nuevoRecordatorioTimerSummary" style="margin-top:10px;color:#64748b;font-size:12px;font-weight:700;">Sin timer</div>
         </div>
+<div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:14px 0 8px;">Nombre</div>
+        <input id="_nuevoRecordatorioTitulo" type="text" rows="1" maxlength="80" placeholder="Nombre del recordatorio" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.2;padding:14px 16px;outline:none;box-sizing:border-box;margin-bottom:10px;">
+        <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:2px 0 8px;">Descripción <span style="color:#475569;font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</span></div>
+        <textarea id="_nuevoRecordatorioTexto" rows="3" maxlength="280" placeholder="Ej: Comprar pilas para el mando" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.45;padding:14px 16px;outline:none;box-sizing:border-box;resize:none;"></textarea>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;">
             <span style="color:#475569;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">Visible siempre en recordatorios</span>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -244,11 +480,18 @@ function abrirNuevoRecordatorio() {
     if (inputTitulo) inputTitulo.value = '';
     if (textarea) textarea.value = '';
     window._nuevoRecordatorioTimerMinutes = null;
+    window._nuevoRecordatorioTimerSegundos = 0;
+    window._nuevoRecordatorioRuedas = _crearRuedasTimer(
+        modal.querySelector('#_nuevoRecordatorioRuedas'), 0,
+        function (segundos) {
+            window._nuevoRecordatorioTimerSegundos = segundos;
+            window._nuevoRecordatorioTimerMinutes = segundos ? Math.round(segundos / 60) : null;
+            _nuevoRecordatorioActualizarTimerUI();
+        });
     _nuevoRecordatorioActualizarTimerUI();
     modal.style.display = 'flex';
-    setTimeout(function () {
-        if (inputTitulo) inputTitulo.focus();
-    }, 30);
+    // Sin autofocus: el teclado solo sale si David pulsa un campo.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function cerrarNuevoRecordatorio() {
     const modal = document.getElementById('_nuevoRecordatorioModal');
@@ -259,16 +502,22 @@ function guardarNuevoRecordatorio() {
     const textarea = document.getElementById('_nuevoRecordatorioTexto');
     const titulo = inputTitulo ? inputTitulo.value.trim() : '';
     const texto = textarea ? textarea.value.trim() : '';
-    const timerData = window._nuevoRecordatorioTimerMinutes ? _agendaBuildReminderTimerData(window._nuevoRecordatorioTimerMinutes) : null;
-    if (!titulo || !texto) {
-        const objetivo = !titulo ? inputTitulo : textarea;
-        if (objetivo) {
-            objetivo.focus();
-            objetivo.style.borderColor = '#ef4444';
+    // Lo que marquen las ruedas H:M:S al guardar es el temporizador,
+    // sin paso «Aplicar» ni convertir minutos a mano.
+    const segundosTimer = window._nuevoRecordatorioRuedas
+        ? window._nuevoRecordatorioRuedas.getSegundos()
+        : (window._nuevoRecordatorioTimerSegundos || 0);
+    const timerData = segundosTimer > 0 ? _agendaBuildReminderTimerDataSegundos(segundosTimer) : null;
+    if (!titulo) {
+        // Nombre obligatorio; la descripción es opcional y se puede
+        // guardar solo con nombre. Sin focus: no abrir el teclado.
+        if (inputTitulo) {
+            inputTitulo.style.borderColor = '#ef4444';
             setTimeout(function () {
-                objetivo.style.borderColor = 'rgba(34,211,238,0.16)';
+                inputTitulo.style.borderColor = 'rgba(34,211,238,0.16)';
             }, 1200);
         }
+        if (typeof _mostrarToast === 'function') _mostrarToast('error', '#ef4444', 'Pon un nombre al recordatorio');
         return;
     }
     const recordatorio = {
@@ -285,14 +534,24 @@ function guardarNuevoRecordatorio() {
         esRecordatorio: true,
         recordatorios: timerData ? [timerData.hora] : [],
         timerTargetAt: timerData ? timerData.targetAt : '',
-        timerMinutes: timerData ? timerData.minutes : null
+        timerMinutes: timerData ? timerData.minutes : null,
+        timerSeconds: timerData ? timerData.seconds : null
     };
     window.agendaData.tareas.push(recordatorio);
     guardarAgendaData();
     cerrarNuevoRecordatorio();
     if (typeof renderDiario === 'function') renderDiario();
     if (typeof renderTareasSection === 'function') renderTareasSection();
-    if (typeof _mostrarToast === 'function') _mostrarToast('notifications_active', '#22d3ee', timerData ? ('Recordatorio añadido: ' + _agendaFormatReminderTimer(timerData.targetAt)) : 'Recordatorio añadido');
+    if (typeof _mostrarToast === 'function') {
+        var aviso = 'Recordatorio guardado sin aviso';
+        if (timerData) {
+            var objetivo = new Date(timerData.targetAt);
+            var hoy = new Date();
+            var mismoDia = objetivo.getFullYear() === hoy.getFullYear() && objetivo.getMonth() === hoy.getMonth() && objetivo.getDate() === hoy.getDate();
+            aviso = 'Recordatorio guardado · aviso ' + (mismoDia ? 'a las ' : 'el ' + timerData.fecha.split('-').reverse().slice(0, 2).join('/') + ' a las ') + timerData.hora;
+        }
+        _mostrarToast('notifications_active', '#22d3ee', aviso);
+    }
 }
 function abrirNuevaTareaDiario() {
     _mostrarSelectorTipoAgenda(['habito', 'tareaRecurrente', 'tarea']);
@@ -1880,7 +2139,7 @@ function habitoToggleDia(id, fechaStr) {
     };
 })();
 
-function renderHabitosSection() {
+function _renderHabitosSectionReal() {
     const container = document.getElementById('habitosContenido');
     if (!container) return;
     const todosHabitos = (window.agendaData && window.agendaData.habitos) || [];
@@ -1905,7 +2164,7 @@ function _formatFechaTareaHeader(iso) {
     return fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function renderTareasSection() {
+function _renderTareasSectionReal() {
     const container = document.getElementById('tareasContenido');
     if (!container) return;
     const labelEl = document.getElementById('tareas-intervalo-label');
@@ -2086,9 +2345,7 @@ function renderTareasSection() {
     }, 0);
 }
 
-function renderDiario() {
-    renderHabitosSection();
-    renderTareasSection();
+function _renderDiarioReal() {
     const container = document.getElementById('diarioContenido');
     if (!container) return;
     const _dLabel = document.getElementById('diario-intervalo-label');
@@ -2247,6 +2504,99 @@ function renderDiario() {
         });
     }, 0);
 }
+
+
+// ── Renders agenda coalescidos y solo de la sección visible ─────────
+// Antes cada acción renderizaba todo varias veces en el mismo gesto:
+// renderDiario() incluía Hábitos+Tareas y quien lo llamaba solía
+// llamar además a renderHabitosSection()/renderTareasSection()
+// (crear/editar/borrar recordatorio: Tareas x2 + Hábitos + Diario
+// aunque solo se viera RECORDATORIOS), y las secciones ocultas se
+// reconstruían enteras igual. Ahora las peticiones de la misma
+// acción se funden en un solo rAF, la sección no visible solo se
+// marca sucia y se renderiza al entrar en ella (showTab no renderiza
+// agenda, así que un MutationObserver sobre la clase .active hace
+// de disparador), y cambiar de pestaña TAREAS/RECURRENTES/
+// RECORDATORIOS a ráfagas solo renderiza la última vista.
+var _AGENDA_SECCIONES = {
+    diario: 'agenda-diario',
+    habitos: 'agenda-habitos',
+    tareas: 'agenda-tareas'
+};
+var _agendaRenderPendiente = { diario: false, habitos: false, tareas: false };
+var _agendaRenderSucio = { diario: true, habitos: true, tareas: true };
+var _agendaRenderRaf = null;
+
+function _agendaSeccionVisible(clave) {
+    var el = document.getElementById(_AGENDA_SECCIONES[clave]);
+    if (!el) return true; // sin DOM aún: el render real ya no-opera
+    return el.classList.contains('active');
+}
+function _flushRenderAgenda() {
+    _agendaRenderRaf = null;
+    var pendientes = _agendaRenderPendiente;
+    _agendaRenderPendiente = { diario: false, habitos: false, tareas: false };
+    if (pendientes.diario) {
+        if (_agendaSeccionVisible('diario')) { _agendaRenderSucio.diario = false; _renderDiarioReal(); }
+        else _agendaRenderSucio.diario = true;
+    }
+    if (pendientes.habitos) {
+        if (_agendaSeccionVisible('habitos')) { _agendaRenderSucio.habitos = false; _renderHabitosSectionReal(); }
+        else _agendaRenderSucio.habitos = true;
+    }
+    if (pendientes.tareas) {
+        if (_agendaSeccionVisible('tareas')) { _agendaRenderSucio.tareas = false; _renderTareasSectionReal(); }
+        else _agendaRenderSucio.tareas = true;
+    }
+}
+function _pedirRenderAgenda(claves) {
+    var hayPendiente = false;
+    claves.forEach(function (clave) {
+        if (_agendaSeccionVisible(clave)) {
+            _agendaRenderPendiente[clave] = true;
+            hayPendiente = true;
+        } else {
+            _agendaRenderSucio[clave] = true;
+        }
+    });
+    if (hayPendiente && !_agendaRenderRaf) {
+        _agendaRenderRaf = (typeof requestAnimationFrame === 'function')
+            ? requestAnimationFrame(_flushRenderAgenda)
+            : setTimeout(_flushRenderAgenda, 0);
+    }
+}
+function _trasRenderAgenda(cb) {
+    // Tras el flush ya encolado (los rAF corren en orden de registro).
+    if (_agendaRenderRaf && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(cb);
+    } else if (_agendaRenderRaf) {
+        setTimeout(cb, 0);
+    } else {
+        cb();
+    }
+}
+function renderDiario() { _pedirRenderAgenda(['diario', 'habitos', 'tareas']); }
+function renderHabitosSection() { _pedirRenderAgenda(['habitos']); }
+function renderTareasSection() { _pedirRenderAgenda(['tareas']); }
+window._flushRenderAgenda = _flushRenderAgenda;
+
+function _observarSeccionesAgenda() {
+    if (window._agendaSeccionesObservadas || typeof MutationObserver === 'undefined') return;
+    var observadas = 0;
+    Object.keys(_AGENDA_SECCIONES).forEach(function (clave) {
+        var el = document.getElementById(_AGENDA_SECCIONES[clave]);
+        if (!el) return;
+        observadas++;
+        new MutationObserver(function () {
+            if (el.classList.contains('active') && _agendaRenderSucio[clave]) {
+                _pedirRenderAgenda([clave]);
+            }
+        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    if (observadas) window._agendaSeccionesObservadas = true;
+}
+_observarSeccionesAgenda();
+document.addEventListener('DOMContentLoaded', _observarSeccionesAgenda);
 
 function _getPeriodRange(d, periodType) {
     const date = new Date(d); date.setHours(0, 0, 0, 0);
@@ -2599,7 +2949,9 @@ function _renderPreservandoDesc() {
     });
     if (typeof renderDiario === 'function') renderDiario();
     if (typeof renderTareasSection === 'function') renderTareasSection();
-    abiertos.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'block'; });
+    _trasRenderAgenda(function () {
+        abiertos.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'block'; });
+    });
 }
 
 function actToggleCompletado(id, tipo, btnEl, fechaStr) {
