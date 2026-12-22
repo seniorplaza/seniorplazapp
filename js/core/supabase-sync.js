@@ -480,25 +480,38 @@
     function loadRemoteScript(src) {
         return new Promise(function (resolve, reject) {
             const script = document.createElement('script');
+            let cerrado = false;
+            const temporizador = setTimeout(function () {
+                if (cerrado) return;
+                cerrado = true;
+                try { script.remove(); } catch (e) {}
+                reject(new Error('timeout cargando libreria Supabase desde ' + src));
+            }, 6000);
+            const terminar = function (fn, valor) {
+                if (cerrado) return;
+                cerrado = true;
+                clearTimeout(temporizador);
+                fn(valor);
+            };
             script.src = src;
             script.async = true;
             script.crossOrigin = 'anonymous';
             script.onload = function () {
                 if (hasSupabaseLibrary()) {
-                    resolve(true);
+                    terminar(resolve, true);
                     return;
                 }
-                reject(new Error('La libreria Supabase no ha quedado disponible tras cargar ' + src));
+                terminar(reject, new Error('La libreria Supabase no ha quedado disponible tras cargar ' + src));
             };
             script.onerror = function () {
-                reject(new Error('No pude cargar la libreria Supabase desde ' + src));
+                terminar(reject, new Error('No pude cargar la libreria Supabase desde ' + src));
             };
             document.head.appendChild(script);
         });
     }
 
     async function loadSupabaseModule(src) {
-        const module = await import(src);
+        const module = await conTimeoutSync(import(src), 6000, 'libreria Supabase');
         if (!module || typeof module.createClient !== 'function') {
             throw new Error('El modulo Supabase no expone createClient.');
         }
@@ -3379,9 +3392,21 @@
             if (!intentoRefreshSesionExpirada) {
                 intentoRefreshSesionExpirada = true;
                 try {
-                    const client = getSupabaseClient();
-                    const renovada = client ? await client.auth.refreshSession() : null;
-                    const nueva = renovada && renovada.data ? renovada.data.session : null;
+                    // Primero REST directo (salta el Web Lock de auth que
+                    // puede quedar retenido por otra pestana); el cliente
+                    // solo como respaldo y siempre con timeout.
+                    let nueva = null;
+                    try {
+                        const guardada = sesionGuardada();
+                        if (guardada) nueva = await refrescarPorRest(guardada);
+                    } catch (e) {}
+                    if (!sesionEsValida(nueva)) {
+                        const client = getSupabaseClient();
+                        const renovada = client
+                            ? await conTimeoutSync(client.auth.refreshSession(), 8000, 'renovar sesion')
+                            : null;
+                        nueva = renovada && renovada.data ? renovada.data.session : null;
+                    }
                     if (sesionEsValida(nueva)) {
                         intentoRefreshSesionExpirada = false;
                         setTimeout(function () { handleAuthState('TOKEN_REFRESHED', nueva); }, 0);
@@ -3660,6 +3685,7 @@
         try {
             await ensureSupabaseLibrary();
         } catch (error) {
+            if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
             setStatus('error', 'Supabase no se ha cargado', friendlyErrorMessage(error));
             return;
         }
@@ -3772,10 +3798,19 @@
             hookSavePipeline();
             try {
                 if (await procesarCallbackOAuth(location.href, true) === 'ok') return;
-                const result = await client.auth.getSession();
+                const result = await conTimeoutSync(client.auth.getSession(), 8000, 'comprobar sesion');
                 if (result.error) throw result.error;
                 await handleAuthState('INITIAL_SESSION', result.data ? result.data.session : null);
             } catch (error) {
+                // getSession colgado (lock de auth) o con error: intentar
+                // la via REST de sesionLista antes de mostrar el login.
+                try {
+                    const ses = await sesionLista();
+                    if (sesionEsValida(ses)) {
+                        await handleAuthState('TOKEN_REFRESHED', ses);
+                        return;
+                    }
+                } catch (e) {}
                 if (window._cerrarSesionPuerta) window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
                 setStatus('error', 'No pude recuperar la sesion', friendlyErrorMessage(error));
             }
