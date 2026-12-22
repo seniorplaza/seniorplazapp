@@ -5342,7 +5342,7 @@
         </div>
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
-        <script defer src="js/core/snapshot-fusion.js?v=20261222-rollback-manana1"></script>
+        <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
         <script defer src="js/core/app-main-interacciones.js?v=20261222-rollback-manana1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
@@ -7360,6 +7360,8 @@
                                     <span id="cloudSyncLastSync" style="color:#e2e8f0;font-weight:700;">Todavia sin
                                         sincronizar</span>
                                 </div>
+                                <div id="cloudSyncTablaDiag"
+                                    style="display:none;color:#fbbf24;font-size:11px;line-height:1.45;"></div>
                                 <div
                                     style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;">
                                     <span style="color:#64748b;">Dispositivo</span>
@@ -7982,7 +7984,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261222-subida-ligera1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261222-noop-apertura1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {

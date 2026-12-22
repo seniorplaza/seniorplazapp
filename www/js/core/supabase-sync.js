@@ -152,18 +152,183 @@
         }
     }
 
+    // Meta de sincronizacion (hashes confirmados, freno de tabla):
+    // localStorage puede fallar en silencio por cuota en la APK y
+    // cada arranque nacia sin hashes, pareciendo un cambio. Ahora se
+    // espeja en IndexedDB junto al snapshot, con marca temporal, y
+    // los errores de persistencia quedan visibles en Copia de
+    // seguridad en vez de tragarse.
+    let metaCache = null;
+    let metaPersistenteCargada = null;
+    let errorPersistenciaMeta = '';
     function loadMeta() {
+        if (metaCache) return metaCache;
         try {
-            return JSON.parse(safeStorageGet(CONFIG.metaKey, '{}')) || {};
+            metaCache = JSON.parse(safeStorageGet(CONFIG.metaKey, '{}')) || {};
         } catch (error) {
-            return {};
+            metaCache = {};
         }
+        return metaCache;
     }
-
+    function claveMetaDb() {
+        return CONFIG.localSnapshotKey + 'SyncMeta';
+    }
+    function guardarMetaEnDb(meta) {
+        try {
+            openLocalDb().then(function (db) {
+                const tx = db.transaction([CONFIG.localStoreName], 'readwrite');
+                tx.objectStore(CONFIG.localStoreName).put(meta, claveMetaDb());
+                tx.onerror = function () {
+                    errorPersistenciaMeta = 'IndexedDB: ' +
+                        String((tx.error && tx.error.message) || 'error');
+                    renderDiagTabla();
+                };
+            }).catch(function (e) {
+                errorPersistenciaMeta = 'IndexedDB: ' +
+                    String((e && e.message) || e);
+                renderDiagTabla();
+            });
+        } catch (e) { /* openLocalDb definido mas abajo */ }
+    }
     function saveMeta(patch) {
-        const nextMeta = Object.assign(loadMeta(), patch || {});
-        safeStorageSet(CONFIG.metaKey, JSON.stringify(nextMeta));
+        const nextMeta = Object.assign({}, loadMeta(), patch || {});
+        nextMeta._metaGuardadaEn = Date.now();
+        metaCache = nextMeta;
+        try {
+            localStorage.setItem(CONFIG.metaKey, JSON.stringify(nextMeta));
+            if (localStorage.getItem(CONFIG.metaKey) !==
+                    JSON.stringify(nextMeta)) {
+                throw new Error('lectura de comprobacion distinta');
+            }
+            if (errorPersistenciaMeta.indexOf('localStorage') === 0) {
+                errorPersistenciaMeta = '';
+            }
+        } catch (error) {
+            errorPersistenciaMeta = 'localStorage: ' +
+                String((error && error.message) || error);
+        }
+        guardarMetaEnDb(nextMeta);
+        renderDiagTabla();
         return nextMeta;
+    }
+    // Carga la meta espejada en IndexedDB una vez por sesion y se
+    // queda con la mas reciente entre localStorage e IndexedDB.
+    function cargarMetaPersistente() {
+        if (metaPersistenteCargada) return metaPersistenteCargada;
+        metaPersistenteCargada = (async function () {
+            try {
+                const db = await openLocalDb();
+                const enDb = await new Promise(function (resolve) {
+                    const tx = db.transaction([CONFIG.localStoreName],
+                        'readonly');
+                    const req = tx.objectStore(CONFIG.localStoreName)
+                        .get(claveMetaDb());
+                    req.onsuccess = function () {
+                        resolve(req.result || null);
+                    };
+                    req.onerror = function () { resolve(null); };
+                });
+                const local = loadMeta();
+                if (enDb && typeof enDb === 'object' &&
+                        Number(enDb._metaGuardadaEn || 0) >=
+                        Number(local._metaGuardadaEn || 0)) {
+                    metaCache = enDb;
+                    try {
+                        localStorage.setItem(CONFIG.metaKey,
+                            JSON.stringify(enDb));
+                    } catch (e) {}
+                } else if (Object.keys(local).length) {
+                    guardarMetaEnDb(local);
+                }
+            } catch (e) {
+                errorPersistenciaMeta = 'IndexedDB: ' +
+                    String((e && e.message) || e);
+            }
+            cargarHashesMeta();
+            renderDiagTabla();
+            return loadMeta();
+        })();
+        return metaPersistenteCargada;
+    }
+    // Diagnostico visible de la tabla de trozos en Copia de
+    // seguridad: ultimo error saneado y proximo reintento, para no
+    // diagnosticar a ciegas un naranja generico.
+    function renderDiagTabla() {
+        const nodo = byId('cloudSyncTablaDiag');
+        if (!nodo) return;
+        const meta = loadMeta();
+        const partes = [];
+        if (meta.lastTablaTrozosError) {
+            partes.push('Trozos ligeros: ' + meta.lastTablaTrozosError);
+            if (meta.lastTablaTrozosProximoIntento &&
+                    meta.lastTablaTrozosProximoIntento > Date.now()) {
+                partes.push('reintento en segundo plano a las ' +
+                    new Date(meta.lastTablaTrozosProximoIntento)
+                        .toLocaleTimeString('es-ES',
+                            { hour: '2-digit', minute: '2-digit' }));
+            }
+        }
+        if (errorPersistenciaMeta) {
+            partes.push('Meta sync no persistente (' +
+                errorPersistenciaMeta + ')');
+        }
+        nodo.textContent = partes.join(' · ');
+        nodo.style.display = partes.length ? '' : 'none';
+    }
+    function errorTablaSaneado(etapa, error, parte) {
+        const codigo = error && (error.code || error.status ||
+            error.statusCode);
+        const mensaje = String((error && error.message) || error || '')
+            .replace(/\s+/g, ' ').slice(0, 140);
+        return (etapa || 'tabla') +
+            (parte ? ' [' + parte + ']' : '') +
+            (codigo ? ' (' + codigo + ')' : '') +
+            (mensaje ? ': ' + mensaje : '');
+    }
+    // Registra el fallo AL FALLAR (antes el freno solo se guardaba si
+    // el fallback de 3 MB terminaba bien) con backoff exponencial
+    // persistente: 5, 10, 20... hasta 6 h. La migracion se reintenta
+    // en segundo plano, nunca reenviando la fila completa.
+    let temporizadorMigracionTabla = null;
+    function registrarFalloTabla(etapa, error, parte, hash) {
+        const meta = loadMeta();
+        const fallos = Number(meta.lastTablaTrozosFallos || 0) + 1;
+        const espera = Math.min(6 * 60 * 60 * 1000,
+            5 * 60 * 1000 * Math.pow(2, Math.min(fallos - 1, 7)));
+        const proximo = Date.now() + espera;
+        saveMeta({
+            lastTablaTrozosError: errorTablaSaneado(etapa, error, parte),
+            lastTablaTrozosErrorAt: Date.now(),
+            lastTablaTrozosFalloHash: hash || meta.lastTablaTrozosFalloHash || '',
+            lastTablaTrozosFalloAt: Date.now(),
+            lastTablaTrozosFallos: fallos,
+            lastTablaTrozosProximoIntento: proximo
+        });
+        programarReintentoMigracionTabla(espera);
+        return proximo;
+    }
+    function limpiarFalloTabla() {
+        const meta = loadMeta();
+        if (!meta.lastTablaTrozosError && !meta.lastTablaTrozosFallos) return;
+        saveMeta({
+            lastTablaTrozosError: '',
+            lastTablaTrozosErrorAt: 0,
+            lastTablaTrozosFalloHash: '',
+            lastTablaTrozosFalloAt: 0,
+            lastTablaTrozosFallos: 0,
+            lastTablaTrozosProximoIntento: 0
+        });
+    }
+    function programarReintentoMigracionTabla(esperaMs) {
+        clearTimeout(temporizadorMigracionTabla);
+        const espera = Math.max(1000, Math.min(Number(esperaMs) || 0,
+            6 * 60 * 60 * 1000));
+        temporizadorMigracionTabla = setTimeout(function () {
+            if (activeUser && initialSyncDone && !syncInFlight &&
+                    isOnline()) {
+                pushLocalSnapshot('remanifiesto-inline');
+            }
+        }, espera);
     }
 
     // Los hashes confirmados viven en meta entre sesiones. Sin
@@ -402,6 +567,7 @@
         setText('cloudSyncLastDevice', meta.lastDevice || 'Sin dispositivo');
         show('cloudSyncLoggedOut', !activeUser);
         show('cloudSyncLoggedIn', !!activeUser);
+        renderDiagTabla();
     }
 
     function setStatus(mode, title, detail) {
@@ -2228,15 +2394,30 @@
             parte.inlChunks = total;
         }
         var client = getSupabaseClient();
-        for (var b = 0; b < filasNuevas.length; b += 4) {
-            var lote = filasNuevas.slice(b, b + 4);
-            var subida = await llamadaConReintentosRed(function () {
-                return client.from(CONFIG.chunksTable).upsert(lote, {
-                    onConflict: 'user_id,part_hash,chunk_index'
-                });
-            }, 3, 30000);
-            if (subida.error) throw subida.error;
+        // Lotes ligeros: 2 filas por peticion y 2 peticiones en
+        // paralelo. El lote anterior de 4 filas (~1,4 MB base64) con
+        // timeout y reintentos era parte del naranja largo.
+        var lotes = [];
+        for (var b = 0; b < filasNuevas.length; b += 2) {
+            lotes.push(filasNuevas.slice(b, b + 2));
         }
+        var indiceLote = 0;
+        async function trabajadorLotes() {
+            while (indiceLote < lotes.length) {
+                var lote = lotes[indiceLote++];
+                var subida = await llamadaConReintentosRed(function () {
+                    return client.from(CONFIG.chunksTable).upsert(lote, {
+                        onConflict: 'user_id,part_hash,chunk_index'
+                    });
+                }, 3, 30000);
+                if (subida.error) throw subida.error;
+            }
+        }
+        var trabajadoresLotes = [];
+        for (var tl = 0; tl < Math.min(2, lotes.length); tl++) {
+            trabajadoresLotes.push(trabajadorLotes());
+        }
+        await Promise.all(trabajadoresLotes);
         var mapaVerificado = mapaMetadatosTrozos(
             await consultarMetadatosTrozos(hashes));
         for (var v = 0; v < claves.length; v++) {
@@ -2252,20 +2433,53 @@
         return { filasNuevas: filasNuevas.length,
             bytesNuevos: bytesNuevos };
     }
-    async function prepararSnapshotNube(cloudSnapshot, info, cambiadas) {
+    async function prepararSnapshotNube(cloudSnapshot, info, cambiadas,
+            opciones) {
         try {
             etapaSync = 'subir los trozos cambiados';
             await subirTrozosTabla(cloudSnapshot, info);
+            limpiarFalloTabla();
             return { snapshot: manifiestoDesdeInfo(
                 info, cloudSnapshot, null), tabla: true };
         } catch (e) {
-            // Tabla ausente/RLS/red: fallback exacto al transporte
-            // actual (inline completo en fila), sin migrar.
+            // El fallo queda registrado al fallar, con backoff
+            // persistente y error visible en Copia de seguridad.
+            registrarFalloTabla('subir trozos', e, '',
+                info && info.hash);
+            if (opciones && opciones.soloMigracion) {
+                // Solo faltaba migrar el transporte y el contenido ya
+                // esta en la nube: nunca reenviar la fila completa
+                // (~3 MB) por una migracion. El llamante se queda en
+                // verde y se reintenta en segundo plano.
+                var errorMigracion = new Error(
+                    'Migracion a tabla pendiente: ' +
+                    errorTablaSaneado('subir trozos', e, ''));
+                errorMigracion.code = 'MIGRACION_TABLA_PENDIENTE';
+                throw errorMigracion;
+            }
+            // Cambio real: fallback exacto al transporte anterior
+            // (inline completo en fila), sin migrar ni perder el cambio.
             var inline = await construirInline(
                 cloudSnapshot, info, cambiadas);
             return { snapshot: manifiestoDesdeInfo(
-                info, cloudSnapshot, inline), tabla: false };
+                info, cloudSnapshot, inline), tabla: false,
+                errorTabla: e };
         }
+    }
+    // ¿Todas las partes calculadas coinciden por hash con el
+    // manifiesto remoto? Entonces el contenido ya esta en la nube
+    // aunque el hash local difiera por normalizacion al arrancar.
+    function partesCoincidenConManifiesto(info, manifiesto) {
+        if (!info || !info.parts || !manifiesto || !manifiesto.parts) {
+            return false;
+        }
+        var clavesInfo = Object.keys(info.parts).sort();
+        var clavesManifiesto = Object.keys(manifiesto.parts).sort();
+        if (clavesInfo.length !== clavesManifiesto.length) return false;
+        return clavesInfo.every(function (clave, i) {
+            return clave === clavesManifiesto[i] &&
+                info.parts[clave].h === manifiesto.parts[clave].h;
+        });
     }
     async function fetchTrozoTabla(parte, clave, indice) {
         var sesion = await sesionLista();
@@ -2931,6 +3145,7 @@
                 initialSyncDone = true;
                 return;
             }
+            await cargarMetaPersistente();
             const metaPrevia = cargarHashesMeta();
 
             // Metadatos remotos en paralelo con el trabajo local
@@ -2941,9 +3156,11 @@
             let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
+            // No-op temprano: contenido local identico al confirmado.
+            // Ya no se exige que la migracion a tabla este completa:
+            // eso convertia cada apertura en una subida naranja.
             if (!isForce && localHash && localHash === lastLocalSnapshotHash &&
-                metaPrevia.lastTablaTrozosHash &&
-                metaPrevia.lastTablaTrozosHash === lastSyncedHash) {
+                lastSyncedHash) {
                 cambioLocalSinComprobar = false;
                 pendingLocalSync = false;
                 initialSyncDone = true;
@@ -2974,35 +3191,88 @@
 
             const inlineRemotoCompleto = manifiestoInlineCompleto(manifiestoRemoto);
             const tablaRemotaCompleta = manifiestoTablaCompleto(manifiestoRemoto);
-            let remanifiestoTabla = false;
-            var falloTablaReciente = !isForce &&
-                metaPrevia.lastTablaTrozosFalloHash === remoteHash &&
-                metaPrevia.lastTablaTrozosFalloAt &&
-                Date.now() - metaPrevia.lastTablaTrozosFalloAt < 30 * 60 * 1000;
-            if (remoteHash && cloudHash === remoteHash && manifiestoRemoto &&
-                inlineRemotoCompleto && !tablaRemotaCompleta &&
-                !falloTablaReciente) {
-                // Migracion a tabla solo si ya existe y RLS deja leer
-                // metadatos; si no, no-op verde con el inline en fila
-                // actual y se reintenta al abrir tras ejecutar el SQL.
-                try {
-                    await consultarMetadatosTrozos(Object.keys(
-                        manifiestoRemoto.parts).map(function (k) {
-                            return manifiestoRemoto.parts[k].h;
-                        }));
-                    remanifiestoTabla = true;
-                } catch (e) { remanifiestoTabla = false; }
-            }
-            const remanifiestoInline = !!(remoteHash && cloudHash === remoteHash &&
-                manifiestoRemoto && (!inlineRemotoCompleto || remanifiestoTabla));
-            if (remoteHash && cloudHash === remoteHash && inlineRemotoCompleto &&
-                !remanifiestoInline) {
-                // Si una subida anterior llego a Supabase pero se perdio
-                // la respuesta (Failed to fetch al confirmar), este
-                // dispositivo no guardo formato/partes: se recuperan del
-                // manifiesto ligero, sin bajar la copia completa.
+            // No-op por contenido cloud: todas las partes coinciden
+            // por hash con el manifiesto remoto (o el hash compuesto
+            // coincide), aunque el hash local difiera por
+            // normalizacion al arrancar. Verde sin naranja.
+            const contenidoIgualNube = !!(remoteHash &&
+                cloudHash === remoteHash &&
+                (!manifiestoRemoto ||
+                    partesCoincidenConManifiesto(infoPartes,
+                        manifiestoRemoto)));
+            if (contenidoIgualNube) {
+                const faltaMigracionTabla = !!(manifiestoRemoto &&
+                    !tablaRemotaCompleta);
+                const enBackoff = !isForce &&
+                    metaPrevia.lastTablaTrozosProximoIntento &&
+                    Date.now() <
+                        metaPrevia.lastTablaTrozosProximoIntento;
+                let migracionHecha = false;
+                if (faltaMigracionTabla && !enBackoff) {
+                    // Migracion de transporte en segundo plano: sin luz
+                    // naranja (salvo «Subir ahora» manual), sin subir
+                    // partes a Storage y sin reenviar la fila completa
+                    // si la tabla falla. Solo manifiesto ligero CAS.
+                    if (isForce) {
+                        pendingLocalSync = true;
+                        setSyncLight('pending');
+                        setStatus('syncing',
+                            'Completando la sincronizacion...',
+                            'Dejando las partes en trozos ligeros para la web.');
+                    }
+                    try {
+                        const preparadoMigracion =
+                            await prepararSnapshotNube(cloudSnapshot,
+                                infoPartes, [],
+                                { soloMigracion: true });
+                        const clienteMigracion = getSupabaseClient();
+                        const resultadoMigracion =
+                            await llamadaConReintentosRed(function () {
+                                return clienteMigracion
+                                    .from(CONFIG.snapshotTable)
+                                    .update({
+                                        snapshot: preparadoMigracion.snapshot,
+                                        snapshot_hash: cloudHash,
+                                        updated_by: getDeviceId(),
+                                        app_version:
+                                            localSnapshot.version || '1.0',
+                                        updated_at: new Date().toISOString()
+                                    })
+                                    .eq('user_id', activeUser.id)
+                                    .eq('snapshot_hash', remoteHash)
+                                    .select('updated_at, snapshot_hash, updated_by')
+                                    .single();
+                            });
+                        if (resultadoMigracion.error) {
+                            throw resultadoMigracion.error;
+                        }
+                        migracionHecha = true;
+                        remoteHash = resultadoMigracion.data &&
+                            resultadoMigracion.data.snapshot_hash
+                            ? resultadoMigracion.data.snapshot_hash
+                            : cloudHash;
+                    } catch (errorMigracion) {
+                        // Verde igualmente: el contenido ya esta en la
+                        // nube con el transporte anterior. El fallo ya
+                        // quedo registrado con backoff si fue de tabla;
+                        // si fue el CAS/red, registrarlo tambien.
+                        if (!errorMigracion ||
+                                errorMigracion.code !==
+                                'MIGRACION_TABLA_PENDIENTE') {
+                            registrarFalloTabla('confirmar manifiesto',
+                                errorMigracion, '', cloudHash);
+                        }
+                        migracionHecha = false;
+                    }
+                } else if (faltaMigracionTabla && enBackoff) {
+                    programarReintentoMigracionTabla(
+                        metaPrevia.lastTablaTrozosProximoIntento -
+                        Date.now());
+                }
                 if (manifiestoRemoto) {
-                    saveMeta({ lastParts: manifiestoRemoto.parts || null,
+                    saveMeta({ lastParts: migracionHecha
+                            ? infoPartes.parts
+                            : (manifiestoRemoto.parts || null),
                         lastRemoteFormat: 'parts' });
                 } else if (remoteMeta) {
                     saveMeta({ lastRemoteFormat: 'full' });
@@ -3014,18 +3284,24 @@
                 cambioLocalSinComprobar = false;
                 pendingLocalSync = false;
                 initialSyncDone = true;
+                guardarBaseSync(localSnapshot);
                 saveMeta(Object.assign({
                     lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                     lastDevice: remoteMeta.updated_by || getDeviceId(),
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
-                    lastInlineCompletoHash: remoteHash,
-                    lastTablaTrozosHash: tablaRemotaCompleta ? remoteHash : '',
+                    lastInlineCompletoHash: inlineRemotoCompleto ||
+                            migracionHecha ? remoteHash : '',
+                    lastTablaTrozosHash: tablaRemotaCompleta ||
+                            migracionHecha ? remoteHash : '',
                     lastUserId: activeUser.id,
                     lastRemoteContentCount: localCount,
                     lastPushReason: reason || 'noop'
                 }, metaCartera(localSnapshot)));
-                setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
+                setStatus('synced', 'Sincronizacion activa',
+                    faltaMigracionTabla && !migracionHecha
+                        ? 'Todo al dia. Los trozos ligeros se completaran en segundo plano.'
+                        : 'No habia cambios pendientes.');
                 setSyncLight('synced');
                 return;
             }
@@ -3048,11 +3324,8 @@
             // inline o fusion. Recien aqui luz naranja y «Subiendo».
             pendingLocalSync = true;
             setSyncLight('pending');
-            setStatus('syncing',
-                remanifiestoInline ? 'Completando la sincronizacion...' : 'Subiendo cambios...',
-                remanifiestoInline
-                    ? 'Dejando las partes en trozos ligeros para la web.'
-                    : 'Guardando la ultima version en Supabase.');
+            setStatus('syncing', 'Subiendo cambios...',
+                'Guardando la ultima version en Supabase.');
             // La copia completa anterior SOLO baja si hay que archivarla
             // antes de sobrescribir (forzado/conflicto) o confirmar un
             // vaciado drastico. Que falte el recuento local o el hash
@@ -3282,8 +3555,10 @@
                     infoInlineCompleta(infoPartes) ? lastSyncedHash : '',
                 lastTablaTrozosHash: formatoNube === 'parts' && tablaNube &&
                     infoTablaCompleta(infoPartes) ? lastSyncedHash : '',
-                lastTablaTrozosFalloHash: tablaNube ? '' : cloudHash,
-                lastTablaTrozosFalloAt: tablaNube ? 0 : Date.now(),
+                lastTablaTrozosFalloHash: tablaNube ? ''
+                    : (loadMeta().lastTablaTrozosFalloHash || cloudHash),
+                lastTablaTrozosFalloAt: tablaNube ? 0
+                    : (loadMeta().lastTablaTrozosFalloAt || Date.now()),
                 lastUserId: activeUser.id,
                 lastRemoteContentCount: localCount,
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
@@ -3387,6 +3662,7 @@
         if (!activeUser || initialSyncRunning || initialSyncDone) return;
 
         initialSyncRunning = true;
+        await cargarMetaPersistente();
         setStatus('syncing', 'Preparando sincronizacion...', 'Trayendo cambios de la nube.');
 
         try {
@@ -3523,12 +3799,12 @@
             guardarBaseSync(localSnapshot);
             var manifiestoInicial = remoteMeta.manifiesto &&
                 remoteMeta.manifiesto.parts ? remoteMeta.manifiesto : null;
-            if (manifiestoInicial && !manifiestoTablaCompleto(manifiestoInicial)) {
-                queuedSync = false;
-                queuedReason = '';
-                await pushLocalSnapshot('remanifiesto-inline');
-                return;
-            }
+            // Sin cambios: verde ya. Si falta migrar a tabla, se
+            // intenta en segundo plano sin naranja y con backoff
+            // persistente; nunca bloquea la apertura ni reenvia la
+            // fila completa.
+            var faltaMigracionInicial = !!(manifiestoInicial &&
+                !manifiestoTablaCompleto(manifiestoInicial));
             cambioLocalSinComprobar = false;
             pendingLocalSync = false;
             queuedSync = false;
@@ -3550,6 +3826,14 @@
             }, metaCartera(localSnapshot)));
             setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
             setSyncLight('synced');
+            if (faltaMigracionInicial) {
+                var metaMigracion = loadMeta();
+                var proximoMigracion =
+                    Number(metaMigracion.lastTablaTrozosProximoIntento || 0);
+                programarReintentoMigracionTabla(
+                    proximoMigracion > Date.now()
+                        ? proximoMigracion - Date.now() : 1500);
+            }
         } catch (error) {
             setStatus('error', 'No pude arrancar la sincronizacion',
                 friendlyErrorMessage(error) + ' Reintento automatico en curso.');

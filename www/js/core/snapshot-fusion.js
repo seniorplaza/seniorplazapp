@@ -733,6 +733,14 @@
     function prepararParaGuardar(anterior, actual, ahora) {
         ahora = ahora || Date.now();
         if (!esObjeto(actual)) return actual;
+        // Guardado de arranque/carga sin cambios reales: devolver el
+        // estado anterior tal cual (fecha incluida). Serializar el DOM
+        // recien cargado ponia fecha=ahora y cualquier normalizacion
+        // parecia una edicion, sellando updatedAt y disparando una
+        // subida naranja al abrir sin tocar nada.
+        if (esObjeto(anterior) && !difiere(anterior, actual)) {
+            return clon(anterior);
+        }
         var salida = clon(actual);
         var borrados = fusionarBorrados(anterior || {}, salida);
         // Entidad presente pese a su tombstone en la propia copia:
