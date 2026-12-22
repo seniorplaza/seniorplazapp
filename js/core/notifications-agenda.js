@@ -1,4 +1,4 @@
-/**
+﻿/**
  * notifications-agenda.js
  * Programa notificaciones locales (Android) usando AlarmManager nativo
  * a través de AndroidNotificador.agendarNotificaciones().
@@ -12,9 +12,6 @@
     var DAYS_AHEAD = 30;
     var LS_KEY     = '_notifIds';
     var _iconBitmapCache = Object.create(null);
-    // Contadores de diagnóstico (harness): builds del lote completo,
-    // lotes enviados al plugin y envíos al contador nativo.
-    var _stats = { builds: 0, lotes: 0, contadorEnvios: 0, firmas: 0 };
 
     function _hashId(str) {
         var h = 5381;
@@ -76,12 +73,11 @@
         return _materialIconBitmapDataUrl(icono);
     }
 
-    function _categoriaVisual(item, catsById) {
+    function _categoriaVisual(item) {
         try {
             var cats = window.finanzasData && window.finanzasData.categorias;
             var cat = (cats && item.categoriaId)
-                ? (catsById ? (catsById[item.categoriaId] || null)
-                            : cats.find(function (c) { return c.id === item.categoriaId; }))
+                ? cats.find(function (c) { return c.id === item.categoriaId; })
                 : null;
             if (!cat && cats && item.categoria) {
                 cat = cats.find(function (c) {
@@ -167,45 +163,19 @@
     }
 
     function _buildNotifsNative(data) {
-        _stats.builds++;
         var notifs = [];
         var now    = new Date();
         var hoy    = _hoyStr();
-        // Ruta plugin (@capacitor/local-notifications): solo usa
-        // id/titulo/cuerpo/timestamp/tipo/itemId. Generar bitmaps de
-        // icono en canvas, redimensionar fotos base64 y copiar el SVG
-        // en cada aviso era trabajo puro tirado a la basura en cada
-        // guardado (y dos veces: lote + contador). Solo el puente
-        // AndroidNotificador antiguo consume esos campos.
-        var completo = !!_getAndroid();
-        var catsById = null;
-        if (completo) {
-            catsById = Object.create(null);
-            ((window.finanzasData && window.finanzasData.categorias) || []).forEach(function (c) {
-                if (c && c.id) catsById[c.id] = c;
-            });
-        }
-        // Días de la ventana recurrente precalculados una vez, no por item.
-        var diasVentana = [];
-        for (var dv = 0; dv < DAYS_AHEAD; dv++) {
-            var fd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dv);
-            diasVentana.push({
-                dateStr: _dateToStr(fd), appWd: _appWeekday(fd),
-                y: fd.getFullYear(), m: fd.getMonth(), d: fd.getDate()
-            });
-        }
 
         (data.tareas || []).forEach(function (t) {
             if (t.completada) return;
             var timerTarget = _parseReminderTimerTarget(t);
-            var visual = completo ? _categoriaVisual(t, catsById) : null;
-            var color  = (visual && visual.color) || (t.esRecordatorio ? '#22d3ee' : '#f59e0b');
+            var visual = _categoriaVisual(t);
+            var color  = visual.color || (t.esRecordatorio ? '#22d3ee' : '#f59e0b');
             var cuerpo = _descripcionTarea(t);
-            var svgData = visual ? (visual.svgData || null) : null;
-            var iconBitmapDataUrl = visual ? _resolveIconBitmapDataUrl(visual.icono, svgData) : '';
-            var _img = visual ? (visual.iconoImagen || '') : '';
-            var iconName = visual ? (visual.icono || 'category')
-                                  : ((t.categoria && t.categoria.icono) || 'category');
+            var svgData = visual.svgData || null;
+            var iconBitmapDataUrl = _resolveIconBitmapDataUrl(visual.icono, svgData);
+            var _img = visual.iconoImagen || '';
             var fotoUrl = (_img && _img.startsWith('http')) ? _img : '';
             var fotoBase64 = (!fotoUrl && _img && _img.startsWith('data:')) ? _resizarFotoBase64(_img, 192) : '';
 
@@ -218,15 +188,13 @@
                     colorHex:  color,
                     itemId:    t.id,
                     tipo:      'tarea',
-                    iconName:  iconName,
+                    iconName:  visual.icono || 'category',
                     svgVb:     (svgData && svgData.vb) ? String(svgData.vb) : '',
                     svgContent:(svgData && svgData.svg) ? String(svgData.svg) : '',
                     iconBitmapDataUrl: iconBitmapDataUrl,
                     fotoUrl:    fotoUrl,
                     fotoBase64: fotoBase64,
                     horaOriginal: _padTime(timerTarget.getHours(), timerTarget.getMinutes()),
-                    puntual: true,
-                    esRecordatorio: !!t.esRecordatorio,
                     timestamp: timerTarget.getTime()
                 });
                 return;
@@ -247,15 +215,13 @@
                     colorHex:  color,
                     itemId:    t.id,
                     tipo:      'tarea',
-                    iconName:  iconName,
+                    iconName:  visual.icono || 'category',
                     svgVb:     (svgData && svgData.vb) ? String(svgData.vb) : '',
                     svgContent:(svgData && svgData.svg) ? String(svgData.svg) : '',
                     iconBitmapDataUrl: iconBitmapDataUrl,
                     fotoUrl:    fotoUrl,
                     fotoBase64: fotoBase64,
                     horaOriginal: _padTime(hm.hour, hm.minute),
-                    puntual: true,
-                    esRecordatorio: !!t.esRecordatorio,
                     timestamp: dt.getTime()
                 });
             });
@@ -267,28 +233,26 @@
             var recs = (item.recordatorios && item.recordatorios.length) ? item.recordatorios : (item.hora ? [item.hora] : []);
             if (!recs.length) return;
             var esHabito = !item.subtipo || item.subtipo === 'habito' || item.subtipo === 'sino' || item.subtipo === 'cantidad' || item.subtipo === 'lista';
-            var visual = completo ? _categoriaVisual(item, catsById) : null;
-            var color  = (visual && visual.color) || (esHabito ? '#10b981' : '#60a5fa');
+            var visual = _categoriaVisual(item);
+            var color  = visual.color || (esHabito ? '#10b981' : '#60a5fa');
             var cuerpo = _descripcionRecurrente(item, esHabito);
             var tipo   = item.subtipo || (esHabito ? 'habito' : 'recurrente');
-            var svgData = visual ? (visual.svgData || null) : null;
-            var iconBitmapDataUrl = visual ? _resolveIconBitmapDataUrl(visual.icono, svgData) : '';
-            var _img2 = visual ? (visual.iconoImagen || '') : '';
-            var iconName = visual ? (visual.icono || 'category')
-                                  : ((item.categoria && item.categoria.icono) || 'category');
-            var recsParsed = recs.map(function (horaStr) { return _parseHM(horaStr); });
+            var svgData = visual.svgData || null;
+            var iconBitmapDataUrl = _resolveIconBitmapDataUrl(visual.icono, svgData);
+            var _img2 = visual.iconoImagen || '';
             var fotoUrl = (_img2 && _img2.startsWith('http')) ? _img2 : '';
             var fotoBase64 = (!fotoUrl && _img2 && _img2.startsWith('data:')) ? _resizarFotoBase64(_img2, 192) : '';
 
             for (var d = 0; d < DAYS_AHEAD; d++) {
-                var dia = diasVentana[d];
-                var dateStr = dia.dateStr;
+                var fecha   = new Date(now.getTime() + d * 86400000);
+                var dateStr = _dateToStr(fecha);
                 if (item.fechaFin && dateStr > item.fechaFin) break;
                 if (item.fechaInicio && dateStr < item.fechaInicio) continue;
-                if (!_debeDispararse(item, dateStr, dia.appWd)) continue;
+                if (!_debeDispararse(item, dateStr, _appWeekday(fecha))) continue;
 
-                recsParsed.forEach(function (hm, i) {
-                    var dt = new Date(dia.y, dia.m, dia.d, hm.hour, hm.minute);
+                recs.forEach(function (horaStr, i) {
+                    var hm = _parseHM(horaStr);
+                    var dt = new Date(dateStr + 'T' + _padTime(hm.hour, hm.minute) + ':00');
                     if (dt <= now) return;
                     notifs.push({
                         id:        _hashId(item.id + '_' + dateStr + '_' + i),
@@ -297,14 +261,13 @@
                         colorHex:  color,
                         itemId:    item.id,
                         tipo:      tipo,
-                        iconName:  iconName,
+                        iconName:  visual.icono || 'category',
                         svgVb:     (svgData && svgData.vb) ? String(svgData.vb) : '',
                         svgContent:(svgData && svgData.svg) ? String(svgData.svg) : '',
                         iconBitmapDataUrl: iconBitmapDataUrl,
                         fotoUrl:    fotoUrl,
                         fotoBase64: fotoBase64,
                         horaOriginal: _padTime(hm.hour, hm.minute),
-                        puntual: false,
                         timestamp: dt.getTime()
                     });
                 });
@@ -326,220 +289,37 @@
         try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; }
     }
 
-    // Cupo de 200: primero la próxima ocurrencia de cada recurrente
-    // (el hábito de las 10:00 nunca queda fuera), después los
-    // recordatorios/tareas puntuales por fecha, y el resto de
-    // ocurrencias recurrentes hasta llenar.
-    function _seleccionarNotifs(notifs) {
-        var ordenadas = notifs.slice().sort(function (a, b) { return a.timestamp - b.timestamp; });
-        var puntuales = ordenadas.filter(function (n) { return n.puntual; });
-        var recurrentes = ordenadas.filter(function (n) { return !n.puntual; });
-        var vistos = Object.create(null);
-        var reservadas = [];
-        var restoRecurrentes = [];
-        recurrentes.forEach(function (n) {
-            if (!vistos[n.itemId]) { vistos[n.itemId] = true; reservadas.push(n); }
-            else restoRecurrentes.push(n);
-        });
-        return reservadas.concat(puntuales, restoRecurrentes).slice(0, 200);
-    }
-
-
-    // ── Firma de avisos relevantes ──────────────────────────────────
-    // Firma barata de SOLO los campos que _buildNotifsNative consume,
-    // sin expandir 30 días ni tocar canvas/fotos. Guardar compra,
-    // marcar registros de un hábito o editar texto sin aviso deja la
-    // firma intacta y no se reprograma nada (antes: build completo +
-    // schedule de 200 + getPending + segundo build para el contador
-    // en CADA guardarAgendaData, viniera de donde viniera).
-    // Dos mitades: puntuales (tareas/recordatorios: cambio = programa
-    // ya, sin ceder hilo, por si cierra la app justo después) y
-    // recurrentes (hábitos/recurrentes/visual/día: cambio = coalescer
-    // ráfagas y ceder hilo; el aviso anterior sigue vivo mientras).
-    // El cubo de día en recurrentes renueva la ventana de 30 días al
-    // cambiar de fecha, una sola vez.
-    // Serializar y comparar la cadena: la igualdad de strings es
-    // nativa y rápida, sin bucle carácter a carácter ni colisiones
-    // de hash que pudieran esconder un aviso nuevo.
-    function _serializarPartes(partes) {
-        return JSON.stringify(partes);
-    }
-    // Fotos/SVG en base64 pueden pesar MB: para la firma basta
-    // longitud + extremos (el icono/nombre ya va aparte).
-    function _muestraGrande(v) {
-        if (!v) return '';
-        var txt = String(v);
-        return txt.length <= 160 ? txt
-            : txt.length + ':' + txt.slice(0, 80) + ':' + txt.slice(-80);
-    }
-    function _firmaVisual(item, completo, partes) {
-        if (!completo) return; // ruta plugin: el visual no se programa
-        var cat = item.categoria || {};
-        partes.push(item.categoriaId || '', cat.icono || '', cat.color || '',
-            cat.nombre || '', _muestraGrande(cat.iconoImagen),
-            _muestraGrande(cat.svgData && cat.svgData.svg),
-            (cat.svgData && cat.svgData.vb) || '');
-    }
-    function _firmaAvisos(data) {
-        _stats.firmas++;
-        var completo = !!_getAndroid();
-        var hoy = _hoyStr();
-        var ahora = Date.now();
-        var puntuales = [];
-        (data.tareas || []).forEach(function (t) {
-            if (!t || t.completada) return;
-            var target = _parseReminderTimerTarget(t);
-            if (target) {
-                if (target.getTime() <= ahora) return;
-            } else {
-                if (t.fecha && t.fecha < hoy) return;
-                var recs = (t.recordatorios && t.recordatorios.length) ? t.recordatorios : (t.hora ? [t.hora] : []);
-                if (!recs.length) return;
-            }
-            puntuales.push(t.id || '', t.esRecordatorio ? 1 : 0, t.nombre || '',
-                _descripcionTarea(t), t.fecha || '', t.hora || '',
-                (t.recordatorios || []).join(','), t.timerTargetAt || '');
-            _firmaVisual(t, completo, puntuales);
-        });
-        var recurrentes = [hoy];
-        var items = (data.habitos || []).concat(data.tareasRecurrentes || []);
-        items.forEach(function (item) {
-            if (!item) return;
-            if (item.fechaFin && item.fechaFin < hoy) return;
-            var recs = (item.recordatorios && item.recordatorios.length) ? item.recordatorios : (item.hora ? [item.hora] : []);
-            if (!recs.length) return;
-            var esHabito = !item.subtipo || item.subtipo === 'habito' || item.subtipo === 'sino' || item.subtipo === 'cantidad' || item.subtipo === 'lista';
-            recurrentes.push(item.id || '', item.subtipo || '', item.nombre || '',
-                _descripcionRecurrente(item, esHabito), item.hora || '',
-                recs.join(','), item.frecuencia || '',
-                (item.diasSemana || []).join(','), (item.diasMes || []).join(','),
-                item.fechaInicio || '', item.fechaFin || '');
-            _firmaVisual(item, completo, recurrentes);
-        });
-        if (completo) {
-            // El visual resuelto puede venir de la categoría de finanzas.
-            ((window.finanzasData && window.finanzasData.categorias) || []).forEach(function (c) {
-                if (!c) return;
-                recurrentes.push('cat', c.id || '', c.icon || '', c.color || '',
-                    c.name || '', _muestraGrande(c.iconoImagen),
-                    _muestraGrande(c.svgData && c.svgData.svg),
-                    (c.svgData && c.svgData.vb) || '');
-            });
-        }
-        return { puntuales: _serializarPartes(puntuales), recurrentes: _serializarPartes(recurrentes) };
-    }
-
-    var _firmaProgramada = null;  // última firma con lote ya en el SO
-    var _firmaIntentada = null;   // última firma cuyo lote falló (permiso)
-    var _reintentoTras = 0;
-    var _notifsCache = null;      // avisos construidos del último lote
-    var _contadorFirma = null;
-    var _contadorObjetivo = 0;
-    var _timerCoalescer = null;
-
-    var _permisoOk = false;
-    var _canalOk = false;
-    var _exactaComprobada = false;
-
-    async function _prepararPlugin(ln) {
-        if (!_permisoOk) {
-            try {
-                var perm = await ln.requestPermissions();
-                if (perm && perm.display && perm.display !== 'granted') return false;
-                _permisoOk = true;
-            } catch (e) { /* si falla la comprobación, se intenta programar igual */ }
-        }
-        if (!_canalOk) {
-            try {
-                if (ln.createChannel) await ln.createChannel({
-                    id: 'agenda', name: 'Tareas y recordatorios',
-                    description: 'Avisos de tareas, habitos y recordatorios',
-                    importance: 5, visibility: 1, vibration: true
-                });
-                _canalOk = true;
-            } catch (e) {}
-        }
-        if (!_exactaComprobada) {
-            _exactaComprobada = true;
-            try {
-                if (ln.checkExactNotificationSetting) {
-                    var exact = await ln.checkExactNotificationSetting();
-                    if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted' && ln.requestExactNotificationSetting) {
-                        await ln.requestExactNotificationSetting();
-                    }
-                }
-            } catch (e) {}
-        }
-        return true;
-    }
-
-    // Contador nativo en la barra de estado: un solo contador, el
-    // aviso más próximo. Si es un recordatorio con temporizador
-    // puntual se ve desde que se crea (como el temporizador nativo,
-    // aunque falten 83 min); si es de calendario o recurrente
-    // (hábito), solo en su última hora para no tener pastilla todo
-    // el día. Sin plugin (web/APK antigua), nada.
-    // Reutiliza los avisos ya construidos para el lote (o la caché):
-    // antes reconstruía TODO otra vez solo para el contador.
-    function _sincronizarContador(notifs) {
-        try {
-            var contador = Capacitor.Plugins && Capacitor.Plugins.ContadorRecordatorio;
-            if (!contador) return;
-            if (!window._sesionConfirmada || !window.agendaData) {
-                if (_contadorFirma !== 'sin-sesion') {
-                    _contadorFirma = 'sin-sesion';
-                    _contadorObjetivo = 0;
-                    if (contador.cancelar) contador.cancelar();
-                }
-                return;
-            }
-            var lista = notifs || _notifsCache;
-            if (!lista) { lista = _buildNotifsNative(window.agendaData); _notifsCache = lista; }
-            var ahora = Date.now();
-            var candidatos = lista
-                .filter(function (n) { return n.timestamp > ahora; })
-                .sort(function (a, b) { return a.timestamp - b.timestamp; });
-            var proximo = candidatos[0] || null;
-            var siguiente = null;
-            for (var i = 1; i < candidatos.length; i++) {
-                if (candidatos[i].itemId !== (proximo && proximo.itemId)) { siguiente = candidatos[i]; break; }
-            }
-            var payload = proximo ? {
-                titulo: proximo.titulo || 'Recordatorio',
-                cuerpo: proximo.cuerpo || '',
-                objetivo: proximo.timestamp,
-                desdeCreacion: !!(proximo.puntual && proximo.esRecordatorio),
-                siguienteTitulo: siguiente ? (siguiente.titulo || 'Recordatorio') : '',
-                siguienteCuerpo: siguiente ? (siguiente.cuerpo || '') : '',
-                siguienteObjetivo: siguiente ? siguiente.timestamp : 0,
-                siguienteDesdeCreacion: siguiente ? !!(siguiente.puntual && siguiente.esRecordatorio) : false
-            } : null;
-            var firmaContador = payload ? JSON.stringify(payload) : 'sin-contador';
-            if (firmaContador === _contadorFirma) return;
-            _contadorFirma = firmaContador;
-            _contadorObjetivo = proximo ? proximo.timestamp : 0;
-            _stats.contadorEnvios++;
-            if (payload && contador.programar) {
-                contador.programar(payload);
-            } else if (contador.cancelar) {
-                contador.cancelar();
-            }
-        } catch (e) { console.warn('[NotifAgenda] contador:', e); }
-    }
-
     async function _programarConPlugin(notifs, prevIds) {
         // APK Capacitor nueva: no existe el puente AndroidNotificador de
         // la app original; se programa con @capacitor/local-notifications.
         var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
-        if (!ln) return false;
-        if (!(await _prepararPlugin(ln))) return false;
-        var seleccionadas = _seleccionarNotifs(notifs);
-        var nuevosIds = seleccionadas.map(function (n) { return n.id; });
-        if (seleccionadas.length) {
-            // Programar primero el lote nuevo y cancelar después solo
-            // los ids que ya no están: si el lote falla, los avisos
-            // anteriores siguen vivos en vez de quedarse a cero.
-            var aProgramar = seleccionadas.map(function (n) {
+        if (!ln) return;
+        try {
+            var perm = await ln.requestPermissions();
+            if (perm && perm.display && perm.display !== 'granted') return;
+        } catch (e) {}
+        try {
+            if (ln.createChannel) await ln.createChannel({
+                id: 'agenda', name: 'Tareas y recordatorios',
+                description: 'Avisos de tareas, habitos y recordatorios',
+                importance: 5, visibility: 1, vibration: true
+            });
+        } catch (e) {}
+        try {
+            if (ln.checkExactNotificationSetting) {
+                var exact = await ln.checkExactNotificationSetting();
+                if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted' && ln.requestExactNotificationSetting) {
+                    await ln.requestExactNotificationSetting();
+                }
+            }
+        } catch (e) {}
+        if (prevIds.length && ln.cancel) {
+            try { await ln.cancel({ notifications: prevIds.map(function (id) { return { id: id }; }) }); } catch (e) {}
+        }
+        if (!notifs.length) return;
+        var ordenadas = notifs.slice().sort(function (a, b) { return a.timestamp - b.timestamp; }).slice(0, 200);
+        await ln.schedule({
+            notifications: ordenadas.map(function (n) {
                 return {
                     id: n.id,
                     title: n.titulo,
@@ -548,130 +328,31 @@
                     schedule: { at: new Date(n.timestamp), allowWhileIdle: true },
                     extra: { tipo: n.tipo, itemId: n.itemId }
                 };
-            });
-            _stats.lotes++;
-            await ln.schedule({ notifications: aProgramar });
-            // Verificación: los puntuales deben constar como pendientes;
-            // si falta alguno, se reintenta solo ese.
-            try {
-                if (ln.getPending) {
-                    var pendientes = await ln.getPending();
-                    var idsPendientes = Object.create(null);
-                    ((pendientes && pendientes.notifications) || []).forEach(function (n) { idsPendientes[n.id] = true; });
-                    var faltan = aProgramar.filter(function (n, i) {
-                        return seleccionadas[i].puntual && !idsPendientes[n.id];
-                    });
-                    if (faltan.length) await ln.schedule({ notifications: faltan });
-                }
-            } catch (e) {}
-        }
-        var aCancelar = prevIds.filter(function (id) { return nuevosIds.indexOf(id) === -1; });
-        if (aCancelar.length && ln.cancel) {
-            try { await ln.cancel({ notifications: aCancelar.map(function (id) { return { id: id }; }) }); } catch (e) {}
-        }
-        _guardarIds(nuevosIds);
-        return true;
-    }
-
-    // Reprogramaciones serializadas: una en curso y, si llegan más
-    // mientras tanto, una sola repetición con los datos más recientes.
-    // Así dos guardados seguidos no se cancelan los avisos entre sí.
-    var _programando = false;
-    var _reprogramarPendiente = false;
-
-    async function _programarSerializado() {
-        if (_programando) { _reprogramarPendiente = true; return; }
-        _programando = true;
-        try {
-            do {
-                _reprogramarPendiente = false;
-                if (!window._sesionConfirmada || !window.agendaData) break;
-                var firma = _firmaAvisos(window.agendaData);
-                if (_firmaProgramada
-                        && firma.puntuales === _firmaProgramada.puntuales
-                        && firma.recurrentes === _firmaProgramada.recurrentes) {
-                    // Nada relevante cambió: ni lote ni contador. Solo
-                    // si el objetivo del contador ya venció se refresca
-                    // desde la caché construida, sin reconstruir.
-                    if (_contadorObjetivo && _contadorObjetivo <= Date.now()) {
-                        _sincronizarContador();
-                    }
-                    break;
-                }
-                var android = _getAndroid();
-                var prevIds = _getIds();
-                var notifs = _buildNotifsNative(window.agendaData);
-                _notifsCache = notifs;
-                var ok = true;
-                if (android) {
-                    if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
-                    _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
-                    if (notifs.length) android.agendarNotificaciones(JSON.stringify(notifs));
-                } else {
-                    ok = await _programarConPlugin(notifs, prevIds);
-                }
-                if (ok) {
-                    _firmaProgramada = firma;
-                    _firmaIntentada = null;
-                    _reintentoTras = 0;
-                } else {
-                    // Sin permiso/plugin: no reintentar en cada guardado
-                    // (requestPermissions en ráfaga); un cambio puntual
-                    // nuevo sí reintenta ya, y al volver a primer plano
-                    // pasado el respiro también.
-                    _firmaIntentada = firma;
-                    _reintentoTras = Date.now() + 60000;
-                }
-                _sincronizarContador(notifs);
-            } while (_reprogramarPendiente);
-        } catch (e) {
-            console.warn('[NotifAgenda] programar:', e);
-        } finally {
-            _programando = false;
-        }
+            })
+        });
+        _guardarIds(ordenadas.map(function (n) { return n.id; }));
     }
 
     function programarNotificacionesAgenda() {
         if (!window._sesionConfirmada || !window.agendaData) return;
-        var firma = _firmaAvisos(window.agendaData);
-        if (_firmaIntentada
-                && firma.puntuales === _firmaIntentada.puntuales
-                && firma.recurrentes === _firmaIntentada.recurrentes
-                && Date.now() < _reintentoTras) return;
-        var base = _firmaProgramada || _firmaIntentada;
-        if (base && firma.puntuales === base.puntuales
-                && firma.recurrentes === base.recurrentes) {
-            if (_firmaProgramada) {
-                if (_contadorObjetivo && _contadorObjetivo <= Date.now()) {
-                    _sincronizarContador();
-                }
-                return;
+        try {
+            var android = _getAndroid();
+            var prevIds = _getIds();
+            var notifs = _buildNotifsNative(window.agendaData);
+            if (android) {
+                if (prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
+                _guardarIds(notifs.length ? notifs.map(function (n) { return n.id; }) : []);
+                if (notifs.length) android.agendarNotificaciones(JSON.stringify(notifs));
+            } else {
+                _programarConPlugin(notifs, prevIds).catch(function (e) {
+                    console.warn('[NotifAgenda] plugin:', e);
+                });
             }
-            if (Date.now() < _reintentoTras) return;
+        } catch (e) {
+            console.warn('[NotifAgenda] programar:', e);
         }
-        var puntualCambio = !base || firma.puntuales !== base.puntuales;
-        if (puntualCambio || _programando) {
-            // Recordatorio/tarea puntual nuevo, editado o borrado (o
-            // primer lote): programa YA, sin coalescer ni ceder hilo,
-            // para que el aviso quede en el SO aunque cierre la app
-            // justo después de crear. Si ya hay un lote en curso, la
-            // repetición serializada lo recoge con los datos últimos.
-            if (_timerCoalescer) { clearTimeout(_timerCoalescer); _timerCoalescer = null; }
-            _programarSerializado();
-            return;
-        }
-        // Solo recurrentes/visual/cambio de día: coalescer la ráfaga y
-        // ceder el hilo antes de construir/programar. El temporizador
-        // no se reinicia, así una ráfaga continua no lo pospone sin fin.
-        if (_timerCoalescer) return;
-        _timerCoalescer = setTimeout(function () {
-            _timerCoalescer = null;
-            _programarSerializado();
-        }, 250);
     }
 
-    // Sin avisos internos de recordatorio vencido (decisión de
-    // David 2026-12-21): solo la notificación nativa al llegar a cero.
     window._notifLogradoNativo = function (tipo, itemId) {
         try {
             var data = window.agendaData;
@@ -823,19 +504,6 @@
     window.programarNotificacionesAgenda = programarNotificacionesAgenda;
     window._cancelarNotificacionesSesion = async function () {
         var prevIds = _getIds();
-        _permisoOk = false;
-        _canalOk = false;
-        _firmaProgramada = null;
-        _firmaIntentada = null;
-        _reintentoTras = 0;
-        _notifsCache = null;
-        _contadorFirma = null;
-        _contadorObjetivo = 0;
-        if (_timerCoalescer) { clearTimeout(_timerCoalescer); _timerCoalescer = null; }
-        try {
-            var contador = Capacitor.Plugins && Capacitor.Plugins.ContadorRecordatorio;
-            if (contador && contador.cancelar) contador.cancelar();
-        } catch (e) {}
         try {
             var android = _getAndroid();
             if (android && prevIds.length) android.cancelarNotificaciones(JSON.stringify(prevIds));
@@ -864,51 +532,12 @@
     var _origGuardar = window.guardarAgendaData;
     window.guardarAgendaData = function () {
         if (typeof _origGuardar === 'function') _origGuardar.apply(this, arguments);
-        // La firma decide: recordatorio puntual = inmediato (si David
-        // lo crea y cierra la app enseguida, el aviso ya queda
-        // agendado); cambio irrelevante = nada; recurrente = coalescido.
-        programarNotificacionesAgenda();
+        setTimeout(programarNotificacionesAgenda, 500);
     };
 
     document.addEventListener('resume', function () {
-        programarNotificacionesAgenda();
-       
+        setTimeout(programarNotificacionesAgenda, 1000);
     });
-
-    // Volver a primer plano (Capacitor): reprogramar y revisar vencidos.
-    try {
-        var appPlugin = Capacitor.Plugins && Capacitor.Plugins.App;
-        if (appPlugin && appPlugin.addListener) {
-            appPlugin.addListener('appStateChange', function (estado) {
-                if (estado && estado.isActive) {
-                    programarNotificacionesAgenda();
-                   
-                }
-            });
-        }
-    } catch (e) {}
-
-    // Datos recibidos por sincronización (p. ej. recordatorio creado
-    // en la web del PC): reprogramar con lo recién aplicado.
-    document.addEventListener('seniorplazapp:datos-sync-aplicados', function () {
-        programarNotificacionesAgenda();
-       
-    });
-
-    window._notifAgendaInternals = {
-        firma: _firmaAvisos,
-        build: _buildNotifsNative,
-        seleccionar: _seleccionarNotifs,
-        sincronizarContador: _sincronizarContador,
-        stats: _stats,
-        estado: function () {
-            return {
-                firmaProgramada: _firmaProgramada,
-                contadorObjetivo: _contadorObjetivo,
-                cache: _notifsCache ? _notifsCache.length : null
-            };
-        }
-    };
 
     _pedirPermiso().then(function () { _esperarDataYProgramar(); });
 
