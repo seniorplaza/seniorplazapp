@@ -1674,7 +1674,7 @@
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
     const INLINE_MAX_GZ = 524288;       // 512 KB gzip por parte (agendaData 411 KB cabe inline)
-    const INLINE_PRESUPUESTO_B64 = 983040; // 960 KB base64 en la fila
+    const INLINE_PRESUPUESTO_B64 = 1835008; // 1,75 MB base64 en la fila: agenda+finanzas+cuentas y resto
     function bytesABase64(bytes) {
         var binario = '';
         for (var i = 0; i < bytes.length; i += 0x8000) {
@@ -1927,10 +1927,12 @@
     }
     // Elige que partes viajan inline en la fila: primero las que
     // acaban de cambiar (lo que el otro dispositivo va a pedir ya),
-    // despues las demas de menor a mayor, hasta el presupuesto.
-    // Asi un receptor atrasado tambien resuelve sin Storage las
-    // partes pequenas que le faltan. Marca parte.inl=1 en el
-    // manifiesto para que el receptor sepa que puede pedirlas.
+    // despues agendaData y el resto de mayor a menor, hasta el
+    // presupuesto. Asi un receptor atrasado resuelve sin Storage
+    // tambien las partes grandes que le faltan (cuentas 109 KB
+    // quedo fuera con 960 KB al entrar agenda 411 KB). Marca
+    // parte.inl=1 en el manifiesto para que el receptor sepa que
+    // puede pedirlas.
     async function construirInline(cloudSnapshot, info, cambiadas) {
         var claves = Object.keys(info.parts);
         var candidatas = [];
@@ -1990,7 +1992,9 @@
             // Primero las cambiadas; despues agendaData (migracion
             // inline: la copia buena de la APK la deja en la fila
             // para que la web atrasada no dependa de Storage);
-            // despues el resto de menor a mayor.
+            // despues el resto de mayor a menor, para que las
+            // partes grandes que bloquean a un receptor atrasado
+            // entren antes que las diminutas.
             function rango(c) {
                 if (c.cambiada) return 0;
                 if (c.clave === 'agendaData') return 1;
@@ -1998,7 +2002,7 @@
             }
             var ra = rango(a), rb = rango(b);
             if (ra !== rb) return ra - rb;
-            return a.gzLength - b.gzLength;
+            return b.gzLength - a.gzLength;
         });
         var inline = {};
         var usado = 0;
