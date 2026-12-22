@@ -36,6 +36,7 @@
     let lastSeenRemoteHash = '';
     let lastLocalSnapshotHash = '';
     let pendingLocalSync = false;
+    let cambioLocalSinComprobar = false;
     let comprobandoNube = false;
     let comprobandoDesde = 0;
     let fallosRecepcion = 0;
@@ -164,6 +165,24 @@
         return nextMeta;
     }
 
+    // Los hashes confirmados viven en meta entre sesiones. Sin
+    // cargarlos al arrancar, el primer guardarDatos() de la apertura
+    // parecia un cambio y la luz se ponia naranja subiendo sin que
+    // David hubiera tocado nada.
+    function cargarHashesMeta() {
+        var meta = loadMeta();
+        if (meta.lastUserId && activeUser && meta.lastUserId !== activeUser.id) {
+            return meta;
+        }
+        if (!lastSyncedHash && meta.lastSyncedHash) {
+            lastSyncedHash = meta.lastSyncedHash;
+        }
+        if (!lastLocalSnapshotHash && meta.lastLocalHash) {
+            lastLocalSnapshotHash = meta.lastLocalHash;
+        }
+        return meta;
+    }
+
     // Cartera: unión por id entre copias. Una superficie vieja o una
     // subida encolada nunca borra una tarjeta de la otra; solo gana
     // el borrado explícito (tombstone carteraBorradas).
@@ -199,11 +218,10 @@
                 return cachePartesDescargadas.get(parte.path) || {};
             }
             if (parte.inl) {
-                try {
-                    var inline = await fetchInlinePartes();
-                    var valor = await valorDesdeInline(parte, 'agendaData', inline);
-                    if (valor !== undefined) return valor || {};
-                } catch (e) { /* se intenta por Storage */ }
+                var inline = await llamadaConReintentosRed(
+                    function () { return fetchInlinePartes('agendaData'); }, 3);
+                var valor = await valorDesdeInline(parte, 'agendaData', inline);
+                if (valor !== undefined) return valor || {};
             }
             return (await descargarParte(parte, 'agendaData')) || {};
         }
@@ -1674,7 +1692,26 @@
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
     const INLINE_MAX_GZ = 524288;       // 512 KB gzip por parte (agendaData 411 KB cabe inline)
-    const INLINE_PRESUPUESTO_B64 = 1835008; // 1,75 MB base64 en la fila: agenda+finanzas+cuentas y resto
+    // Sin presupuesto global excluyente: con 960 KB quedo fuera
+    // cuentas y con 1,75 MB quedo fuera gastos, porque el total real
+    // de partes supera cualquier estimacion. Toda parte que quepa
+    // por el limite por parte viaja inline en la fila; el receptor
+    // la pide parte a parte por PostgREST, sin bajar el inline
+    // entero ni depender de Storage.
+    function manifiestoInlineCompleto(manifiesto) {
+        if (!manifiesto || !manifiesto.parts) return false;
+        return Object.keys(manifiesto.parts).every(function (clave) {
+            var parte = manifiesto.parts[clave] || {};
+            return !!parte.inl || (parte.gz && parte.gz > INLINE_MAX_GZ);
+        });
+    }
+    function infoInlineCompleta(info) {
+        if (!info || !info.parts) return false;
+        return Object.keys(info.parts).every(function (clave) {
+            var parte = info.parts[clave] || {};
+            return !!parte.inl || (parte.gz && parte.gz > INLINE_MAX_GZ);
+        });
+    }
     function bytesABase64(bytes) {
         var binario = '';
         for (var i = 0; i < bytes.length; i += 0x8000) {
@@ -1877,28 +1914,33 @@
             return parts[k] && parts[k].inl;
         });
         if (conInline.length) {
-            try {
-                // Si la fila ya trae el inline (realtime o lectura
-                // completa), no pedirlo otra vez.
-                var inline = fila.snapshot.__sp_inline_v1 ||
-                    await llamadaConReintentosRed(
-                        function () { return fetchInlinePartes(); }, 3);
-                for (var ci = 0; ci < conInline.length; ci++) {
-                    var ck = conInline[ci];
-                    try {
-                        var valorInline = await valorDesdeInline(
-                            parts[ck], ck, inline);
-                        if (valorInline !== undefined) {
-                            snapshot[ck] = valorInline;
-                        }
-                    } catch (e) { /* esa parte ira por Storage */ }
+            // Parte a parte por PostgREST: bajar todo __sp_inline_v1
+            // de una vez era otra respuesta grande que podia cortarse
+            // y el catch caia en silencio a Storage, reproduciendo el
+            // Failed to fetch. Si PostgREST falla tras reintentos, el
+            // error sube y la recepcion reintenta; Storage solo queda
+            // para una parte marcada inline pero ausente o con hash
+            // distinto en la fila.
+            var inlineEnFila = fila.snapshot.__sp_inline_v1 || null;
+            for (var ci = 0; ci < conInline.length; ci++) {
+                var ck = conInline[ci];
+                var inlineParte = inlineEnFila && inlineEnFila[ck]
+                    ? inlineEnFila[ck]
+                    : await llamadaConReintentosRed(
+                        (function (claveInline) {
+                            return function () {
+                                return fetchInlinePartes(claveInline);
+                            };
+                        })(ck), 3);
+                var valorInline = await valorDesdeInline(
+                    parts[ck], ck, inlineParte);
+                if (valorInline !== undefined) {
+                    snapshot[ck] = valorInline;
                 }
-                pendientes = pendientes.filter(function (k) {
-                    return !Object.prototype.hasOwnProperty.call(snapshot, k);
-                });
-            } catch (e) {
-                // Sin inline se sigue por Storage como antes.
             }
+            pendientes = pendientes.filter(function (k) {
+                return !Object.prototype.hasOwnProperty.call(snapshot, k);
+            });
         }
         // Solo bajan las partes cambiadas, DE UNA EN UNA: con
         // concurrencia 3 y el poll reintentando cada 5 s, la web
@@ -1925,14 +1967,11 @@
             _contentCount: manifiesto.contentCount
         });
     }
-    // Elige que partes viajan inline en la fila: primero las que
-    // acaban de cambiar (lo que el otro dispositivo va a pedir ya),
-    // despues agendaData y el resto de mayor a menor, hasta el
-    // presupuesto. Asi un receptor atrasado resuelve sin Storage
-    // tambien las partes grandes que le faltan (cuentas 109 KB
-    // quedo fuera con 960 KB al entrar agenda 411 KB). Marca
-    // parte.inl=1 en el manifiesto para que el receptor sepa que
-    // puede pedirlas.
+    // Todas las partes que quepan por el limite por parte viajan
+    // inline en la fila, sin presupuesto global que deje alguna
+    // fuera (cuentas quedo fuera con 960 KB y gastos con 1,75 MB).
+    // Marca parte.inl=1 en el manifiesto para que el receptor las
+    // pida parte a parte por PostgREST sin tocar Storage.
     async function construirInline(cloudSnapshot, info, cambiadas) {
         var claves = Object.keys(info.parts);
         var candidatas = [];
@@ -1944,9 +1983,12 @@
             var cambiada = (cambiadas || []).indexOf(clave) !== -1;
             var b64Cache = cacheInlineB64.get(parte.h);
             if (b64Cache && !parte._gzBytes) {
-                candidatas.push({ clave: clave, b64: b64Cache,
-                    gzLength: Math.floor(b64Cache.length * 3 / 4),
-                    cambiada: cambiada });
+                var gzCacheLength = Math.floor(b64Cache.length * 3 / 4);
+                if (gzCacheLength <= INLINE_MAX_GZ) {
+                    candidatas.push({ clave: clave, b64: b64Cache,
+                        gzLength: gzCacheLength,
+                        cambiada: cambiada });
+                }
                 continue;
             }
             var gz = parte._gzBytes || null;
@@ -1958,7 +2000,6 @@
                 continue;
             }
             if (parte.gz && parte.gz > INLINE_MAX_GZ) continue;
-            if (!parte.gz && parte.bytes > 2500000) continue;
             porComprimir.push({ clave: clave, cambiada: cambiada });
         }
         // Gzip de las partes sin cache en paralelo (antes en serie:
@@ -2005,14 +2046,11 @@
             return b.gzLength - a.gzLength;
         });
         var inline = {};
-        var usado = 0;
         candidatas.forEach(function (c) {
             var b64 = c.b64 || bytesABase64(c.gz);
             recordarInlineB64(info.parts[c.clave].h, b64);
-            if (usado + b64.length > INLINE_PRESUPUESTO_B64) return;
             inline[c.clave] = b64;
             info.parts[c.clave].inl = 1;
-            usado += b64.length;
         });
         claves.forEach(function (k) { delete info.parts[k]._gzBytes; });
         return inline;
@@ -2030,14 +2068,24 @@
         }
         return salida;
     }
-    // Lee las partes inline de la fila por PostgREST (la via que si
-    // responde en sus navegadores) sin bajar la fila entera: el
-    // operador JSON extrae solo __sp_inline_v1.
-    async function fetchInlinePartes() {
+    // Lee una parte inline de la fila por PostgREST (la via que si
+    // responde en sus navegadores) sin bajar la fila ni todo el
+    // inline: el operador JSON extrae solo esa clave. Sin clave se
+    // lee el objeto inline completo (compatibilidad).
+    async function fetchInlinePartes(clave) {
         var sesion = await sesionLista();
-        if (!sesion || !sesion.access_token) return null;
+        if (!sesion || !sesion.access_token) {
+            throw new Error('Sesion cloud no disponible para leer la parte inline');
+        }
+        var selector = 'inline:snapshot->__sp_inline_v1';
+        if (clave) {
+            if (!/^[A-Za-z0-9_]+$/.test(clave)) {
+                throw new Error('Clave inline no valida: ' + clave);
+            }
+            selector += '->' + clave;
+        }
         var url = CONFIG.supabaseUrl + '/rest/v1/' + CONFIG.snapshotTable +
-            '?select=inline:snapshot->__sp_inline_v1' +
+            '?select=' + selector +
             '&user_id=eq.' + encodeURIComponent(activeUser.id);
         async function pedir(token) {
             return fetchConTimeout(url, {
@@ -2058,11 +2106,13 @@
         if (!resp.ok) throw new Error('Supabase HTTP ' + resp.status);
         var datos = await resp.json();
         var fila = Array.isArray(datos) ? datos[0] : datos;
-        return fila && fila.inline && typeof fila.inline === 'object'
+        if (!fila) return null;
+        if (clave) return typeof fila.inline === 'string' ? fila.inline : null;
+        return fila.inline && typeof fila.inline === 'object'
             ? fila.inline : null;
     }
     async function valorDesdeInline(parte, clave, inline) {
-        var b64 = inline && inline[clave];
+        var b64 = typeof inline === 'string' ? inline : inline && inline[clave];
         if (!b64) return undefined;
         etapaSync = 'recibir la parte ' + clave + ' en la fila';
         var texto = await descomprimirBytes(base64ABytes(b64));
@@ -2463,6 +2513,10 @@
                 lastDevice: row.updated_by || 'cloud',
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: lastLocalSnapshotHash,
+                lastInlineCompletoHash: row._parts &&
+                    manifiestoInlineCompleto({ parts: row._parts })
+                    ? lastSyncedHash : '',
+                lastUserId: activeUser.id,
                 lastRemoteContentCount: contarContenido(row.snapshot),
                 lastParts: row._parts || loadMeta().lastParts || null,
                 lastRemoteFormat: row._formato || 'full',
@@ -2520,10 +2574,9 @@
         }
 
         syncInFlight = true;
-        pendingLocalSync = true;
-        setSyncLight('pending');
-        setStatus('syncing', 'Subiendo cambios...', 'Guardando la ultima version en Supabase.');
-
+        // Sin luz naranja ni «Subiendo» hasta comprobar que de verdad
+        // hay algo que subir o remanifiestar: guardarDatos() al abrir
+        // programaba una subida y David veia naranja sin tocar nada.
         try {
             if (typeof window._flushGuardadoPendiente === 'function') {
                 try {
@@ -2534,10 +2587,13 @@
             }
             let localSnapshot = await readCurrentLocalSnapshot();
             if (!hasUsableSnapshot(localSnapshot)) {
+                cambioLocalSinComprobar = false;
+                pendingLocalSync = false;
                 setStatus('auth', 'Sesion lista', 'Todavia no hay datos locales que subir.');
                 initialSyncDone = true;
                 return;
             }
+            const metaPrevia = cargarHashesMeta();
 
             // Metadatos remotos en paralelo con el trabajo local
             // (hash, serializar, preparar partes): antes la lectura
@@ -2547,7 +2603,10 @@
             let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
-            if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
+            if (!isForce && localHash && localHash === lastLocalSnapshotHash &&
+                metaPrevia.lastInlineCompletoHash &&
+                metaPrevia.lastInlineCompletoHash === lastSyncedHash) {
+                cambioLocalSinComprobar = false;
                 pendingLocalSync = false;
                 initialSyncDone = true;
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios reales para subir.');
@@ -2575,7 +2634,10 @@
                 ? remoteMeta.snapshot_hash
                 : (manifiestoRemoto && manifiestoRemoto.hash ? manifiestoRemoto.hash : '');
 
-            if (!isForce && remoteHash && cloudHash === remoteHash) {
+            const inlineRemotoCompleto = manifiestoInlineCompleto(manifiestoRemoto);
+            const remanifiestoInline = !!(remoteHash && cloudHash === remoteHash &&
+                manifiestoRemoto && !inlineRemotoCompleto);
+            if (remoteHash && cloudHash === remoteHash && inlineRemotoCompleto) {
                 // Si una subida anterior llego a Supabase pero se perdio
                 // la respuesta (Failed to fetch al confirmar), este
                 // dispositivo no guardo formato/partes: se recuperan del
@@ -2590,6 +2652,7 @@
                 lastSyncedHash = remoteHash;
                 lastSeenRemoteHash = remoteHash;
                 lastLocalSnapshotHash = localHash;
+                cambioLocalSinComprobar = false;
                 pendingLocalSync = false;
                 initialSyncDone = true;
                 saveMeta(Object.assign({
@@ -2597,6 +2660,8 @@
                     lastDevice: remoteMeta.updated_by || getDeviceId(),
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
+                    lastInlineCompletoHash: remoteHash,
+                    lastUserId: activeUser.id,
                     lastRemoteContentCount: localCount,
                     lastPushReason: reason || 'noop'
                 }, metaCartera(localSnapshot)));
@@ -2619,6 +2684,15 @@
                     Date.now() - meta.lastVersionAt >= 10 * 60 * 1000));
             const sospechaDrastico = knownRemoteCount !== null &&
                 knownRemoteCount >= 20 && localCount < knownRemoteCount * 0.5;
+            // Ahora si hay trabajo real: cambio local, remanifiesto
+            // inline o fusion. Recien aqui luz naranja y «Subiendo».
+            pendingLocalSync = true;
+            setSyncLight('pending');
+            setStatus('syncing',
+                remanifiestoInline ? 'Completando la sincronizacion...' : 'Subiendo cambios...',
+                remanifiestoInline
+                    ? 'Dejando todas las partes en la fila para la web.'
+                    : 'Guardando la ultima version en Supabase.');
             // La copia completa anterior SOLO baja si hay que archivarla
             // antes de sobrescribir (forzado/conflicto) o confirmar un
             // vaciado drastico. Que falte el recuento local o el hash
@@ -2660,11 +2734,14 @@
                 }
             }
 
-            // Fusión general antes de subir: si la nube cambió desde
-            // nuestra base (conflicto), es subida forzada o falta en
-            // local algo que la última sincronización conocía, se lee
-            // la copia remota completa y se fusiona tres vías. Si no
-            // se puede leer, se aborta: nunca sobrescribir a ciegas.
+            // Fusión general antes de subir: solo si la nube cambió
+            // desde nuestra base o falta en local algo que la última
+            // sincronización conocía. Forzar («Subir ahora») ya no
+            // exige descargar de Storage las partes sin inline cuando
+            // el hash remoto es el confirmado: esta copia es la
+            // autoritativa y puede remanifiestar desde local, con la
+            // escritura CAS protegiendo contra una carrera. Si hay
+            // conflicto real y no se puede leer, se aborta.
             if (remoteMeta && fusionSnapshot()) {
                 var agendaLocalPush = localSnapshot.agendaData || {};
                 var idsLocalesPush = idsCarteraAgenda(agendaLocalPush);
@@ -2678,7 +2755,11 @@
                 });
                 var nubeDistinta = !!(remoteHash &&
                     remoteHash !== lastSyncedHash);
-                if (isForce || conflicto || faltanConocidas || nubeDistinta) {
+                var remanifiestoSinDescargar = !!(remoteHash &&
+                    lastSyncedHash && remoteHash === lastSyncedHash &&
+                    !conflicto && !faltanConocidas && !sospechaDrastico);
+                if ((conflicto || faltanConocidas || nubeDistinta) &&
+                    !remanifiestoSinDescargar) {
                     etapaSync = 'fusionar con la nube';
                     var filaRemotaFusion = await fetchRemoteSnapshotRow();
                     if (!filaRemotaFusion || !filaRemotaFusion.snapshot) {
@@ -2823,6 +2904,7 @@
             }
 
             pendingLocalSync = false;
+            cambioLocalSinComprobar = false;
             reintentosRedSync = 0;
             etapaSync = '';
             guardarBaseSync(localSnapshot);
@@ -2835,6 +2917,9 @@
                 lastDevice: payload.updated_by,
                 lastSyncedHash: lastSyncedHash,
                 lastLocalHash: localHash,
+                lastInlineCompletoHash: formatoNube === 'parts' &&
+                    infoInlineCompleta(infoPartes) ? lastSyncedHash : '',
+                lastUserId: activeUser.id,
                 lastRemoteContentCount: localCount,
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
                 lastRemoteFormat: formatoNube,
@@ -2882,13 +2967,21 @@
     }
 
     function scheduleSync(reason, delayMs) {
-        pendingLocalSync = true;
-        setSyncLight('pending');
-        if (applyingRemote) return; // subira al terminar de aplicar
+        // Solo se programa la comprobacion: ni pendiente ni luz
+        // naranja hasta que pushLocalSnapshot confirme por hash que
+        // hay un cambio real o un remanifiesto inline que hacer.
+        // guardarDatos() al abrir ya no parece una subida.
+        cambioLocalSinComprobar = true;
+        if (applyingRemote) {
+            pendingLocalSync = true;
+            return; // subira al terminar de aplicar
+        }
         if (!activeUser || !initialSyncDone) {
             // Cambio hecho antes de que la sync inicial termine (o sin
-            // sesion aun): no se pierde, sube en cuanto este lista.
-            pendingLocalSync = true;
+            // sesion aun): no se pierde, se comprueba en cuanto este
+            // lista, sin marcar pendiente todavia.
+            queuedSync = true;
+            queuedReason = reason || 'auto-local';
             return;
         }
         if (!isOnline()) {
@@ -2977,8 +3070,7 @@
             // guardado local sin cambios reales (al abrir la app) ponia
             // fecha=ahora y parecia mas nuevo que un cambio hecho en la
             // web, asi que la APK no bajaba nada.
-            const meta = loadMeta();
-            if (meta.lastSyncedHash) lastSyncedHash = meta.lastSyncedHash;
+            const meta = cargarHashesMeta();
             let remoteHash = remoteMeta.snapshot_hash ||
                 (remoteMeta.manifiesto && remoteMeta.manifiesto.hash) || '';
             if (!remoteHash) {
@@ -3055,22 +3147,39 @@
             }
 
             // Sin cambios en ningun sitio: ni descargar ni repintar.
+            // Excepcion de migracion, una sola vez: si el manifiesto
+            // confirmado aun deja partes fuera del inline, esta copia
+            // autoritativa lo remanifiesta desde local sin descargar
+            // Storage, para que una web atrasada reciba por PostgREST.
             lastSyncedHash = remoteHash;
             lastSeenRemoteHash = remoteHash;
             lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
             guardarBaseSync(localSnapshot);
+            var manifiestoInicial = remoteMeta.manifiesto &&
+                remoteMeta.manifiesto.parts ? remoteMeta.manifiesto : null;
+            if (manifiestoInicial && !manifiestoInlineCompleto(manifiestoInicial)) {
+                queuedSync = false;
+                queuedReason = '';
+                await pushLocalSnapshot('remanifiesto-inline');
+                return;
+            }
+            cambioLocalSinComprobar = false;
+            pendingLocalSync = false;
+            queuedSync = false;
+            queuedReason = '';
             saveMeta(Object.assign({
                 lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                 lastDevice: remoteMeta.updated_by || 'cloud',
                 lastSyncedHash: remoteHash,
                 lastLocalHash: localHash,
+                lastInlineCompletoHash: manifiestoInicial ? remoteHash : '',
+                lastUserId: activeUser.id,
                 lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
             }, metaCartera(localSnapshot)));
             setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
-            setSyncLight(pendingLocalSync ? 'pending' : 'synced');
-            if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
+            setSyncLight('synced');
         } catch (error) {
             setStatus('error', 'No pude arrancar la sincronizacion',
                 friendlyErrorMessage(error) + ' Reintento automatico en curso.');
@@ -3585,7 +3694,8 @@
                 hookSavePipeline();
                 if (initialSyncDone) comprobarNube('visibility-return');
                 else runInitialSync();
-            } else if (document.hidden && activeUser && initialSyncDone && pendingLocalSync) {
+            } else if (document.hidden && activeUser && initialSyncDone &&
+                (pendingLocalSync || cambioLocalSinComprobar)) {
                 // Cambio hecho y app/pestana cerrada enseguida: subir ya.
                 pushLocalSnapshot('visibility-hide');
             }
