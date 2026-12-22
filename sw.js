@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261222-temporizador-recordatorios1';
+const VERSION = '20261222-cartera-brillo1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -50,7 +50,7 @@ const SHELL = [
     'js/core/snapshot-fusion.js?v=20261222-noop-apertura1',
     'js/core/app-main-interacciones.js?v=20261222-rollback-manana1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
-    'js/features/finanzas/finanzas-cartera.js?v=20261218-logo-redondo2',
+    'js/features/finanzas/finanzas-cartera.js?v=20261222-cartera-brillo1',
     'js/features/finanzas/inversiones-tiempo-real.js?v=20261222-rollback-manana1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
     'js/features/agenda/compra.js?v=20261218-privacidad-sesion1',
