@@ -189,6 +189,19 @@
             } catch (e) {}
             var t1 = (window.performance && performance.now) ? performance.now() : Date.now();
             window._arranqueSesionMs = Math.round((t1 - t0) * 10) / 10;
+            // Watchdog de la puerta: si a los 12 s nadie confirmo ni
+            // cerro la sesion (libreria o renovacion colgadas), mostrar
+            // el login en vez de spinner infinito. Solo actua si sigue
+            // la pantalla de comprobacion; no toca el formulario.
+            if (!window._sesionConfirmada) {
+                setTimeout(function () {
+                    if (!window._sesionConfirmada &&
+                        document.documentElement.classList.contains('sesion-comprobando') &&
+                        typeof window._cerrarSesionPuerta === 'function') {
+                        window._cerrarSesionPuerta('No se pudo comprobar la sesión. Inicia sesión de nuevo.');
+                    }
+                }, 12000);
+            }
             if (window._sesionLocalProvisional && window.console) {
                 console.info('[seniorplazapp] sesión local válida: entrada inmediata en ' +
                     window._arranqueSesionMs + ' ms (validación Supabase en fondo)');
@@ -7969,7 +7982,7 @@
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
-    <script defer src="js/core/supabase-sync.js?v=20261222-inline-troceado1"></script>
+    <script defer src="js/core/supabase-sync.js?v=20261222-spinner-sesion1"></script>
     <script>
         // Inicializar vista y botones de nutrición al cargar
         document.addEventListener('DOMContentLoaded', function () {
