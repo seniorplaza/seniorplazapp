@@ -1673,7 +1673,7 @@
     // snapshot.__sp_inline_v1 como gzip en base64, y el receptor las
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
-    const INLINE_MAX_GZ = 393216;       // 384 KB gzip por parte
+    const INLINE_MAX_GZ = 524288;       // 512 KB gzip por parte (agendaData 411 KB cabe inline)
     const INLINE_PRESUPUESTO_B64 = 983040; // 960 KB base64 en la fila
     function bytesABase64(bytes) {
         var binario = '';
@@ -1987,7 +1987,17 @@
         }
         await Promise.all(trabajadoresCompresion);
         candidatas.sort(function (a, b) {
-            if (a.cambiada !== b.cambiada) return a.cambiada ? -1 : 1;
+            // Primero las cambiadas; despues agendaData (migracion
+            // inline: la copia buena de la APK la deja en la fila
+            // para que la web atrasada no dependa de Storage);
+            // despues el resto de menor a mayor.
+            function rango(c) {
+                if (c.cambiada) return 0;
+                if (c.clave === 'agendaData') return 1;
+                return 2;
+            }
+            var ra = rango(a), rb = rango(b);
+            if (ra !== rb) return ra - rb;
             return a.gzLength - b.gzLength;
         });
         var inline = {};
