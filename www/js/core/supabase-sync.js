@@ -43,10 +43,6 @@
     let syncLightState = 'unknown';
     let etapaSync = '';
     let reintentosRedSync = 0;
-    // Preparación de subida cacheada por hash local: si un reintento
-    // por fallo de red no cambió nada en local, no se repite
-    // serializar/preparar partes (trabajo pesado) en cada intento.
-    let _prepSubidaCache = null;
     let syncLightTimer = null;
     const SYNC_LIGHT_LABELS = {
         unknown: 'Sincronización: comprobando',
@@ -201,17 +197,6 @@
             var parte = manifiesto.parts.agendaData;
             if (cachePartesDescargadas.has(parte.path)) {
                 return cachePartesDescargadas.get(parte.path) || {};
-            }
-            // La base confirmada de este dispositivo puede ser
-            // exactamente la parte remota (hash identico) aunque la
-            // agenda local ya haya cambiado: reutilizarla evita
-            // descargar de Storage una parte que ya tenemos y que
-            // en la red de David corta con Failed to fetch. Solo
-            // vale con hash exacto verificado, nunca por fecha.
-            var reutilizadaAgenda = await valorReutilizableParte(
-                'agendaData', parte);
-            if (reutilizadaAgenda !== undefined) {
-                return reutilizadaAgenda || {};
             }
             if (parte.inl) {
                 try {
@@ -665,898 +650,24 @@
         return window._snapshotFusion || null;
     }
 
-    // ===== Fluidez al aplicar (recepción sin repintado total) =====
-    // Antes, cada recepción llamaba a cargarDatos(): reconstruía TODAS
-    // las secciones (cuentas, reformas con fotos, gimnasio...) aunque el
-    // cambio remoto fuera una tarea y David estuviera en Mis Activos.
-    // Eso, sumado a JSON.stringify del snapshot entero en la ruta de
-    // recepción/re-embebido, era la fuente de tirones y ANR.
-    //
-    // Ahora: diff estructural por trozos (cediendo el hilo) contra el
-    // snapshot guardado en DB, memoria global actualizada siempre
-    // (agendaData para notificaciones, finanzasData, nutricionData...),
-    // repintado solo de la sección visible si es de memoria (agenda,
-    // finanzas, compra, cartera...), secciones DOM cambiadas marcadas
-    // sucias para repintar al entrar, y si la visible es DOM se
-    // difiere/coalesce el cargarDatos() a tiempo idle. Sin base de
-    // fusión o sin snapshot previo utilizable (arranque) se repinta
-    // todo como antes: la vía segura manda.
-    //
-    // Seguridad de datos con secciones sucias: la base de fusión
-    // (_snapshotActual) NO se toca (sigue siendo el ancestro común, así
-    // guardarDatos fusiona contra la DB y no pisa lo recibido) y el
-    // serializador se envuelve para que las claves DOM sucias salgan
-    // con el valor recibido, no con el DOM viejo, hasta repintar.
-    var TODAS_LAS_SECCIONES = ['mis-activos', 'ingresos', 'hipoteca',
-        'reformas', 'vivienda', 'otros', 'finanzas-cartera',
-        'finanzas-categorias', 'finanzas-operaciones',
-        'finanzas-estadisticas', 'analisis', 'agenda-diario',
-        'agenda-habitos', 'agenda-tareas', 'agenda-compra',
-        'fitness-gimnasio', 'fitness-nutricion', 'fitness-progreso'];
-    // Claves cuyo contenido vive en el DOM: solo cargarDatos() las
-    // reconstruye, no hay render parcial seguro para ellas.
-    var CLAVE_SECCIONES_DOM = {
-        cuentas: ['mis-activos'], inversiones: ['mis-activos'],
-        donaciones: ['mis-activos'], titulo: ['mis-activos'],
-        subtitulo: ['mis-activos'], iconoPrincipal: ['mis-activos'],
-        iconoPrincipalImagen: ['mis-activos'],
-        ingresos: ['ingresos'], gastos: ['ingresos'],
-        hipoteca: ['hipoteca', 'analisis'],
-        simulaciones: ['hipoteca', 'analisis'],
-        docsBancos: ['hipoteca'],
-        reformas: ['reformas'], mobiliario: ['reformas'],
-        vivienda: ['vivienda'], catastro: ['vivienda'],
-        archivados: ['mis-activos', 'ingresos', 'hipoteca', 'reformas'],
-        iconosTitulos: ['mis-activos', 'ingresos', 'hipoteca', 'reformas'],
-        gymCards: ['fitness-gimnasio', 'fitness-progreso'],
-        gymSesionesHistorial: ['fitness-gimnasio', 'fitness-progreso'],
-        gymArchivados: ['fitness-gimnasio', 'fitness-progreso'],
-        gymTiempoSesion: ['fitness-gimnasio'],
-        gymHidratacion: ['fitness-gimnasio'],
-        gymReposo: ['fitness-gimnasio'],
-        gymPesoUsuario: ['fitness-gimnasio']
-    };
-    // Claves de memoria con render por sección ya existente.
-    var CLAVE_SECCIONES_MEMORIA = {
-        nutricionData: ['fitness-nutricion', 'fitness-progreso'],
-        vidaLaboral: ['ingresos'],
-        horarioLaboral: ['agenda-diario']
-    };
-    var AGENDA_SUBSECCIONES = {
-        habitos: ['agenda-diario', 'agenda-habitos'],
-        tareasRecurrentes: ['agenda-diario', 'agenda-tareas'],
-        tareas: ['agenda-diario', 'agenda-tareas'],
-        diarioOrden: ['agenda-diario'],
-        compra: ['agenda-compra'],
-        compraSupermercados: ['agenda-compra'],
-        compraGeneralFoto: ['agenda-compra'],
-        compraPrecios: ['agenda-compra'],
-        contrasenas: ['otros'],
-        cartera: ['finanzas-cartera'],
-        carteraBorradas: ['finanzas-cartera'],
-        carteraOrdenEn: ['finanzas-cartera'],
-        carteraVista: ['finanzas-cartera']
-    };
-    var FINANZAS_SUBSECCIONES = {
-        categorias: ['finanzas-categorias', 'finanzas-operaciones',
-            'finanzas-estadisticas', 'agenda-diario', 'agenda-habitos',
-            'agenda-tareas'],
-        operaciones: ['finanzas-operaciones', 'finanzas-estadisticas'],
-        programados: ['finanzas-operaciones', 'finanzas-estadisticas'],
-        enlacesPrivados: []
-    };
-    var CLAVES_SIN_REPINTADO = {
-        fecha: true, version: true, __sp_fusion_v1: true,
-        hubConfig: true, gymVisitado: true, activeTab: true
-    };
-    var seccionesSuciasDom = new Set();
-    var seccionesSuciasMemoria = new Set();
-    var clavesSuciasSerializar = new Set();
-    var snapshotPendienteRepintado = null;
-    var generacionSucias = 0;
-    var repintadoProgramadoId = null;
-    var repintadoProgramadoEsIdle = false;
-    var repintadoEnCurso = null;
-    var cargaDatosEnCurso = null;
-    var cargaDatosRepetir = false;
-    var aplicaEnCurso = false;
-    var aplicaPendiente = null;
-    var aplazamientosRepintado = 0;
-
-    function cederHilo() {
-        return new Promise(function (resolve) { setTimeout(resolve, 0); });
-    }
-    function ahoraMs() {
-        return (window.performance && typeof performance.now === 'function')
-            ? performance.now() : Date.now();
-    }
-    // Igualdad estructural profunda cediendo el hilo cada ~8 ms: sin
-    // JSON.stringify del snapshot entero (varios MB síncronos = ANR).
-    // Las cadenas grandes (data:) se comparan con === nativo, que
-    // descarta por longitud antes de recorrer el contenido.
-    async function igualesPorTrozos(a, b) {
-        var pila = [[a, b]];
-        var nodos = 0;
-        var inicio = ahoraMs();
-        while (pila.length) {
-            var par = pila.pop();
-            var x = par[0];
-            var y = par[1];
-            if (x === y) continue;
-            if (!x || !y || typeof x !== 'object' || typeof y !== 'object') {
-                return false;
-            }
-            var xEsArray = Array.isArray(x);
-            if (xEsArray !== Array.isArray(y)) return false;
-            var clavesX = Object.keys(x);
-            var clavesY = Object.keys(y);
-            if (clavesX.length !== clavesY.length) return false;
-            for (var i = 0; i < clavesX.length; i += 1) {
-                var clave = clavesX[i];
-                if (!Object.prototype.hasOwnProperty.call(y, clave)) return false;
-                pila.push([x[clave], y[clave]]);
-            }
-            nodos += 1;
-            if (nodos >= 8192) {
-                nodos = 0;
-                if (ahoraMs() - inicio >= 8) {
-                    await cederHilo();
-                    inicio = ahoraMs();
-                }
-            }
-        }
-        return true;
-    }
-    // Claves de primer nivel que difieren (fecha no cuenta: se genera
-    // en cada guardado). agendaData/finanzasData se afinan por subclave
-    // para no repintar Cartera cuando solo cambió una tarea.
-    async function clavesCambiadasSnapshot(previo, nuevo) {
-        var resultado = {
-            claves: new Set(), agendaSub: new Set(), finanzasSub: new Set()
-        };
-        var union = {};
-        Object.keys(previo || {}).forEach(function (k) { union[k] = true; });
-        Object.keys(nuevo || {}).forEach(function (k) { union[k] = true; });
-        var claves = Object.keys(union);
-        for (var i = 0; i < claves.length; i += 1) {
-            var clave = claves[i];
-            if (clave === 'fecha') continue;
-            var antes = previo ? previo[clave] : undefined;
-            var despues = nuevo ? nuevo[clave] : undefined;
-            if (await igualesPorTrozos(antes, despues)) continue;
-            resultado.claves.add(clave);
-            if ((clave === 'agendaData' || clave === 'finanzasData') &&
-                antes && despues && typeof antes === 'object' &&
-                typeof despues === 'object' &&
-                !Array.isArray(antes) && !Array.isArray(despues)) {
-                var destino = clave === 'agendaData'
-                    ? resultado.agendaSub : resultado.finanzasSub;
-                var subUnion = {};
-                Object.keys(antes).forEach(function (k) { subUnion[k] = true; });
-                Object.keys(despues).forEach(function (k) { subUnion[k] = true; });
-                var subClaves = Object.keys(subUnion);
-                for (var j = 0; j < subClaves.length; j += 1) {
-                    if (!(await igualesPorTrozos(
-                        antes[subClaves[j]], despues[subClaves[j]]))) {
-                        destino.add(subClaves[j]);
-                    }
-                }
-            }
-        }
-        return resultado;
-    }
-    // JSON.stringify por trozos: mismo resultado exacto (orden de
-    // claves, undefined omitido en objetos y null en arrays), pero
-    // cediendo el hilo. Con normalizarHash reproduce el hash local
-    // histórico (claves ordenadas, sin fecha raíz, data: por huella),
-    // así los hashes guardados siguen siendo comparables.
-    async function serializarJsonPorTrozos(valor, normalizarHash) {
-        var trozos = [];
-        var ancestros = new Set();
-        var nodos = 0;
-        var inicio = ahoraMs();
-        // Pila de marcos: {v, clave, esRaiz, claves, idx, esArray, abierto}
-        var pila = [{ v: valor, clave: '', esRaiz: true, abierto: false }];
-        while (pila.length) {
-            var marco = pila[pila.length - 1];
-            if (!marco.abierto) {
-                var v = marco.v;
-                if (!normalizarHash && v && typeof v === 'object' &&
-                    typeof v.toJSON === 'function') {
-                    v = v.toJSON(marco.clave);
-                    marco.v = v;
-                }
-                if (normalizarHash && isDataUrl(v)) {
-                    trozos.push(JSON.stringify(stableDataUrlFingerprint(v)));
-                    pila.pop();
-                    continue;
-                }
-                if (!v || typeof v !== 'object') {
-                    if (typeof v === 'bigint') {
-                        throw new TypeError('Do not know how to serialize a BigInt');
-                    }
-                    trozos.push(JSON.stringify(v === undefined ? null : v));
-                    pila.pop();
-                    continue;
-                }
-                if (ancestros.has(v)) {
-                    throw new TypeError('Converting circular structure to JSON');
-                }
-                ancestros.add(v);
-                marco.abierto = true;
-                marco.esArray = Array.isArray(v);
-                marco.claves = marco.esArray ? null : Object.keys(v);
-                if (normalizarHash && marco.claves) {
-                    // Mismo orden que JSON.stringify del clon normalizado
-                    // histórico: índices enteros numéricos primero y el
-                    // resto ordenado alfabéticamente.
-                    var enteras = marco.claves.filter(function (k) {
-                        return /^(0|[1-9]\d*)$/.test(k) &&
-                            Number(k) < 4294967295;
-                    }).sort(function (x, y) { return Number(x) - Number(y); });
-                    var resto = marco.claves.filter(function (k) {
-                        return enteras.indexOf(k) === -1;
-                    }).sort();
-                    marco.claves = enteras.concat(resto);
-                }
-                marco.idx = 0;
-                marco.primero = true;
-                trozos.push(marco.esArray ? '[' : '{');
-            }
-            var total = marco.esArray ? marco.v.length : marco.claves.length;
-            var avanzo = false;
-            while (marco.idx < total) {
-                var claveHijo;
-                var hijo;
-                if (marco.esArray) {
-                    claveHijo = String(marco.idx);
-                    hijo = marco.v[marco.idx];
-                } else {
-                    claveHijo = marco.claves[marco.idx];
-                    if (normalizarHash && marco.esRaiz && claveHijo === 'fecha') {
-                        marco.idx += 1;
-                        continue;
-                    }
-                    hijo = marco.v[claveHijo];
-                    if (hijo === undefined || typeof hijo === 'function' ||
-                        typeof hijo === 'symbol') {
-                        marco.idx += 1;
-                        continue;
-                    }
-                }
-                marco.idx += 1;
-                if (!marco.primero) trozos.push(',');
-                marco.primero = false;
-                if (!marco.esArray) trozos.push(JSON.stringify(claveHijo) + ':');
-                pila.push({
-                    v: hijo, clave: claveHijo, esRaiz: false, abierto: false
-                });
-                avanzo = true;
-                break;
-            }
-            if (!avanzo && marco.idx >= total) {
-                trozos.push(marco.esArray ? ']' : '}');
-                ancestros.delete(marco.v);
-                pila.pop();
-            }
-            nodos += 1;
-            if (nodos >= 8192) {
-                nodos = 0;
-                if (ahoraMs() - inicio >= 8) {
-                    await cederHilo();
-                    inicio = ahoraMs();
-                }
-            }
-        }
-        return trozos.join('');
-    }
-    // Cuenta referencias sbasset:// sin serializar: recorrer objetos
-    // comprobando prefijos es órdenes de magnitud más barato que
-    // stringify de varios MB, y cede el hilo igual que el diff.
-    async function contarRefsSbasset(snapshot) {
-        var total = 0;
-        var pila = [snapshot];
-        var nodos = 0;
-        var inicio = ahoraMs();
-        while (pila.length) {
-            var actual = pila.pop();
-            if (typeof actual === 'string') {
-                if (actual.indexOf(CONFIG.assetPrefix) === 0) total += 1;
-                continue;
-            }
-            if (!actual || typeof actual !== 'object') continue;
-            var valores = Array.isArray(actual)
-                ? actual : Object.values(actual);
-            for (var i = 0; i < valores.length; i += 1) {
-                if (typeof valores[i] === 'string') {
-                    if (valores[i].indexOf(CONFIG.assetPrefix) === 0) total += 1;
-                } else if (valores[i] && typeof valores[i] === 'object') {
-                    pila.push(valores[i]);
-                }
-            }
-            nodos += 1;
-            if (nodos >= 8192) {
-                nodos = 0;
-                if (ahoraMs() - inicio >= 8) {
-                    await cederHilo();
-                    inicio = ahoraMs();
-                }
-            }
-        }
-        return total;
-    }
-    function seccionActivaId() {
-        var main = byId('main-app');
-        if (main && main.style && main.style.display === 'none') return null;
-        var activa = document.querySelector('.tab-content.active');
-        return activa ? activa.id : null;
-    }
-    // Memoria global siempre al día aunque no se repinte: es lo que
-    // leen notificaciones/recordatorios y lo que serializa guardarDatos
-    // para agenda/finanzas/nutrición. Espejo de las asignaciones que
-    // hace cargarDatos() para estas claves.
-    function actualizarMemoriaSnapshot(snapshot) {
-        if (!snapshot || typeof snapshot !== 'object') return;
-        if (snapshot.__sp_fusion_v1 &&
-            typeof snapshot.__sp_fusion_v1 === 'object') {
-            window._spFusionMeta = snapshot.__sp_fusion_v1;
-        }
-        if (snapshot.hubConfig &&
-            typeof window._hubSetConfig === 'function') {
-            try { window._hubSetConfig(snapshot.hubConfig); } catch (e) {}
-        }
-        if (snapshot.finanzasData) {
-            if (!window.finanzasData) {
-                window.finanzasData = {
-                    categorias: [], operaciones: [], programados: []
-                };
-            }
-            if (Array.isArray(snapshot.finanzasData.operaciones)) {
-                window.finanzasData.operaciones =
-                    snapshot.finanzasData.operaciones;
-            }
-            if (Array.isArray(snapshot.finanzasData.categorias)) {
-                window.finanzasData.categorias =
-                    snapshot.finanzasData.categorias;
-            }
-            if (Array.isArray(snapshot.finanzasData.programados)) {
-                window.finanzasData.programados =
-                    snapshot.finanzasData.programados;
-            }
-            if (!Array.isArray(window.finanzasData.programados)) {
-                window.finanzasData.programados = [];
-            }
-            if (snapshot.finanzasData.enlacesPrivados &&
-                typeof snapshot.finanzasData.enlacesPrivados === 'object') {
-                window.finanzasData.enlacesPrivados =
-                    snapshot.finanzasData.enlacesPrivados;
-            }
-            if (typeof window._pintarEnlacesPrivados === 'function') {
-                try { window._pintarEnlacesPrivados(); } catch (e) {}
-            }
-        }
-        if (snapshot.nutricionData) {
-            if (!window.nutricionData) {
-                window.nutricionData = {
-                    comidas: [], registrosPeso: [],
-                    objetivos: { kcal: 2000, prot: 100, carbs: 250, grasas: 65 }
-                };
-            }
-            if (Array.isArray(snapshot.nutricionData.comidas)) {
-                window.nutricionData.comidas = snapshot.nutricionData.comidas;
-            }
-            if (Array.isArray(snapshot.nutricionData.registrosPeso)) {
-                window.nutricionData.registrosPeso =
-                    snapshot.nutricionData.registrosPeso;
-            }
-            if (snapshot.nutricionData.objetivos) {
-                window.nutricionData.objetivos =
-                    snapshot.nutricionData.objetivos;
-            }
-            if (typeof window._nutriActualizarBadge === 'function') {
-                try { window._nutriActualizarBadge(); } catch (e) {}
-            }
-        }
-        if (snapshot.agendaData) {
-            if (!window.agendaData) {
-                window.agendaData = {
-                    habitos: [], tareasRecurrentes: [], tareas: []
-                };
-            }
-            var agenda = snapshot.agendaData;
-            if (Array.isArray(agenda.habitos)) {
-                window.agendaData.habitos = agenda.habitos;
-            }
-            if (Array.isArray(agenda.tareasRecurrentes)) {
-                window.agendaData.tareasRecurrentes = agenda.tareasRecurrentes;
-            }
-            if (Array.isArray(agenda.tareas)) {
-                window.agendaData.tareas = agenda.tareas;
-            }
-            // Fusión por id de compra/supermercados, igual que
-            // cargarDatos(): una copia sin ellos no borra los locales.
-            ['compra', 'compraSupermercados'].forEach(function (clave) {
-                if (!Array.isArray(agenda[clave])) return;
-                var porId = {};
-                (window.agendaData[clave] || []).forEach(function (x) {
-                    if (x && x.id) porId[x.id] = x;
-                });
-                agenda[clave].forEach(function (x) {
-                    if (x && x.id) porId[x.id] = x;
-                });
-                window.agendaData[clave] = Object.values(porId);
-            });
-            if (typeof agenda.compraGeneralFoto === 'string') {
-                window.agendaData.compraGeneralFoto = agenda.compraGeneralFoto;
-            }
-            if (agenda.compraPrecios &&
-                typeof agenda.compraPrecios === 'object' &&
-                !Array.isArray(agenda.compraPrecios)) {
-                window.agendaData.compraPrecios = agenda.compraPrecios;
-            }
-            if (Array.isArray(agenda.contrasenas)) {
-                window.agendaData.contrasenas = agenda.contrasenas;
-            }
-            if (Array.isArray(agenda.cartera)) {
-                window.agendaData.cartera = agenda.cartera;
-            }
-            if (Array.isArray(agenda.carteraBorradas)) {
-                window.agendaData.carteraBorradas = agenda.carteraBorradas;
-            }
-            if (typeof agenda.carteraOrdenEn === 'number') {
-                window.agendaData.carteraOrdenEn = agenda.carteraOrdenEn;
-            }
-            if (['horizontal', 'vertical', 'todas']
-                .indexOf(agenda.carteraVista) !== -1) {
-                window.agendaData.carteraVista = agenda.carteraVista;
-            }
-            if (Array.isArray(agenda.diarioOrden)) {
-                window.agendaData.diarioOrden = agenda.diarioOrden;
-            }
-        }
-        if (snapshot.horarioLaboral) {
-            window._horarioLaboral = snapshot.horarioLaboral;
-            try {
-                localStorage.setItem('horarioLaboral',
-                    JSON.stringify(window._horarioLaboral));
-            } catch (e) {}
-        }
-        if (snapshot.gymSesionesHistorial &&
-            typeof snapshot.gymSesionesHistorial === 'object') {
-            window._gymSesionesHistorial = snapshot.gymSesionesHistorial;
-        } else if (snapshot.gymCards &&
-            typeof window._gymFechaKey === 'function') {
-            if (!window._gymSesionesHistorial) window._gymSesionesHistorial = {};
-            var hoyGym = window._gymFechaKey(0);
-            if (!window._gymSesionesHistorial[hoyGym]) {
-                window._gymSesionesHistorial[hoyGym] = {};
-            }
-            window._gymSesionesHistorial[hoyGym].cards = snapshot.gymCards;
-        }
-        if (snapshot.gymArchivados &&
-            typeof snapshot.gymArchivados === 'object' &&
-            !Array.isArray(snapshot.gymArchivados)) {
-            window._gymArchivados = snapshot.gymArchivados;
-        }
-        if (snapshot.vidaLaboral && window._VL && window._VL.state) {
-            window._VL.state.activas =
-                snapshot.vidaLaboral.activas || { 0: true };
-            window._VL.state.miniaturas =
-                snapshot.vidaLaboral.miniaturas || {};
-            if (snapshot.vidaLaboral.iconos) {
-                window._VL.state.iconos = snapshot.vidaLaboral.iconos;
-            }
-        }
-        if (snapshot.vivienda && Array.isArray(snapshot.vivienda.rooms360) &&
-            snapshot.vivienda.rooms360.length > 0) {
-            window.rooms360 = snapshot.vivienda.rooms360.map(function (room) {
-                return {
-                    texture: null, textureData: room.textureData,
-                    name: room.name || 'Sin foto',
-                    lon: room.lon || 0, lat: room.lat || 0
-                };
-            });
-            window.currentRoomIndex = 0;
-            window.needsVisor360Init = true;
-        }
-    }
-    // Render parcial de una sección de memoria con las funciones que
-    // ya usa la app al entrar/cambiar datos. Devuelve si pintó.
-    function renderSeccionMemoria(id) {
-        var pintado = false;
-        function intentar(fn) {
-            if (typeof fn !== 'function') return;
-            try { fn(); pintado = true; } catch (e) {}
-        }
-        if (id === 'agenda-diario') {
-            var diarioPintado = false;
-            if (typeof window.renderDiario === 'function') {
-                try { window.renderDiario(); diarioPintado = true; } catch (e) {}
-            }
-            if (diarioPintado) {
-                pintado = true;
-                // renderDiario también repinta hábitos y tareas.
-                seccionesSuciasMemoria.delete('agenda-habitos');
-                seccionesSuciasMemoria.delete('agenda-tareas');
-            }
-            intentar(window._renderCalendarioLaboral);
-        } else if (id === 'agenda-habitos') {
-            intentar(window.renderHabitosSection);
-        } else if (id === 'agenda-tareas') {
-            intentar(window.renderTareasSection);
-        } else if (id === 'agenda-compra') {
-            intentar(window.renderCompra);
-        } else if (id === 'finanzas-cartera') {
-            intentar(window.renderCartera);
-        } else if (id === 'otros') {
-            intentar(window.renderContrasenas);
-        } else if (id === 'finanzas-categorias') {
-            var tipo = window._catTipoActivo || 'ALL';
-            if (typeof window.filtrarCategorias === 'function') {
-                intentar(function () { window.filtrarCategorias(tipo); });
-            }
-            if (typeof window.catSwitchTipo === 'function') {
-                intentar(function () {
-                    window.catSwitchTipo(null, tipo, 'nueva');
-                    window.catSwitchTipo(null, tipo, 'editar');
-                });
-            }
-        } else if (id === 'finanzas-operaciones') {
-            intentar(window.renderHistorialOperaciones);
-        } else if (id === 'finanzas-estadisticas') {
-            intentar(window.renderEstadisticas);
-        } else if (id === 'fitness-nutricion') {
-            intentar(window.renderNutricion);
-        } else if (id === 'fitness-progreso') {
-            intentar(window._renderMapaCalorEntrenos);
-        } else if (id === 'ingresos') {
-            intentar(window.renderVidaLaboral);
-        }
-        return pintado;
-    }
-    function marcarSeccionesSucias(cambios, snapshot) {
-        if (!cambios.claves.size) return;
-        generacionSucias += 1;
-        snapshotPendienteRepintado = snapshot;
-        cambios.claves.forEach(function (clave) {
-            if (CLAVES_SIN_REPINTADO[clave]) return;
-            if (clave === 'agendaData' || clave === 'finanzasData') {
-                var mapa = clave === 'agendaData'
-                    ? AGENDA_SUBSECCIONES : FINANZAS_SUBSECCIONES;
-                var subs = clave === 'agendaData'
-                    ? cambios.agendaSub : cambios.finanzasSub;
-                var conocidas = false;
-                subs.forEach(function (sub) {
-                    if (mapa[sub]) {
-                        conocidas = true;
-                        mapa[sub].forEach(function (s) {
-                            seccionesSuciasMemoria.add(s);
-                        });
-                    }
-                });
-                if (!conocidas) {
-                    Object.keys(mapa).forEach(function (sub) {
-                        mapa[sub].forEach(function (s) {
-                            seccionesSuciasMemoria.add(s);
-                        });
-                    });
-                }
-                return;
-            }
-            if (CLAVE_SECCIONES_MEMORIA[clave]) {
-                CLAVE_SECCIONES_MEMORIA[clave].forEach(function (s) {
-                    seccionesSuciasMemoria.add(s);
-                });
-                return;
-            }
-            // DOM conocida o clave desconocida (puede afectar a todo):
-            // sucia hasta repintar, y el serializador usa lo recibido.
-            clavesSuciasSerializar.add(clave);
-            var secciones = CLAVE_SECCIONES_DOM[clave] || TODAS_LAS_SECCIONES;
-            secciones.forEach(function (s) { seccionesSuciasDom.add(s); });
-        });
-        if (!seccionesSuciasDom.size && !seccionesSuciasMemoria.size &&
-            !clavesSuciasSerializar.size) {
-            snapshotPendienteRepintado = null;
-        }
-    }
-    function limpiarSucias() {
-        seccionesSuciasDom.clear();
-        seccionesSuciasMemoria.clear();
-        clavesSuciasSerializar.clear();
-        snapshotPendienteRepintado = null;
-    }
-    function cancelarRepintadoProgramado() {
-        if (repintadoProgramadoId === null) return;
-        if (repintadoProgramadoEsIdle &&
-            typeof window.cancelIdleCallback === 'function') {
-            window.cancelIdleCallback(repintadoProgramadoId);
-        } else {
-            clearTimeout(repintadoProgramadoId);
-        }
-        repintadoProgramadoId = null;
-        aplazamientosRepintado = 0;
-    }
-    // Repintado total coalescido: una sola reconstrucción aunque la
-    // pidan la recepción, la entrada en sección sucia y un guardado.
-    function repintarTodoDesdeDb(motivo) {
-        if (repintadoEnCurso) return repintadoEnCurso;
-        cancelarRepintadoProgramado();
-        var activaAntes = seccionActivaId();
-        var scrollY = window.scrollY || 0;
-        var main = document.querySelector('main');
-        var scrollMain = main ? main.scrollTop : 0;
-        // cargarDatos() restaura la pestaña inicial/de sesión al final:
-        // si David ya navegó, quedarse en su sección, no saltar.
-        var rutaInicial = window._rutaInicialTab;
-        var preservarTab = false;
-        try {
-            preservarTab = !!(activaAntes &&
-                sessionStorage.getItem('_lastTab') === activaAntes);
-        } catch (e) {}
-        if (preservarTab) window._rutaInicialTab = null;
-        repintadoEnCurso = (async function () {
-            try {
-                if (typeof window.cargarDatos === 'function') {
-                    await window.cargarDatos();
-                }
-                if (typeof window.calculate === 'function') {
-                    try { window.calculate(); } catch (e) {}
-                }
-                // El repintado en idle no debe robar el scroll de lectura
-                // (cargarDatos/showTab suben arriba al restaurar).
-                if (motivo === 'idle' && preservarTab &&
-                    seccionActivaId() === activaAntes) {
-                    requestAnimationFrame(function () {
-                        window.scrollTo(0, scrollY);
-                        var mainAhora = document.querySelector('main');
-                        if (mainAhora) mainAhora.scrollTop = scrollMain;
-                    });
-                }
-            } finally {
-                if (preservarTab) window._rutaInicialTab = rutaInicial;
-                repintadoEnCurso = null;
-            }
-        })();
-        return repintadoEnCurso;
-    }
-    function programarRepintadoIdle() {
-        if (repintadoProgramadoId !== null || repintadoEnCurso) return;
-        var ejecutar = function () {
-            repintadoProgramadoId = null;
-            // Tecleando en la sección visible: no reconstruir bajo los
-            // dedos; se reintenta en idle (tope ~9 s, luego repinta).
-            var activo = document.activeElement;
-            var editando = activo && (activo.tagName === 'INPUT' ||
-                activo.tagName === 'TEXTAREA' ||
-                activo.tagName === 'SELECT' || activo.isContentEditable) &&
-                activo.closest && activo.closest('.tab-content.active');
-            if (editando && aplazamientosRepintado < 6) {
-                aplazamientosRepintado += 1;
-                programarRepintadoIdle();
-                return;
-            }
-            aplazamientosRepintado = 0;
-            repintarTodoDesdeDb('idle');
-        };
-        if (typeof window.requestIdleCallback === 'function') {
-            repintadoProgramadoEsIdle = true;
-            repintadoProgramadoId = window.requestIdleCallback(ejecutar,
-                { timeout: 1500 });
-        } else {
-            repintadoProgramadoEsIdle = false;
-            repintadoProgramadoId = setTimeout(ejecutar, 600);
-        }
-    }
-    function limpiarUndoConservandoBase() {
-        if (typeof window._limpiarHistorialUndo !== 'function') return;
-        var base = null;
-        try {
-            if (typeof window._undoGetSnapshotActual === 'function') {
-                base = window._undoGetSnapshotActual();
-            }
-            window._limpiarHistorialUndo();
-            // La base de fusión se conserva: es el ancestro común que
-            // permite guardar sin pisar lo recibido en secciones sucias.
-            if (base && typeof window._undoSetSnapshotActual === 'function') {
-                window._undoSetSnapshotActual(base);
-            }
-        } catch (e) {}
-    }
-    // Hooks de navegación/carga/serialización (idempotentes). Solo
-    // envuelven funciones globales existentes; no cambian su contrato.
-    function instalarHooksFluidez() {
-        if (typeof window.showTab === 'function' &&
-            !window.showTab.__syncSuciasHook) {
-            var showTabOriginal = window.showTab;
-            var showTabConSucias = function (id, button, origen) {
-                var destino = id;
-                if (window._seccionOculta && window._seccionOculta(id)) {
-                    destino = window._tabVisible
-                        ? window._tabVisible(id) : 'reformas';
-                }
-                var resultado = showTabOriginal.apply(this, arguments);
-                // Al entrar: memoria se repinta al momento; DOM sucia
-                // dispara la reconstrucción ya (sin esperar a idle).
-                if (seccionesSuciasDom.has(destino)) {
-                    if (!cargaDatosEnCurso && !repintadoEnCurso) {
-                        repintarTodoDesdeDb('entrar-seccion');
-                    }
-                } else if (seccionesSuciasMemoria.has(destino)) {
-                    if (renderSeccionMemoria(destino)) {
-                        seccionesSuciasMemoria.delete(destino);
-                    }
-                }
-                return resultado;
-            };
-            showTabConSucias.__syncSuciasHook = true;
-            window.showTab = showTabConSucias;
-        }
-        if (typeof window.cargarDatos === 'function' &&
-            !window.cargarDatos.__syncCoalesceHook) {
-            var cargarOriginal = window.cargarDatos;
-            var cargarCoalescido = function () {
-                // Deshacer trae su propio snapshot: nunca coalescerlo.
-                if (cargaDatosEnCurso && !window._undoSnapshotPendiente) {
-                    cargaDatosRepetir = true;
-                    return cargaDatosEnCurso;
-                }
-                var generacionAlEmpezar = generacionSucias;
-                var self = this;
-                var args = arguments;
-                cargaDatosEnCurso = (async function () {
-                    try {
-                        return await cargarOriginal.apply(self, args);
-                    } finally {
-                        cargaDatosEnCurso = null;
-                        // DOM reconstruido desde DB: ya no hay sucias,
-                        // salvo que llegara otra recepción en medio.
-                        if (generacionAlEmpezar === generacionSucias) {
-                            limpiarSucias();
-                        }
-                        if (cargaDatosRepetir) {
-                            cargaDatosRepetir = false;
-                            cargarCoalescido();
-                        }
-                    }
-                })();
-                return cargaDatosEnCurso;
-            };
-            cargarCoalescido.__syncCoalesceHook = true;
-            window.cargarDatos = cargarCoalescido;
-        }
-        if (typeof window._serializarDatos === 'function' &&
-            !window._serializarDatos.__syncSuciasHook) {
-            var serializarOriginal = window._serializarDatos;
-            var serializarConSucias = function () {
-                var datos = serializarOriginal.apply(this, arguments);
-                if (datos && clavesSuciasSerializar.size &&
-                    snapshotPendienteRepintado) {
-                    clavesSuciasSerializar.forEach(function (clave) {
-                        if (Object.prototype.hasOwnProperty.call(
-                            snapshotPendienteRepintado, clave)) {
-                            datos[clave] = snapshotPendienteRepintado[clave];
-                        } else {
-                            delete datos[clave];
-                        }
-                    });
-                }
-                return datos;
-            };
-            serializarConSucias.__syncSuciasHook = true;
-            window._serializarDatos = serializarConSucias;
-        }
-    }
-    async function aplicarSnapshotLocallyInterno(snapshot, previoConocido) {
-        instalarHooksFluidez();
-        var base = null;
-        try {
-            if (typeof window._undoGetSnapshotActual === 'function') {
-                base = window._undoGetSnapshotActual();
-            }
-        } catch (e) {}
-        // Previo ya leído por el llamante (fusión) si lo hay: no se
-        // vuelve a deserializar el snapshot entero desde IndexedDB.
-        var previo = previoConocido || null;
-        if (!previo) {
-            try { previo = await readLocalSnapshotFromDb(); } catch (e) {}
-        }
-        var viaSegura = !!(window._sesionConfirmada && base &&
-            typeof base === 'object' && Object.keys(base).length > 0 &&
-            hasUsableSnapshot(previo) && hasUsableSnapshot(snapshot) &&
-            typeof window.cargarDatos === 'function');
-        var cambios = null;
-        if (viaSegura) {
-            try {
-                cambios = await clavesCambiadasSnapshot(previo, snapshot);
-            } catch (e) {
-                viaSegura = false;
-            }
-        }
+    async function applySnapshotLocally(snapshot) {
         await writeLocalSnapshotToDb(snapshot);
-        actualizarMemoriaSnapshot(snapshot);
-        if (!viaSegura) {
-            // Arranque / sin base / snapshot no utilizable: como antes.
-            if (typeof window.cargarDatos === 'function') {
-                await repintarTodoDesdeDb('completo');
-            }
-            limpiarUndoConservandoBase();
-        } else {
-            marcarSeccionesSucias(cambios, snapshot);
-            var activa = seccionActivaId();
-            if (activa && seccionesSuciasMemoria.has(activa) &&
-                !seccionesSuciasDom.has(activa)) {
-                if (renderSeccionMemoria(activa)) {
-                    seccionesSuciasMemoria.delete(activa);
-                }
-            }
-            if (activa && seccionesSuciasDom.has(activa)) {
-                programarRepintadoIdle();
-            }
-            limpiarUndoConservandoBase();
+        if (typeof window.cargarDatos === 'function') {
+            await window.cargarDatos();
         }
-        // Avisar a quien dependa de los datos recién aplicados (p. ej.
-        // reprogramar notificaciones de agenda en la APK, que lee
-        // agendaData ya actualizado en memoria). Igual que antes.
-        try {
-            document.dispatchEvent(
-                new CustomEvent('seniorplazapp:datos-sync-aplicados'));
-        } catch (error) {
+        if (typeof window.calculate === 'function') {
+            try {
+                window.calculate();
+            } catch (error) {
+            }
+        }
+        if (typeof window._limpiarHistorialUndo === 'function') {
+            try {
+                window._limpiarHistorialUndo();
+            } catch (error) {
+            }
         }
     }
-    // Aplica coalesciendo: si llega otro snapshot mientras se aplica
-    // uno, solo se procesa el último encolado (las recepciones en
-    // ráfaga no reconstruyen ni difieren N veces).
-    function applySnapshotLocally(snapshot, previoConocido) {
-        return new Promise(function (resolve, reject) {
-            if (aplicaEnCurso) {
-                if (aplicaPendiente) {
-                    aplicaPendiente.snapshot = snapshot;
-                    aplicaPendiente.previo = previoConocido;
-                    aplicaPendiente.resolvers.push(
-                        { resolve: resolve, reject: reject });
-                } else {
-                    aplicaPendiente = {
-                        snapshot: snapshot, previo: previoConocido,
-                        resolvers: [{ resolve: resolve, reject: reject }]
-                    };
-                }
-                return;
-            }
-            aplicaEnCurso = true;
-            (async function () {
-                var actual = {
-                    snapshot: snapshot, previo: previoConocido,
-                    resolvers: [{ resolve: resolve, reject: reject }]
-                };
-                while (actual) {
-                    try {
-                        await aplicarSnapshotLocallyInterno(actual.snapshot, actual.previo);
-                        actual.resolvers.forEach(function (r) { r.resolve(); });
-                    } catch (error) {
-                        actual.resolvers.forEach(function (r) {
-                            r.reject(error);
-                        });
-                    }
-                    actual = aplicaPendiente;
-                    aplicaPendiente = null;
-                }
-                aplicaEnCurso = false;
-            })();
-        });
-    }
-    window._cloudSyncFluidez = {
-        seccionesSucias: function () {
-            return {
-                dom: Array.from(seccionesSuciasDom),
-                memoria: Array.from(seccionesSuciasMemoria),
-                claves: Array.from(clavesSuciasSerializar)
-            };
-        },
-        repintarPendiente: function () {
-            return repintarTodoDesdeDb('manual');
-        }
-    };
 
     async function sha256HexFromBytes(bytes) {
         if (window.crypto && window.crypto.subtle) {
@@ -1583,11 +694,35 @@
         return '__dataurl__:' + raw.length + ':' + raw.slice(0, 48) + ':' + raw.slice(-32);
     }
 
+    function normalizeSnapshotForHash(value, isRoot) {
+        if (Array.isArray(value)) {
+            return value.map(function (entry) {
+                return normalizeSnapshotForHash(entry, false);
+            });
+        }
+
+        if (value && typeof value === 'object') {
+            const out = {};
+            const keys = Object.keys(value).sort();
+            for (let index = 0; index < keys.length; index += 1) {
+                const key = keys[index];
+                // "fecha" se genera en cada guardado local y no representa un cambio real de datos.
+                if (isRoot && key === 'fecha') continue;
+                out[key] = normalizeSnapshotForHash(value[key], false);
+            }
+            return out;
+        }
+
+        if (isDataUrl(value)) {
+            return stableDataUrlFingerprint(value);
+        }
+
+        return value;
+    }
+
     async function computeLocalSnapshotHash(snapshot) {
-        // Mismo hash histórico, sin clonar ni stringify síncrono del
-        // snapshot entero (ver serializarJsonPorTrozos).
-        return sha256HexFromText(
-            await serializarJsonPorTrozos(snapshot, true));
+        const normalized = normalizeSnapshotForHash(snapshot, true);
+        return sha256HexFromText(JSON.stringify(normalized));
     }
 
     function isDataUrl(value) {
@@ -1866,27 +1001,6 @@
             safeStorageSet(CONFIG.assetFingerprintKey, JSON.stringify(mapa));
         } catch (e) {}
     }
-    // Referencia sbasset:// determinista sin depender de la cache
-    // de huellas: mismo path que construye la subida
-    // (userId/sha256-de-los-bytes.ext). Solo calcula, no sube nada;
-    // se usa para reconocer una parte remota confirmada aunque la
-    // cache local no exista (reinstalacion, limpieza, otra
-    // superficie). La reutilizacion sigue exigiendo hash exacto
-    // de la parte entera, asi que no puede pisar cambios web.
-    async function refDeterministaDataUrl(userId, dataUrl) {
-        if (!userId) return '';
-        var refHuella = refPorHuella(userId, dataUrl);
-        if (refHuella) return refHuella;
-        try {
-            var partes = dataUrlToParts(dataUrl);
-            var hash = await sha256HexFromBytes(partes.bytes);
-            if (!hash || hash.indexOf('fallback-') === 0) return '';
-            var ref = makeAssetRef(
-                userId + '/' + hash + '.' + partes.extension, partes.mime);
-            recordarHuella(userId, dataUrl, ref);
-            return ref;
-        } catch (e) { return ''; }
-    }
     async function uploadDataUrlAndGetRef(dataUrl, userId) {
         // Asset grande ya verificado en sesiones anteriores: ni
         // decodificar ni hashear megabytes otra vez en cada subida.
@@ -2066,160 +1180,19 @@
                 }, inicio, fin);
             }
         }
-        // Via nativa APK: CapacitorHttp directo, sin pasar por el
-        // fetch parcheado del WebView (la via que muere con Failed
-        // to fetch en el GET de Storage). Range 32 KB sobre el
-        // endpoint autenticado; el llamante verifica longitud y
-        // hash de la parte antes de aceptarla.
-        function bytesDesdeNativo(datos) {
-            if (!datos) return new Uint8Array(0);
-            if (datos instanceof ArrayBuffer) return new Uint8Array(datos);
-            if (ArrayBuffer.isView(datos)) {
-                return new Uint8Array(datos.buffer, datos.byteOffset,
-                    datos.byteLength);
-            }
-            if (typeof datos === 'string') {
-                var binario = atob(datos);
-                var salida = new Uint8Array(binario.length);
-                for (var i = 0; i < binario.length; i++) {
-                    salida[i] = binario.charCodeAt(i);
-                }
-                return salida;
-            }
-            if (typeof datos === 'object' && datos.data) {
-                return bytesDesdeNativo(datos.data);
-            }
-            return new Uint8Array(0);
-        }
-        async function trozoNativo(inicio, fin) {
-            var http = pluginCapacitor('CapacitorHttp');
-            if (!http || typeof http.request !== 'function') {
-                throw new Error('CapacitorHttp no disponible');
-            }
-            var sesion = await sesionLista();
-            if (!sesion || !sesion.access_token) {
-                throw new Error('Sesion cloud no disponible');
-            }
-            var url = CONFIG.supabaseUrl +
-                '/storage/v1/object/authenticated/' +
-                CONFIG.assetBucket + '/' + rutaStorageCodificada(path);
-            async function pedir(token) {
-                var resp = await http.request({
-                    url: url, method: 'GET',
-                    headers: { apikey: CONFIG.publishableKey,
-                        Authorization: 'Bearer ' + token,
-                        Range: 'bytes=' + inicio + '-' + fin },
-                    responseType: 'arraybuffer',
-                    connectTimeout: 15000, readTimeout: 30000
-                });
-                var cabeceras = resp.headers || {};
-                var rangoTexto = '';
-                Object.keys(cabeceras).forEach(function (k) {
-                    if (k.toLowerCase() === 'content-range') {
-                        rangoTexto = cabeceras[k];
-                    }
-                });
-                if (resp.status === 416) {
-                    var cr416 = parseContentRange(
-                        String(rangoTexto || '').replace(
-                            'bytes */', 'bytes 0-0/'));
-                    var e416 = new Error('Storage HTTP 416');
-                    e416.status = 416;
-                    e416.total = cr416 ? cr416.total : null;
-                    throw e416;
-                }
-                if (resp.status < 200 || resp.status >= 300) {
-                    var error = new Error('Storage HTTP ' + resp.status);
-                    error.status = resp.status;
-                    throw error;
-                }
-                return { bytes: bytesDesdeNativo(resp.data),
-                    status: resp.status,
-                    rango: parseContentRange(rangoTexto) };
-            }
-            try {
-                return await pedir(sesion.access_token);
-            } catch (error) {
-                if (!error || (error.status !== 401 &&
-                    error.status !== 403)) throw error;
-                var renovada = await sesionLista(true);
-                if (!renovada || !renovada.access_token ||
-                    renovada.access_token === sesion.access_token) {
-                    throw error;
-                }
-                return pedir(renovada.access_token);
-            }
-        }
         async function trozoFirmado(inicio, fin) {
             if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
             return pedirTrozoStorage(urlFirmada, {}, inicio, fin);
-        }
-        // Descarga firmada ENTERA sin Range ni cabeceras propias:
-        // peticion simple, sin preflight CORS. En el WebView de la
-        // APK (origen localhost) las peticiones con Range y
-        // Authorization pueden morir en el preflight con Failed to
-        // fetch aunque el objeto exista; la URL firmada sin
-        // cabeceras es la via que no depende de eso. Se lee por
-        // stream y solo se acepta si llega el total esperado.
-        async function firmadoEntero() {
-            if (!urlFirmada) urlFirmada = await crearUrlFirmadaStorage(path);
-            var resp = await fetchConTimeout(urlFirmada, {
-                cache: 'no-store', credentials: 'omit'
-            }, 60000);
-            if (!resp.ok) {
-                var error = new Error('Storage HTTP ' + resp.status);
-                error.status = resp.status;
-                throw error;
-            }
-            if (!resp.body || !resp.body.getReader) {
-                return new Uint8Array(await resp.arrayBuffer());
-            }
-            var lector = resp.body.getReader();
-            var trozosEnteros = [];
-            var recibidosEnteros = 0;
-            while (true) {
-                var lectura = await lector.read();
-                if (lectura.done) break;
-                if (lectura.value && lectura.value.length) {
-                    trozosEnteros.push(lectura.value);
-                    recibidosEnteros += lectura.value.length;
-                }
-            }
-            var salidaEntera = new Uint8Array(recibidosEnteros);
-            var desplazamientoEntero = 0;
-            trozosEnteros.forEach(function (trozo) {
-                salidaEntera.set(trozo, desplazamientoEntero);
-                desplazamientoEntero += trozo.length;
-            });
-            return salidaEntera;
         }
         while (total === null || recibido < total) {
             var inicio = recibido;
             var fin = inicio + TAMANO_TROZO_STORAGE - 1;
             if (total !== null) fin = Math.min(fin, total - 1);
             var resultado = null;
-            if (esNativoCapacitor()) {
-                try {
-                    resultado = await llamadaConReintentosRed(function () {
-                        return trozoNativo(inicio, fin);
-                    }, 3);
-                } catch (errorNativo) {
-                    ultimoError = errorNativo;
-                    if (errorNativo && errorNativo.status === 416 &&
-                        errorNativo.total !== null &&
-                        inicio >= errorNativo.total) {
-                        total = errorNativo.total;
-                        break;
-                    }
-                    resultado = null;
-                }
-            }
             try {
-                if (!resultado) {
-                    resultado = await llamadaConReintentosRed(function () {
-                        return trozoAutenticado(inicio, fin);
-                    }, 4);
-                }
+                resultado = await llamadaConReintentosRed(function () {
+                    return trozoAutenticado(inicio, fin);
+                }, 4);
             } catch (errorAutenticado) {
                 ultimoError = errorAutenticado;
                 if (errorAutenticado && errorAutenticado.status === 416 &&
@@ -2274,17 +1247,6 @@
             }
         }
         if (total !== null && recibido < total) {
-            // Respaldo sin Range ni cabeceras (sin preflight): la
-            // URL firmada entera. Solo se acepta completa.
-            try {
-                var firmados = await llamadaConReintentosRed(function () {
-                    return firmadoEntero();
-                }, 2);
-                if (firmados.length >= total) return firmados.slice(0, total);
-                throw new Error('Storage devolvio el objeto incompleto');
-            } catch (errorFirmadoEntero) {
-                ultimoError = ultimoError || errorFirmadoEntero;
-            }
             // Ultimo respaldo: SDK entero con timeout duro. Si ya
             // habia trozos, solo se usa si trae el objeto completo.
             try {
@@ -2413,10 +1375,6 @@
     // tocan: la referencia sigue valida en local y en la nube, asi que
     // las fotos son recuperables mientras el asset exista en Supabase.
     const sbassetEnCurso = new WeakMap();
-    // Pendientes conocidas: el barrido periódico solo trabaja si hay
-    // candidatas, en vez de recorrer todas las <img> cada 15 s.
-    const pendientesSbasset = new Set();
-    const pendientesRotas = new Set();
     function resolverElementoSbasset(el) {
         if (!el || el.nodeType !== 1) return;
         const attrs = ['src', 'poster', 'href'];
@@ -2425,14 +1383,12 @@
             if (valor && valor.indexOf(CONFIG.assetPrefix) === 0) {
                 if (sbassetEnCurso.get(el) === valor) return;
                 sbassetEnCurso.set(el, valor);
-                pendientesSbasset.add(el);
+                const visibilidadPrevia = el.style ? el.style.visibility : '';
                 if (el.style) el.style.visibility = 'hidden';
                 window._resolverSbasset(valor).then(function (dataUrl) {
                     if (el.getAttribute(attr) === valor) el.setAttribute(attr, dataUrl);
                     if (el.dataset) delete el.dataset.fotoRota;
                     if (el.style) el.style.visibility = '';
-                    pendientesSbasset.delete(el);
-                    pendientesRotas.delete(el);
                 }).catch(function (err) {
                     // Sin sesion/red todavia: la foto queda oculta (nunca el
                     // icono roto) y se reintenta; sin aviso visible,
@@ -2441,10 +1397,7 @@
                     sbassetEnCurso.delete(el);
                     if (err && err.code === 'SIN_SESION') mostrarAvisoSesionFotos();
                     else mostrarAvisoFotos('error');
-                    setTimeout(function () {
-                        if (el.isConnected) resolverElementoSbasset(el);
-                        else pendientesSbasset.delete(el);
-                    }, 15000);
+                    setTimeout(function () { resolverElementoSbasset(el); }, 15000);
                 });
                 return;
             }
@@ -2455,13 +1408,9 @@
             if (!match || sbassetEnCurso.get(el) === match[0]) return;
             const ref = match[0];
             sbassetEnCurso.set(el, ref);
-            pendientesSbasset.add(el);
             window._resolverSbasset(ref).then(function (dataUrl) {
                 el.style.backgroundImage = fondo.replace(ref, dataUrl);
-                pendientesSbasset.delete(el);
-            }).catch(function () {
-                sbassetEnCurso.delete(el);
-            });
+            }).catch(function () { sbassetEnCurso.delete(el); });
         }
     }
     // Fotos rotas que NO son sbasset: enlaces https antiguos (Cloudinary)
@@ -2472,85 +1421,44 @@
     function marcarFotoRota(el) {
         const src = el.getAttribute && el.getAttribute('src');
         if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
-        pendientesRotas.add(el);
         if (el.dataset && el.dataset.fotoRota === src) return;
         if (el.dataset) el.dataset.fotoRota = src;
         if (el.style) el.style.visibility = 'hidden';
         mostrarAvisoFotos('rota');
     }
-    function revisarFotoRota(el) {
-        if (!el || el.tagName !== 'IMG') return;
-        const src = el.getAttribute && el.getAttribute('src');
-        if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
-        if (el.complete && el.naturalWidth > 0) {
-            // Foto ya cargada pero oculta por un fallo anterior con
-            // otro src: mostrarla (quedaba invisible para siempre).
-            if (el.dataset) delete el.dataset.fotoRota;
-            if (el.style && el.style.visibility === 'hidden') el.style.visibility = '';
-            pendientesRotas.delete(el);
-        } else if (el.complete && el.naturalWidth === 0) {
-            marcarFotoRota(el);
-        }
-    }
-    function barrerFotosRotas(ambito, completo) {
-        if (ambito === document && !completo) {
-            // Sin candidatas conocidas no se recorren todas las <img>:
-            // las nuevas entran por el observador/error y las rotas
-            // quedan registradas en pendientesRotas.
-            Array.from(pendientesRotas).forEach(function (el) {
-                if (el.isConnected) revisarFotoRota(el);
-                else pendientesRotas.delete(el);
-            });
-            return;
-        }
-        // Ámbito nuevo (nodo añadido) o barrido inicial completo: el
-        // error pudo dispararse antes de instalar el listener y
-        // complete + naturalWidth 0 lo caza.
-        if (ambito.tagName === 'IMG') revisarFotoRota(ambito);
-        ambito.querySelectorAll('img').forEach(revisarFotoRota);
+    function barrerFotosRotas(ambito) {
+        // El error pudo dispararse antes de que este script (defer, el
+        // ultimo) instalara el listener: complete + naturalWidth 0 lo caza.
+        ambito.querySelectorAll('img').forEach(function (el) {
+            const src = el.getAttribute && el.getAttribute('src');
+            if (!src || src.indexOf(CONFIG.assetPrefix) === 0) return;
+            if (el.complete && el.naturalWidth > 0) {
+                // Foto ya cargada pero oculta por un fallo anterior con
+                // otro src: mostrarla (quedaba invisible para siempre).
+                if (el.dataset) delete el.dataset.fotoRota;
+                if (el.style && el.style.visibility === 'hidden') el.style.visibility = '';
+            } else if (el.complete && el.naturalWidth === 0) marcarFotoRota(el);
+        });
     }
     function reintentarFotosRotas() {
-        Array.from(pendientesRotas).forEach(function (el) {
-            if (!el.isConnected) {
-                pendientesRotas.delete(el);
-                return;
-            }
-            const src = el.dataset && el.dataset.fotoRota;
-            const intentos = parseInt(
-                (el.dataset && el.dataset.fotoRotaIntentos) || '0', 10);
-            if (!src || src.indexOf('https://') !== 0 || intentos >= 3) {
-                // Sin reintento posible: queda oculta y deja de contar
-                // como pendiente para no barrer cada 15 s para siempre.
-                if (src) pendientesRotas.delete(el);
-                return;
-            }
+        document.querySelectorAll('img[data-foto-rota]').forEach(function (el) {
+            const src = el.dataset.fotoRota;
+            const intentos = parseInt(el.dataset.fotoRotaIntentos || '0', 10);
+            if (!src || src.indexOf('https://') !== 0 || intentos >= 3) return;
             el.dataset.fotoRotaIntentos = String(intentos + 1);
             delete el.dataset.fotoRota;
             el.setAttribute('src', src + (src.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now());
         });
     }
-    function barrerSbassets(raiz, completo) {
+    function barrerSbassets(raiz) {
         const ambito = raiz && raiz.querySelectorAll ? raiz : document;
         if (ambito !== document) resolverElementoSbasset(ambito);
         ambito.querySelectorAll('img[src^="sbasset://"],video[poster^="sbasset://"],a[href^="sbasset://"],[style*="sbasset://"]')
             .forEach(resolverElementoSbasset);
-        barrerFotosRotas(ambito, completo);
-    }
-    function hayFotosPendientes() {
-        [pendientesSbasset, pendientesRotas].forEach(function (conjunto) {
-            Array.from(conjunto).forEach(function (el) {
-                if (!el.isConnected) conjunto.delete(el);
-            });
-        });
-        if (pendientesSbasset.size || pendientesRotas.size) return true;
-        // Query barata de existencia (para en el primer acierto) por si
-        // alguna referencia entró sin pasar por el observador.
-        return !!document.querySelector(
-            'img[src^="sbasset://"],video[poster^="sbasset://"],' +
-            'a[href^="sbasset://"],[style*="sbasset://"]');
+        barrerFotosRotas(ambito);
     }
     function iniciarResolutorGlobalSbasset() {
-        barrerSbassets(document, true);
+        barrerSbassets(document);
         document.addEventListener('error', function (e) {
             const el = e && e.target;
             if (el && el.tagName === 'IMG') marcarFotoRota(el);
@@ -2561,95 +1469,23 @@
             if (el && el.tagName === 'IMG' && el.naturalWidth > 0 && src) {
                 if (el.dataset) delete el.dataset.fotoRota;
                 if (el.style) el.style.visibility = '';
-                pendientesRotas.delete(el);
             }
         }, true);
-        // Observador coalescido: solo nodos/atributos que contienen
-        // img/sbasset, agrupados hasta el siguiente frame/idle. Antes
-        // cada mutación de style/src en cualquier sitio barría su
-        // subárbol entero en mitad de la interacción.
-        const colaNodos = new Set();
-        const colaAtributos = new Set();
-        let procesoProgramado = false;
-        function procesarColaFotos() {
-            procesoProgramado = false;
-            const nodos = Array.from(colaNodos);
-            colaNodos.clear();
-            nodos.forEach(function (n) {
-                if (!n.isConnected) return;
-                // Si un ancestro también está en cola, su barrido ya
-                // cubre este nodo.
-                const cubierto = nodos.some(function (otro) {
-                    return otro !== n && otro.contains && otro.contains(n);
-                });
-                if (!cubierto) barrerSbassets(n);
-            });
-            Array.from(colaAtributos).forEach(function (el) {
-                colaAtributos.delete(el);
-                if (!el.isConnected) return;
-                resolverElementoSbasset(el);
-                revisarFotoRota(el);
-            });
-        }
-        function programarProcesoFotos() {
-            if (procesoProgramado) return;
-            procesoProgramado = true;
-            if (typeof window.requestAnimationFrame === 'function' &&
-                document.visibilityState === 'visible') {
-                window.requestAnimationFrame(procesarColaFotos);
-            } else if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(procesarColaFotos,
-                    { timeout: 500 });
-            } else {
-                setTimeout(procesarColaFotos, 50);
-            }
-        }
         const observador = new MutationObserver(function (mutaciones) {
-            let hayTrabajo = false;
             for (const m of mutaciones) {
-                if (m.type === 'attributes') {
-                    const valor = m.target.getAttribute &&
-                        m.target.getAttribute(m.attributeName);
-                    const esSbasset = valor &&
-                        valor.indexOf(CONFIG.assetPrefix) !== -1;
-                    const esImgSrc = m.attributeName === 'src' &&
-                        m.target.tagName === 'IMG';
-                    if (esSbasset || esImgSrc) {
-                        colaAtributos.add(m.target);
-                        hayTrabajo = true;
-                    }
-                }
-                if (m.addedNodes) {
-                    m.addedNodes.forEach(function (n) {
-                        if (n.nodeType !== 1) return;
-                        if (n.tagName === 'IMG' || n.tagName === 'VIDEO' ||
-                            n.tagName === 'A' ||
-                            (n.querySelector && n.querySelector(
-                                'img,video[poster^="sbasset://"],' +
-                                'a[href^="sbasset://"],[style*="sbasset://"]'))) {
-                            colaNodos.add(n);
-                            hayTrabajo = true;
-                        }
-                    });
-                }
+                if (m.type === 'attributes') resolverElementoSbasset(m.target);
+                m.addedNodes && m.addedNodes.forEach(function (n) {
+                    if (n.nodeType === 1) barrerSbassets(n);
+                });
             }
-            if (hayTrabajo) programarProcesoFotos();
         });
         observador.observe(document.documentElement, {
             childList: true, subtree: true,
             attributes: true, attributeFilter: ['src', 'poster', 'href', 'style']
         });
-        window.addEventListener('online', function () {
-            if (hayFotosPendientes()) {
-                barrerSbassets(document);
-                reintentarFotosRotas();
-            }
-            reembeberSbassetsLocales();
-        });
+        window.addEventListener('online', function () { barrerSbassets(document); reintentarFotosRotas(); reembeberSbassetsLocales(); });
         setInterval(function () {
-            if (!hayFotosPendientes()) return;
-            barrerSbassets(document);
-            reintentarFotosRotas();
+            barrerSbassets(document); reintentarFotosRotas();
             if (activeUser && document.querySelector('img[src^="sbasset://"]')) reembeberSbassetsLocales();
         }, 15000);
     }
@@ -2668,27 +1504,22 @@
     // se descarga (David edita), no se escribe encima: se reintentara.
     let reembebiendo = false;
     async function reembeberSbassetsLocales() {
-        // Si hay una recepción aplicándose/encolada, no competir con
-        // ella: el re-embebido se reintenta en el siguiente barrido.
-        if (reembebiendo || applyingRemote || aplicaEnCurso ||
-            aplicaPendiente || !activeUser) return;
+        if (reembebiendo || applyingRemote || !activeUser) return;
         reembebiendo = true;
         try {
             const snapshot = await readLocalSnapshotFromDb();
             if (!hasUsableSnapshot(snapshot)) return;
-            // Sin JSON.stringify del snapshot entero (antes x3): contar
-            // referencias y comparar por trozos cediendo el hilo.
-            const refsAntes = await contarRefsSbasset(snapshot);
-            if (!refsAntes) return;
+            const antes = JSON.stringify(snapshot);
+            if (antes.indexOf(CONFIG.assetPrefix) === -1) return;
             const restaurado = await restoreSnapshotFromCloud(snapshot);
-            const refsDespues = await contarRefsSbasset(restaurado);
-            if (refsDespues >= refsAntes) return;
+            const despues = JSON.stringify(restaurado);
+            if (despues === antes) return;
             const actual = await readLocalSnapshotFromDb();
-            if (!(await igualesPorTrozos(actual, snapshot))) return;
-            // Misma vía que una recepción: diff, memoria al día y
-            // repintado solo de lo visible/sucio, sin cargarDatos total.
-            await applySnapshotLocally(restaurado, snapshot);
-            if (hayFotosPendientes()) barrerSbassets(document);
+            if (JSON.stringify(actual) !== antes) return;
+            await writeLocalSnapshotToDb(restaurado);
+            if (typeof window.cargarDatos === 'function') await window.cargarDatos();
+            if (typeof window.calculate === 'function') { try { window.calculate(); } catch (e) {} }
+            barrerSbassets(document);
         } catch (e) {
             // Se reintenta al volver la conexion / proxima sesion.
         } finally {
@@ -2748,7 +1579,7 @@
             return Array.isArray(datos) ? (datos[0] || null) : datos;
         });
         if (fila && !(opciones && opciones.sinResolver)) {
-            fila = await resolverSnapshotFila(fila, opciones);
+            fila = await resolverSnapshotFila(fila);
         }
         return fila || null;
     }
@@ -2842,8 +1673,8 @@
     // snapshot.__sp_inline_v1 como gzip en base64, y el receptor las
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
-    const INLINE_MAX_GZ = 786432;       // 768 KB gzip por parte (agendaData ~411 KB incluido)
-    const INLINE_PRESUPUESTO_B64 = 1835008; // 1,75 MB base64 en la fila
+    const INLINE_MAX_GZ = 393216;       // 384 KB gzip por parte
+    const INLINE_PRESUPUESTO_B64 = 983040; // 960 KB base64 en la fila
     function bytesABase64(bytes) {
         var binario = '';
         for (var i = 0; i < bytes.length; i += 0x8000) {
@@ -2871,18 +1702,13 @@
         var totalBytes = 0;
         // Hash de cada parte en paralelo (antes en serie: la suma de
         // todos los SHA-256 del snapshot en cada subida).
-        var preparadas = [];
-        for (var pi = 0; pi < claves.length; pi++) {
-            var clave = claves[pi];
+        var preparadas = await Promise.all(claves.map(async function (clave) {
             var valor = cloudSnapshot[clave] === undefined ? null : cloudSnapshot[clave];
             var texto = JSON.stringify(valor);
             var hash = await sha256HexFromText(texto);
-            preparadas.push({ clave: clave, hash: hash,
-                bytes: new TextEncoder().encode(texto).length });
-            // Ceder el hilo entre partes: preparar la subida nunca
-            // debe congelar la app (ANR en Gimnasio con sync fallando).
-            await esperarSync(0);
-        }
+            return { clave: clave, hash: hash,
+                bytes: new TextEncoder().encode(texto).length };
+        }));
         preparadas.forEach(function (preparada) {
             totalBytes += preparada.bytes;
             parts[preparada.clave] = {
@@ -2952,91 +1778,6 @@
         }
         return { cambiadas: cambiadas, bytesSubidos: bytesSubidos };
     }
-    // Valor ya presente en este dispositivo que ES la parte remota:
-    // base confirmada de fusion o snapshot local, verificado por
-    // hash exacto de la parte. Si coincide, descargar de Storage
-    // es redundante (y es la via que falla en la red de David con
-    // la parte agendaData antigua, aun sin inline). Si no coincide
-    // devuelve undefined y se sigue por inline/Storage como antes.
-    // La parte remota es exactamente la ultima confirmada en ESTE
-    // dispositivo (mismo hash en meta.lastParts): su contenido ya
-    // esta incorporado en local/base aunque la representacion local
-    // difiera (fotos data: frente a sbasset:// en la parte), asi que
-    // el hash JSON del valor local puede no coincidir nunca con el
-    // de la parte. sync-anr2 solo reutilizaba si coincidia ese hash
-    // de valor, y en el caso de David no coincidia: seguia bajando
-    // agendaData de Storage y muriendo con Failed to fetch.
-    function parteConfirmadaSinCambios(clave, parte) {
-        if (!clave || !parte || !parte.h) return false;
-        var metaConfirmadas = loadMeta();
-        // En sync parcial lastParts apunta a la agenda remota aun
-        // sin fusionar: eso no es una parte confirmada.
-        if (clave === 'agendaData' &&
-            metaConfirmadas.agendaPendienteFusion &&
-            metaConfirmadas.agendaPendienteFusion.h === parte.h) {
-            return false;
-        }
-        var confirmadas = metaConfirmadas.lastParts;
-        return !!(confirmadas && confirmadas[clave] &&
-            confirmadas[clave].h === parte.h);
-    }
-    async function hashInfoPartes(info) {
-        var claves = Object.keys(info.parts).sort();
-        var compuesto = claves.map(function (k) {
-            return k + ':' + info.parts[k].h;
-        }).join('|');
-        return sha256HexFromText('sp-parts-v1|' + compuesto);
-    }
-    // Agenda remota que no se pudo descargar para fusionar: queda
-    // referenciada en el manifiesto (no se pisa con la local) y se
-    // reintenta espaciado. El resto de secciones sincroniza igual.
-    function agendaPendienteMeta() {
-        var pendiente = loadMeta().agendaPendienteFusion;
-        return pendiente && pendiente.h && pendiente.path
-            ? pendiente : null;
-    }
-    async function valorReutilizableParte(clave, parte) {
-        if (!parte || !parte.h || !parte.path) return undefined;
-        if (cachePartesDescargadas.has(parte.path)) {
-            return cachePartesDescargadas.get(parte.path);
-        }
-        if (parteConfirmadaSinCambios(clave, parte)) {
-            try {
-                var localConfirmado = await readCurrentLocalSnapshot();
-                if (localConfirmado &&
-                    Object.prototype.hasOwnProperty.call(localConfirmado, clave)) {
-                    return localConfirmado[clave];
-                }
-            } catch (e) {}
-            try {
-                var baseConfirmada = await leerBaseSync();
-                if (baseConfirmada &&
-                    Object.prototype.hasOwnProperty.call(baseConfirmada, clave)) {
-                    return baseConfirmada[clave];
-                }
-            } catch (e) {}
-        }
-        var candidatos = [];
-        try {
-            var base = await leerBaseSync();
-            if (base && Object.prototype.hasOwnProperty.call(base, clave)) {
-                candidatos.push(base[clave]);
-            }
-        } catch (e) {}
-        try {
-            var local = await readCurrentLocalSnapshot();
-            if (local && Object.prototype.hasOwnProperty.call(local, clave)) {
-                candidatos.push(local[clave]);
-            }
-        } catch (e) {}
-        for (var i = 0; i < candidatos.length; i++) {
-            if (await valorLocalEsParte(candidatos[i], parte)) {
-                cachePartesDescargadas.set(parte.path, candidatos[i]);
-                return candidatos[i];
-            }
-        }
-        return undefined;
-    }
     async function descargarParte(parte, clave) {
         if (cachePartesDescargadas.has(parte.path)) return cachePartesDescargadas.get(parte.path);
         var nombreParte = clave || String(parte.path || '').split('/').pop() || 'desconocida';
@@ -3072,16 +1813,12 @@
     async function valorLocalEsParte(valorLocal, parte) {
         if (!parte || !parte.h) return false;
         try {
-            var textoLocal = JSON.stringify(
-                valorLocal === undefined ? null : valorLocal);
-            if (await sha256HexFromText(textoLocal) === parte.h) return true;
-            // Sin fotos data: grandes no hay ref que sustituir: no
-            // clonar la parte entera en cada comprobación.
-            if (textoLocal.indexOf('data:') === -1 ||
-                textoLocal.length < 300000) return false;
-            var clon = JSON.parse(textoLocal);
+            if (await sha256HexFromText(JSON.stringify(
+                valorLocal === undefined ? null : valorLocal)) === parte.h) return true;
+            var clon = JSON.parse(JSON.stringify(
+                valorLocal === undefined ? null : valorLocal));
             var pila = [clon];
-            var tareasRef = [];
+            var cambio = false;
             while (pila.length) {
                 var actual = pila.pop();
                 if (!actual || typeof actual !== 'object') continue;
@@ -3091,32 +1828,17 @@
                 for (var i = 0; i < entradas.length; i++) {
                     var v = entradas[i][1];
                     if (isDataUrl(v) && v.length > 300000) {
-                        tareasRef.push({ padre: actual,
-                            clave: entradas[i][0], valor: v });
+                        var ref = refPorHuella(activeUser.id, v);
+                        if (ref) { actual[entradas[i][0]] = ref; cambio = true; }
                     } else if (v && typeof v === 'object') pila.push(v);
                 }
             }
-            if (!tareasRef.length || !activeUser) return false;
-            var refsPorValor = new Map();
-            var unicosRef = Array.from(new Set(
-                tareasRef.map(function (t) { return t.valor; })));
-            for (var u = 0; u < unicosRef.length; u++) {
-                refsPorValor.set(unicosRef[u],
-                    await refDeterministaDataUrl(activeUser.id, unicosRef[u]));
-            }
-            var cambio = false;
-            tareasRef.forEach(function (t) {
-                var ref = refsPorValor.get(t.valor);
-                if (ref) { t.padre[t.clave] = ref; cambio = true; }
-            });
             if (!cambio) return false;
             return await sha256HexFromText(JSON.stringify(clon)) === parte.h;
         } catch (e) { return false; }
     }
-    async function resolverSnapshotFila(fila, opciones) {
+    async function resolverSnapshotFila(fila) {
         if (!fila || !esManifiestoPartes(fila.snapshot)) return fila;
-        var tolerarAgenda = !(opciones && opciones.sinTolerarAgenda);
-        var sinConfirmadas = !!(opciones && opciones.sinReutilizarConfirmadas);
         var manifiesto = fila.snapshot.__sp_parts_v1;
         var parts = manifiesto.parts || {};
         var claves = Object.keys(parts);
@@ -3129,34 +1851,12 @@
         var reutilizables = {};
         try {
             var local = await readCurrentLocalSnapshot();
-            var baseReutilizable = await leerBaseSync();
-            var fuentesReutilizables = [local, baseReutilizable];
-            for (var r = 0; r < claves.length; r++) {
-                var kr = claves[r];
-                // Parte remota identica a la ultima confirmada aqui:
-                // local ya desciende de ella, no hay nada que bajar
-                // aunque su JSON local no hashee como la parte.
-                if (!sinConfirmadas &&
-                    parteConfirmadaSinCambios(kr, parts[kr])) {
-                    if (local && hasUsableSnapshot(local) &&
-                        Object.prototype.hasOwnProperty.call(local, kr)) {
+            if (hasUsableSnapshot(local)) {
+                for (var r = 0; r < claves.length; r++) {
+                    var kr = claves[r];
+                    if (Object.prototype.hasOwnProperty.call(local, kr) &&
+                        await valorLocalEsParte(local[kr], parts[kr])) {
                         reutilizables[kr] = local[kr];
-                        continue;
-                    }
-                    if (baseReutilizable &&
-                        hasUsableSnapshot(baseReutilizable) &&
-                        Object.prototype.hasOwnProperty.call(baseReutilizable, kr)) {
-                        reutilizables[kr] = baseReutilizable[kr];
-                        continue;
-                    }
-                }
-                for (var f = 0; f < fuentesReutilizables.length; f++) {
-                    var fuente = fuentesReutilizables[f];
-                    if (fuente && hasUsableSnapshot(fuente) &&
-                        Object.prototype.hasOwnProperty.call(fuente, kr) &&
-                        await valorLocalEsParte(fuente[kr], parts[kr])) {
-                        reutilizables[kr] = fuente[kr];
-                        break;
                     }
                 }
             }
@@ -3207,25 +1907,10 @@
         // Las partes pequenas llegan inline por PostgREST (abajo);
         // Storage queda para las grandes, sin competencia.
         var indice = 0;
-        var partesNoResueltas = {};
         async function trabajadorParte() {
             while (indice < pendientes.length) {
                 var clave = pendientes[indice++];
-                try {
-                    snapshot[clave] = await descargarParte(parts[clave], clave);
-                } catch (errorParte) {
-                    // Solo agendaData puede quedar pendiente sin
-                    // tumbar el resto: su parte remota se conserva
-                    // referenciada en el manifiesto y se fusiona
-                    // cuando la descarga responda. Cualquier otra
-                    // parte sigue abortando como antes.
-                    if (clave === 'agendaData' && tolerarAgenda &&
-                        esErrorRedTransitorio(errorParte)) {
-                        partesNoResueltas[clave] = parts[clave];
-                        continue;
-                    }
-                    throw errorParte;
-                }
+                snapshot[clave] = await descargarParte(parts[clave], clave);
             }
         }
         var trabajadores = [];
@@ -3237,9 +1922,7 @@
             snapshot: snapshot,
             _parts: parts,
             _formato: 'parts',
-            _contentCount: manifiesto.contentCount,
-            _partesNoResueltas: Object.keys(partesNoResueltas).length
-                ? partesNoResueltas : null
+            _contentCount: manifiesto.contentCount
         });
     }
     // Elige que partes viajan inline en la fila: primero las que
@@ -3248,16 +1931,8 @@
     // Asi un receptor atrasado tambien resuelve sin Storage las
     // partes pequenas que le faltan. Marca parte.inl=1 en el
     // manifiesto para que el receptor sepa que puede pedirlas.
-    async function construirInline(cloudSnapshot, info, cambiadas, excluir) {
-        var claves = Object.keys(info.parts).filter(function (k) {
-            return !(excluir && excluir[k]);
-        });
-        // Una parte excluida (agenda remota conservada en sync
-        // parcial) nunca lleva inline: el valor local no es el de
-        // esa parte y cachearlo bajo su hash lo envenenaria.
-        Object.keys(excluir || {}).forEach(function (k) {
-            if (info.parts[k]) delete info.parts[k].inl;
-        });
+    async function construirInline(cloudSnapshot, info, cambiadas) {
+        var claves = Object.keys(info.parts);
         var candidatas = [];
         var porComprimir = [];
         for (var i = 0; i < claves.length; i++) {
@@ -3311,17 +1986,8 @@
             trabajadoresCompresion.push(trabajadorCompresion());
         }
         await Promise.all(trabajadoresCompresion);
-        // Tras las cambiadas, agendaData va antes que el resto
-        // aunque sea grande: es el cajon con Cartera/Contrasenas/
-        // Compra/Habitos y dejarla fuera del presupuesto perpetua
-        // la dependencia del GET de Storage en cada receptor. En
-        // sync parcial sigue excluida arriba (excluir), nunca con
-        // inline local bajo el hash remoto.
         candidatas.sort(function (a, b) {
             if (a.cambiada !== b.cambiada) return a.cambiada ? -1 : 1;
-            var agendaA = a.clave === 'agendaData' ? 0 : 1;
-            var agendaB = b.clave === 'agendaData' ? 0 : 1;
-            if (agendaA !== agendaB) return agendaA - agendaB;
             return a.gzLength - b.gzLength;
         });
         var inline = {};
@@ -3508,7 +2174,7 @@
         var meta = loadMeta();
         if (hash && meta.lastArchivedHash === hash) return true;
         if (!forzar && meta.lastVersionAt && Date.now() - meta.lastVersionAt < 10 * 60 * 1000) return true;
-        var texto = await serializarJsonPorTrozos(snapshot, false);
+        var texto = JSON.stringify(snapshot);
         var gz = await comprimirTexto(texto);
         var fecha = new Date().toISOString().replace(/[:.]/g, '-');
         var nombre = fecha + '-' + String(hash || 'sin-hash').slice(0, 8) + (gz ? '.json.gz' : '.json');
@@ -3623,7 +2289,7 @@
                     snapshot_hash: (guardada.__sp_version_manifest_v1 &&
                         guardada.__sp_version_manifest_v1.hash) || manifiesto.hash || '',
                     updated_at: manifiesto.fecha || new Date().toISOString()
-                }, { sinTolerarAgenda: true, sinReutilizarConfirmadas: true });
+                });
                 snapshot = filaResuelta.snapshot;
                 partesRestauradas = manifiesto.parts || null;
             }
@@ -3758,43 +2424,19 @@
             // elegida por David se respeta tal cual.
             var fusionPendienteSubida = false;
             var remotoParaBase = restoredSnapshot;
-            var localAntes = null;
-            var agendaNoResuelta = row._partesNoResueltas &&
-                row._partesNoResueltas.agendaData
-                ? row._partesNoResueltas.agendaData : null;
-            if (agendaNoResuelta) {
-                // Agenda remota no descargada: se conserva la local
-                // tal cual y se aplica el resto. La parte remota
-                // sigue referenciada en el manifiesto; su fusion
-                // queda pendiente, nunca se pisa con la local.
-                localAntes = await readCurrentLocalSnapshot();
-                var baseAgendaPendiente = await leerBaseSync();
-                restoredSnapshot = Object.assign({}, restoredSnapshot, {
-                    agendaData: (localAntes && localAntes.agendaData) ||
-                        (baseAgendaPendiente && baseAgendaPendiente.agendaData) || {}
-                });
-                remotoParaBase = Object.assign({}, restoredSnapshot, {
-                    agendaData: (baseAgendaPendiente &&
-                        baseAgendaPendiente.agendaData) ||
-                        restoredSnapshot.agendaData
-                });
-                fusionPendienteSubida = true;
-            }
             if (reason !== 'restore-version' && fusionSnapshot()) {
-                if (!localAntes) localAntes = await readCurrentLocalSnapshot();
+                var localAntes = await readCurrentLocalSnapshot();
                 if (hasUsableSnapshot(localAntes)) {
                     var baseSync = await leerBaseSync();
                     var fusionRecepcion = fusionSnapshot().fusionarSnapshots(
                         baseSync, localAntes, restoredSnapshot,
                         { preferida: 'remota' });
                     restoredSnapshot = fusionRecepcion.snapshot;
-                    fusionPendienteSubida = fusionPendienteSubida ||
-                        fusionRecepcion.difiereRemoto;
+                    fusionPendienteSubida = fusionRecepcion.difiereRemoto;
                 }
             }
-            await applySnapshotLocally(restoredSnapshot,
-                hasUsableSnapshot(localAntes) ? localAntes : undefined);
-            lastSyncedHash = row.snapshot_hash || await sha256HexFromText(await serializarJsonPorTrozos(row.snapshot, false));
+            await applySnapshotLocally(restoredSnapshot);
+            lastSyncedHash = row.snapshot_hash || await sha256HexFromText(JSON.stringify(row.snapshot));
             lastSeenRemoteHash = lastSyncedHash;
             ultimoHashAplicado = lastSyncedHash;
             try {
@@ -3810,12 +2452,7 @@
                 lastRemoteContentCount: contarContenido(row.snapshot),
                 lastParts: row._parts || loadMeta().lastParts || null,
                 lastRemoteFormat: row._formato || 'full',
-                lastPullReason: reason || 'remote',
-                agendaPendienteFusion: agendaNoResuelta || null,
-                agendaProximoIntento: agendaNoResuelta
-                    ? Date.now() + 60000 : 0,
-                agendaPendienteLocalHash: agendaNoResuelta
-                    ? lastLocalSnapshotHash : ''
+                lastPullReason: reason || 'remote'
             }, metaCartera(restoredSnapshot)));
             guardarBaseSync(remotoParaBase);
             if (fusionPendienteSubida || pendienteAntesDeAplicar) {
@@ -3830,14 +2467,8 @@
                 pendingLocalSync = false;
             }
             etapaSync = '';
-            if (agendaNoResuelta) {
-                setStatus('syncing', 'Sincronizacion parcial',
-                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
-                setSyncLight('pending');
-            } else {
-                setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
-                setSyncLight('applied');
-            }
+            setStatus('synced', 'Sincronizacion activa', 'La nube se ha aplicado en este dispositivo.');
+            setSyncLight('applied');
             if (restoreEnSegundoPlano) {
                 promesaRestore.then(function () { reembeberSbassetsLocales(); })
                     .catch(function () {});
@@ -3902,8 +2533,7 @@
             let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
-            if (!isForce && localHash && localHash === lastLocalSnapshotHash &&
-                !agendaPendienteMeta()) {
+            if (!isForce && localHash && localHash === lastLocalSnapshotHash) {
                 pendingLocalSync = false;
                 initialSyncDone = true;
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios reales para subir.');
@@ -3912,21 +2542,10 @@
             }
 
             etapaSync = 'preparar la copia';
-            let cloudSnapshot, infoPartes;
-            if (_prepSubidaCache && localHash &&
-                _prepSubidaCache.localHash === localHash) {
-                cloudSnapshot = _prepSubidaCache.cloudSnapshot;
-                infoPartes = _prepSubidaCache.infoPartes;
-            } else {
-                cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
-                infoPartes = await prepararPartes(cloudSnapshot);
-                _prepSubidaCache = { localHash: localHash,
-                    cloudSnapshot: cloudSnapshot, infoPartes: infoPartes };
-            }
+            let cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
+            let infoPartes = await prepararPartes(cloudSnapshot);
             let cloudHash = infoPartes.hash;
             let localCount = contarContenido(localSnapshot);
-            let agendaParcial = null;
-            let baseParcial = null;
 
             // Metadatos primero: antes se descargaba el snapshot remoto
             // entero (~10 MB) en CADA subida solo para comparar el hash,
@@ -3965,10 +2584,7 @@
                     lastSyncedHash: remoteHash,
                     lastLocalHash: localHash,
                     lastRemoteContentCount: localCount,
-                    lastPushReason: reason || 'noop',
-                    agendaPendienteFusion: null,
-                    agendaProximoIntento: 0,
-                    agendaPendienteLocalHash: ''
+                    lastPushReason: reason || 'noop'
                 }, metaCartera(localSnapshot)));
                 setStatus('synced', 'Sincronizacion activa', 'No habia cambios pendientes.');
                 setSyncLight('synced');
@@ -3976,31 +2592,6 @@
             }
 
             const meta = loadMeta();
-            // Si esta sesion aun no cargo la base confirmada (p. ej.
-            // subida tras reabrir), recuperarla de meta: sin ella la
-            // nube parecia distinta y se exigia descargar/fusionar
-            // la copia remota entera para subir un cambio local.
-            if (!lastSyncedHash && meta.lastSyncedHash) {
-                lastSyncedHash = meta.lastSyncedHash;
-            }
-            // Nube sin cambios de contenido desde nuestra ultima
-            // sincronizacion confirmada: todas las partes remotas
-            // tienen el mismo hash que las ultimas confirmadas.
-            // Entonces no hay nada que fusionar ni descargar: la
-            // subida local va directa con CAS sobre el hash remoto.
-            if (manifiestoRemoto && meta.lastParts && remoteHash &&
-                remoteHash !== lastSyncedHash) {
-                var clavesRemotas = Object.keys(manifiestoRemoto.parts || {});
-                var clavesConfirmadas = Object.keys(meta.lastParts || {});
-                var mismasPartes = clavesRemotas.length > 0 &&
-                    clavesRemotas.length === clavesConfirmadas.length &&
-                    clavesRemotas.every(function (k) {
-                        return meta.lastParts[k] &&
-                            manifiestoRemoto.parts[k] &&
-                            meta.lastParts[k].h === manifiestoRemoto.parts[k].h;
-                    });
-                if (mismasPartes) lastSyncedHash = remoteHash;
-            }
             const knownRemoteCount = manifiestoRemoto &&
                     typeof manifiestoRemoto.contentCount === 'number'
                 ? manifiestoRemoto.contentCount
@@ -4008,23 +2599,6 @@
                     ? meta.lastRemoteContentCount : null);
             const conflicto = !!(remoteMeta && remoteHash && lastSyncedHash &&
                 remoteHash !== lastSyncedHash);
-            const agendaPendientePrevia = agendaPendienteMeta();
-            if (agendaPendientePrevia && !isForce &&
-                Date.now() < Number(meta.agendaProximoIntento || 0) &&
-                localHash && localHash === meta.agendaPendienteLocalHash &&
-                manifiestoRemoto && manifiestoRemoto.parts &&
-                manifiestoRemoto.parts.agendaData &&
-                manifiestoRemoto.parts.agendaData.h ===
-                    agendaPendientePrevia.h) {
-                // Sin cambios locales nuevos: no reintentar la
-                // descarga de agenda en cada poll/guardado.
-                pendingLocalSync = true;
-                initialSyncDone = true;
-                setStatus('syncing', 'Sincronizacion parcial',
-                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
-                setSyncLight('pending');
-                return;
-            }
             const archivoToca = !!(remoteMeta && remoteHash &&
                 meta.lastArchivedHash !== remoteHash &&
                 (isForce || !meta.lastVersionAt ||
@@ -4067,7 +2641,7 @@
                     if (esManifiestoPartes(remoteRow.snapshot)) {
                         partesPrevias = remoteRow.snapshot.__sp_parts_v1.parts || null;
                     } else if (!remoteHash) {
-                        remoteHash = await sha256HexFromText(await serializarJsonPorTrozos(remoteRow.snapshot, false));
+                        remoteHash = await sha256HexFromText(JSON.stringify(remoteRow.snapshot));
                     }
                 }
             }
@@ -4090,8 +2664,7 @@
                 });
                 var nubeDistinta = !!(remoteHash &&
                     remoteHash !== lastSyncedHash);
-                if (isForce || conflicto || faltanConocidas || nubeDistinta ||
-                    agendaPendientePrevia) {
+                if (isForce || conflicto || faltanConocidas || nubeDistinta) {
                     etapaSync = 'fusionar con la nube';
                     var filaRemotaFusion = await fetchRemoteSnapshotRow();
                     if (!filaRemotaFusion || !filaRemotaFusion.snapshot) {
@@ -4100,35 +2673,16 @@
                     var remotoFusion = await restoreSnapshotFromCloud(
                         filaRemotaFusion.snapshot);
                     var basePush = await leerBaseSync();
-                    if (filaRemotaFusion._partesNoResueltas &&
-                        filaRemotaFusion._partesNoResueltas.agendaData) {
-                        // Agenda remota inaccesible: no bloquear todo
-                        // ni pisarla. Se fusiona el resto usando la
-                        // agenda base como ancestro y el manifiesto
-                        // nuevo conserva la parte remota de agenda.
-                        agendaParcial =
-                            filaRemotaFusion._partesNoResueltas.agendaData;
-                        remotoFusion = Object.assign({}, remotoFusion, {
-                            agendaData: (basePush && basePush.agendaData) ||
-                                localSnapshot.agendaData || {}
-                        });
-                        baseParcial = Object.assign({}, remotoFusion);
-                    }
                     var fusionSubida = fusionSnapshot().fusionarSnapshots(
                         basePush, localSnapshot, remotoFusion,
                         { preferida: 'local' });
                     if (fusionSubida.difiereLocal) {
-                        var localAntesFusion = localSnapshot;
                         localSnapshot = fusionSubida.snapshot;
-                        await applySnapshotLocally(localSnapshot,
-                            localAntesFusion);
+                        await applySnapshotLocally(localSnapshot);
                         localHash = await computeLocalSnapshotHash(localSnapshot);
                         cloudSnapshot = await serializeSnapshotForCloud(
                             localSnapshot, activeUser.id);
                         infoPartes = await prepararPartes(cloudSnapshot);
-                        _prepSubidaCache = { localHash: localHash,
-                            cloudSnapshot: cloudSnapshot,
-                            infoPartes: infoPartes };
                         cloudHash = infoPartes.hash;
                         localCount = contarContenido(localSnapshot);
                     }
@@ -4162,61 +2716,6 @@
                 }
             }
 
-            if (!agendaParcial && agendaPendientePrevia &&
-                manifiestoRemoto && manifiestoRemoto.parts &&
-                manifiestoRemoto.parts.agendaData &&
-                manifiestoRemoto.parts.agendaData.h ===
-                    agendaPendientePrevia.h &&
-                remoteHash && remoteHash === lastSyncedHash) {
-                // Nube sin cambios desde la sync parcial y fusion
-                // no ejecutada: conservar la parte remota igual.
-                agendaParcial = manifiestoRemoto.parts.agendaData;
-            }
-            if (agendaParcial) {
-                // Sync parcial: el manifiesto nuevo apunta agenda a
-                // la parte REMOTA intacta; solo suben las demas
-                // secciones fusionadas. La agenda local queda
-                // pendiente de fusion, nunca pisa la de la web.
-                infoPartes = {
-                    parts: Object.assign({}, infoPartes.parts),
-                    hash: infoPartes.hash,
-                    totalBytes: infoPartes.totalBytes
-                };
-                infoPartes.parts.agendaData = Object.assign(
-                    {}, agendaParcial);
-                delete infoPartes.parts.agendaData.inl;
-                delete infoPartes.parts.agendaData._gzBytes;
-                cloudHash = await hashInfoPartes(infoPartes);
-                infoPartes.hash = cloudHash;
-                _prepSubidaCache = null;
-                if (remoteHash && cloudHash === remoteHash) {
-                    // Nada mas que subir: solo queda fusionar agenda
-                    // cuando su descarga responda.
-                    pendingLocalSync = true;
-                    initialSyncDone = true;
-                    lastSyncedHash = remoteHash;
-                    lastSeenRemoteHash = remoteHash;
-                    lastLocalSnapshotHash = '';
-                    if (baseParcial) guardarBaseSync(baseParcial);
-                    saveMeta(Object.assign({
-                        lastSyncedHash: remoteHash,
-                        lastLocalHash: localHash,
-                        lastParts: infoPartes.parts,
-                        lastRemoteFormat: 'parts',
-                        agendaPendienteFusion: agendaParcial,
-                        agendaProximoIntento: Date.now() + 60000,
-                        agendaPendienteLocalHash: localHash
-                    }, metaCartera(localSnapshot)));
-                    setStatus('syncing', 'Sincronizacion parcial',
-                        'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
-                    setSyncLight('pending');
-                    setTimeout(function () {
-                        scheduleSync('agenda-pendiente', 0);
-                    }, 60000);
-                    return;
-                }
-            }
-
             const nowIso = new Date().toISOString();
             let snapshotParaNube = cloudSnapshot;
             let formatoNube = 'full';
@@ -4225,15 +2724,11 @@
                 var subidaPartes = await subirPartesCambiadas(
                     cloudSnapshot, infoPartes, partesPrevias);
                 var inlinePartes = await construirInline(
-                    cloudSnapshot, infoPartes, subidaPartes.cambiadas,
-                    agendaParcial ? { agendaData: true } : null);
+                    cloudSnapshot, infoPartes, subidaPartes.cambiadas);
                 snapshotParaNube = manifiestoDesdeInfo(
                     infoPartes, cloudSnapshot, inlinePartes);
                 formatoNube = 'parts';
             } catch (partesError) {
-                // En sync parcial nunca caer a formato entero: eso
-                // pisaria la agenda remota con la local.
-                if (agendaParcial) throw partesError;
                 // Respaldo seguro: formato entero de siempre.
                 snapshotParaNube = cloudSnapshot;
                 formatoNube = 'full';
@@ -4313,16 +2808,13 @@
                 if (result.error) throw result.error;
             }
 
-            pendingLocalSync = !!agendaParcial;
+            pendingLocalSync = false;
             reintentosRedSync = 0;
             etapaSync = '';
-            if (!agendaParcial || baseParcial) {
-                guardarBaseSync(agendaParcial && baseParcial
-                    ? baseParcial : localSnapshot);
-            }
+            guardarBaseSync(localSnapshot);
             lastSyncedHash = result.data && result.data.snapshot_hash ? result.data.snapshot_hash : cloudHash;
             lastSeenRemoteHash = lastSyncedHash;
-            lastLocalSnapshotHash = agendaParcial ? '' : localHash;
+            lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
             saveMeta(Object.assign({
                 lastSyncedAt: result.data && result.data.updated_at ? result.data.updated_at : nowIso,
@@ -4332,33 +2824,17 @@
                 lastRemoteContentCount: localCount,
                 lastParts: formatoNube === 'parts' ? infoPartes.parts : (meta.lastParts || null),
                 lastRemoteFormat: formatoNube,
-                lastPushReason: reason || 'auto',
-                agendaPendienteFusion: agendaParcial || null,
-                agendaProximoIntento: agendaParcial
-                    ? Date.now() + 60000 : 0,
-                agendaPendienteLocalHash: agendaParcial ? localHash : ''
+                lastPushReason: reason || 'auto'
             }, metaCartera(localSnapshot)));
             if (formatoNube === 'parts') {
                 Object.keys(infoPartes.parts).forEach(function (k) {
-                    // La parte remota de agenda conservada no es el
-                    // valor local: no envenenar la cache con el.
-                    if (agendaParcial && k === 'agendaData') return;
                     cachePartesDescargadas.set(infoPartes.parts[k].path, cloudSnapshot[k]);
                 });
             }
-            if (agendaParcial) {
-                setStatus('syncing', 'Sincronizacion parcial',
-                    'El resto ya esta en la nube; la agenda se fusionara cuando responda su descarga. Tus datos locales estan intactos.');
-                setSyncLight('pending');
-                setTimeout(function () {
-                    scheduleSync('agenda-pendiente', 0);
-                }, 60000);
-            } else {
-                setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
-                setSyncLight(queuedSync ? 'pending' : 'synced');
-            }
+            setStatus('synced', 'Sincronizacion activa', 'Los cambios locales ya estan en la nube.');
+            setSyncLight(queuedSync ? 'pending' : 'synced');
             if (formatoNube === 'parts') limpiarPartesAntiguas(infoPartes);
-            if (archivoToca && !agendaParcial) {
+            if (archivoToca) {
                 // Historial periodico FUERA de la ruta critica: se
                 // archiva en segundo plano la version recien subida
                 // (ya en memoria, sin descargar la anterior). Forzado,
@@ -4368,14 +2844,9 @@
         } catch (error) {
             pendingLocalSync = true;
             setSyncLight('error');
-            if (esErrorRedTransitorio(error) && reintentosRedSync < 8) {
+            if (esErrorRedTransitorio(error) && reintentosRedSync < 6) {
                 reintentosRedSync += 1;
-                // Backoff de verdad (30 s → 5 min): reintentar cada
-                // 15-45 s repitiendo descarga/fusión saturaba la
-                // conexión y el hilo (ANR). Datos locales intactos.
-                var espera = Math.min(300000,
-                    30000 * Math.pow(2, reintentosRedSync - 1));
-                recepcionNoAntesDe = Date.now() + espera;
+                var espera = Math.min(60000, 15000 * reintentosRedSync);
                 setStatus('error', 'No pude subir los datos',
                     friendlyErrorMessage(error) +
                     ' Reintento automatico en ' + Math.round(espera / 1000) + ' s.');
@@ -4504,7 +2975,7 @@
                     await pushLocalSnapshot('initial-cloud-empty');
                     return;
                 }
-                remoteHash = await sha256HexFromText(await serializarJsonPorTrozos(row.snapshot, false));
+                remoteHash = await sha256HexFromText(JSON.stringify(row.snapshot));
             }
             let localHash = '';
             try { localHash = await computeLocalSnapshotHash(localSnapshot); } catch (e) {}
@@ -4570,15 +3041,11 @@
             }
 
             // Sin cambios en ningun sitio: ni descargar ni repintar.
-            // Con agenda pendiente, la base hibrida no se pisa con
-            // la local y la fusion se reintenta en la subida.
-            var agendaPendienteInicial = agendaPendienteMeta();
             lastSyncedHash = remoteHash;
             lastSeenRemoteHash = remoteHash;
-            lastLocalSnapshotHash = agendaPendienteInicial ? '' : localHash;
+            lastLocalSnapshotHash = localHash;
             initialSyncDone = true;
-            if (!agendaPendienteInicial) guardarBaseSync(localSnapshot);
-            if (agendaPendienteInicial) pendingLocalSync = true;
+            guardarBaseSync(localSnapshot);
             saveMeta(Object.assign({
                 lastSyncedAt: remoteMeta.updated_at || new Date().toISOString(),
                 lastDevice: remoteMeta.updated_by || 'cloud',
@@ -4587,12 +3054,7 @@
                 lastRemoteContentCount: contarContenido(localSnapshot),
                 lastSyncMode: 'auto'
             }, metaCartera(localSnapshot)));
-            if (agendaPendienteInicial) {
-                setStatus('syncing', 'Sincronizacion parcial',
-                    'El resto esta al dia; la agenda de la nube se fusionara cuando responda la descarga. Tus datos locales estan intactos.');
-            } else {
-                setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
-            }
+            setStatus('synced', 'Sincronizacion activa', 'Todo al dia en este dispositivo.');
             setSyncLight(pendingLocalSync ? 'pending' : 'synced');
             if (pendingLocalSync) scheduleSync('pending-after-initial', 0);
         } catch (error) {
@@ -5032,17 +3494,11 @@
     }
 
     function hookSavePipeline() {
-        instalarHooksFluidez();
         if (typeof window.guardarDatos !== 'function') return false;
         if (window.guardarDatos.__supabaseWrapped) return true;
 
         const originalSave = window.guardarDatos;
         const wrappedSave = function () {
-            // Edición local con repintado de recepción en idle: no
-            // reconstruir bajo la edición. Las secciones sucias quedan
-            // marcadas y guardarDatos fusiona contra la DB recibida
-            // (y repinta él si la fusión difiere de lo local).
-            cancelarRepintadoProgramado();
             const result = originalSave.apply(this, arguments);
             scheduleSync('auto-local', CONFIG.syncDelayMs);
             return result;
@@ -5245,7 +3701,6 @@
        seguridad: el hook de guardado se instala ya (los cambios hechos
        mientras carga Supabase quedan en cola) y la sync inicial arranca
        en cuanto el script se ejecuta. */
-    instalarHooksFluidez();
     hookSavePipeline();
     initSupabaseSync();
 })();

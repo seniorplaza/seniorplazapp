@@ -46,38 +46,9 @@
     function esObjeto(v) {
         return !!v && typeof v === 'object' && !Array.isArray(v);
     }
-    // Clon estructural con la semántica del clon JSON de antes
-    // (claves undefined/función fuera, NaN/Infinity -> null, toJSON),
-    // pero sin construir ni parsear una cadena de MB: las cadenas
-    // (fotos data URL) son inmutables y se comparten por referencia.
-    // El coste pasa de O(bytes del snapshot) a O(nodos).
-    function clonValor(v) {
-        if (v === null) return null;
-        var t = typeof v;
-        if (t === 'number') return isFinite(v) ? v : null;
-        if (t !== 'object') return v;
-        if (Array.isArray(v)) {
-            var arr = new Array(v.length);
-            for (var i = 0; i < v.length; i++) {
-                var x = v[i];
-                arr[i] = (x === undefined || typeof x === 'function' ||
-                    typeof x === 'symbol') ? null : clonValor(x);
-            }
-            return arr;
-        }
-        if (typeof v.toJSON === 'function') return clonValor(v.toJSON());
-        var o = {};
-        Object.keys(v).forEach(function (k) {
-            var x = v[k];
-            if (x === undefined || typeof x === 'function' ||
-                typeof x === 'symbol') return;
-            o[k] = clonValor(x);
-        });
-        return o;
-    }
     function clon(v) {
         if (v === AUSENTE || v == null || typeof v !== 'object') return v;
-        return clonValor(v);
+        return JSON.parse(JSON.stringify(v));
     }
     function tiempo(v) {
         if (typeof v === 'number' && isFinite(v)) return v;
@@ -86,195 +57,47 @@
         var f = Date.parse(v || '');
         return isNaN(f) ? 0 : f;
     }
-    // Caché de huellas: el FNV carácter a carácter sobre una foto de
-    // cientos de KB, repetido en cada guardado/fusión, bloqueaba el
-    // hilo. La clave es la propia cadena (el motor la hashea en
-    // nativo y cachea ese hash); se vacía al llenarse para no retener
-    // fotos ya borradas. El valor es idéntico al de siempre: los
-    // tombstones guardados siguen casando.
-    var _huellaCache = typeof Map !== 'undefined' ? new Map() : null;
     function huellaTexto(s) {
         // FNV-1a: identidad corta para data URLs enormes sin guardar
         // la cadena entera como clave de tombstone.
-        if (_huellaCache && s.length > 200) {
-            var cacheada = _huellaCache.get(s);
-            if (cacheada !== undefined) return cacheada;
-        }
         var h = 0x811c9dc5;
         for (var i = 0; i < s.length; i++) {
             h ^= s.charCodeAt(i);
             h = (h * 0x01000193) >>> 0;
         }
-        var huella = s.length + ':' + h.toString(36);
-        if (_huellaCache && s.length > 200) {
-            if (_huellaCache.size >= 192) _huellaCache.clear();
-            _huellaCache.set(s, huella);
-        }
-        return huella;
+        return s.length + ':' + h.toString(36);
     }
-    // Solo queda para la identidad por contenido (entidades sin id ni
-    // nombre): se construye por trozos con un único join final, sin
-    // las copias intermedias nivel a nivel de antes. Mismo texto.
     function textoEstable(v) {
-        var partes = [];
-        escribirEstable(v, partes);
-        return partes.join('');
-    }
-    function escribirEstable(v, partes) {
-        if (v === AUSENTE) { partes.push('\u0000ausente'); return; }
-        if (v === undefined) { partes.push('\u0000undefined'); return; }
-        if (v === null || typeof v !== 'object') {
-            var s = JSON.stringify(v);
-            partes.push(s === undefined ? 'undefined' : s);
-            return;
-        }
+        if (v === AUSENTE) return '\u0000ausente';
+        if (v === undefined) return '\u0000undefined';
+        if (v === null || typeof v !== 'object') return JSON.stringify(v);
         if (Array.isArray(v)) {
-            partes.push('[');
-            for (var i = 0; i < v.length; i++) {
-                if (i) partes.push(',');
-                escribirEstable(v[i], partes);
-            }
-            partes.push(']');
-            return;
+            return '[' + v.map(textoEstable).join(',') + ']';
         }
         var claves = Object.keys(v).filter(function (k) {
             return v[k] !== undefined;
         }).sort();
-        partes.push('{');
-        claves.forEach(function (k, idx) {
-            if (idx) partes.push(',');
-            partes.push(JSON.stringify(k) + ':');
-            escribirEstable(v[k], partes);
-        });
-        partes.push('}');
-    }
-    // Longitud exacta de textoEstable(v) sin construirlo: para elegir
-    // la entidad "más completa" sin materializar MB de foto.
-    function tamanoJsonString(s) {
-        if (s.length < 512 || /[\ud800-\udfff]/.test(s)) {
-            return JSON.stringify(s).length;
-        }
-        var extra = 2; // comillas
-        var escapes = s.match(/["\\\u0000-\u001f]/g);
-        if (escapes) {
-            for (var i = 0; i < escapes.length; i++) {
-                var c = escapes[i];
-                extra += (c === '"' || c === '\\' || c === '\b' ||
-                    c === '\f' || c === '\n' || c === '\r' || c === '\t')
-                    ? 1 : 5;
-            }
-        }
-        return s.length + extra;
-    }
-    function tamanoTextoEstable(v) {
-        if (v === AUSENTE) return 8;
-        if (v === undefined) return 10;
-        if (v === null) return 4;
-        var t = typeof v;
-        if (t === 'string') return tamanoJsonString(v);
-        if (t === 'number') return isFinite(v) ? String(v).length : 4;
-        if (t === 'boolean') return v ? 4 : 5;
-        if (t !== 'object') return 9;
-        var n = 2, i;
-        if (Array.isArray(v)) {
-            for (i = 0; i < v.length; i++) {
-                if (i) n += 1;
-                n += tamanoTextoEstable(v[i]);
-            }
-            return n;
-        }
-        var claves = Object.keys(v), primero = true;
-        for (i = 0; i < claves.length; i++) {
-            if (v[claves[i]] === undefined) continue;
-            if (!primero) n += 1;
-            primero = false;
-            n += tamanoJsonString(claves[i]) + 1 +
-                tamanoTextoEstable(v[claves[i]]);
-        }
-        return n;
-    }
-    function esNuloJson(v) {
-        return v === null || (typeof v === 'number' && !isFinite(v));
-    }
-    // Comparación recursiva con salida temprana, equivalente exacta a
-    // la anterior (coerciones solo en la raíz de la llamada, como
-    // antes: 1/"1" y true/"true" casan como campo, pero dentro de un
-    // objeto la comparación era textoEstable, estricta; claves con
-    // undefined se ignoran; NaN/Infinity anidados equivalen a null,
-    // como en JSON). Las cadenas largas se comparan con la igualdad
-    // nativa (memcmp con salida en la primera diferencia), sin copiar.
-    // ignorarUpdatedAt: 0 no, 1 solo en la raíz, 2 en todos los niveles.
-    function igualesRec(a, b, raiz, ignorarUpdatedAt) {
-        if (a === b) return true;
-        if (a === AUSENTE || b === AUSENTE) return false;
-        if (raiz) {
-            if ((a === 'true' && b === true) || (a === true && b === 'true') ||
-                (a === 'false' && b === false) ||
-                (a === false && b === 'false')) {
-                return true;
-            }
-            if (typeof a !== typeof b) {
-                // 1 y "1" en saldos/valores DOM son el mismo dato.
-                if ((typeof a === 'number' || typeof a === 'string') &&
-                    (typeof b === 'number' || typeof b === 'string') &&
-                    a !== '' && b !== '' && Number(a) === Number(b) &&
-                    isFinite(Number(a))) return true;
-                return false;
-            }
-        }
-        var ta = typeof a, tb = typeof b;
-        if (ta !== tb) return !raiz && esNuloJson(a) && esNuloJson(b);
-        if (ta !== 'object') {
-            if (!raiz && ta === 'number') {
-                return !isFinite(a) && !isFinite(b);
-            }
-            // Funciones anidadas: textoEstable las escribía igual.
-            return !raiz && ta === 'function';
-        }
-        if (!a || !b) return false;
-        var aArr = Array.isArray(a), bArr = Array.isArray(b);
-        if (aArr !== bArr) return false;
-        var i, k;
-        if (aArr) {
-            if (a.length !== b.length) return false;
-            for (i = 0; i < a.length; i++) {
-                if (!igualesRec(a[i], b[i], false, ignorarUpdatedAt)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        var clavesA = Object.keys(a), nA = 0;
-        for (i = 0; i < clavesA.length; i++) {
-            k = clavesA[i];
-            if (ignorarUpdatedAt === 2 ||
-                (ignorarUpdatedAt === 1 && raiz)) {
-                if (k === 'updatedAt') continue;
-            }
-            var va = a[k];
-            if (va === undefined) continue;
-            nA += 1;
-            if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
-            var vb = b[k];
-            if (vb === undefined) return false;
-            if (!igualesRec(va, vb, false, ignorarUpdatedAt)) return false;
-        }
-        var clavesB = Object.keys(b), nB = 0;
-        for (i = 0; i < clavesB.length; i++) {
-            k = clavesB[i];
-            if (ignorarUpdatedAt === 2 ||
-                (ignorarUpdatedAt === 1 && raiz)) {
-                if (k === 'updatedAt') continue;
-            }
-            if (b[k] !== undefined) nB += 1;
-        }
-        return nA === nB;
+        return '{' + claves.map(function (k) {
+            return JSON.stringify(k) + ':' + textoEstable(v[k]);
+        }).join(',') + '}';
     }
     function iguales(a, b) {
-        return igualesRec(a, b, true, 0);
-    }
-    function igualesEstricto(a, b) {
-        return igualesRec(a, b, false, 0);
+        if (a === b) return true;
+        if (a === AUSENTE || b === AUSENTE) return false;
+        if ((a === 'true' && b === true) || (a === true && b === 'true') ||
+            (a === 'false' && b === false) || (a === false && b === 'false')) {
+            return true;
+        }
+        if (typeof a !== typeof b) {
+            // 1 y "1" en saldos/valores DOM son el mismo dato.
+            if ((typeof a === 'number' || typeof a === 'string') &&
+                (typeof b === 'number' || typeof b === 'string') &&
+                a !== '' && b !== '' && Number(a) === Number(b) &&
+                isFinite(Number(a))) return true;
+            return false;
+        }
+        if (!a || !b || typeof a !== 'object') return false;
+        return textoEstable(a) === textoEstable(b);
     }
     function sinMeta(snapshot) {
         if (!esObjeto(snapshot)) return snapshot;
@@ -284,46 +107,8 @@
         });
         return copia;
     }
-    // Difiere por claves raíz con salida temprana: la primera sección
-    // distinta decide, sin construir el texto de los dos snapshots.
-    // Las secciones compartidas por referencia cuestan O(1).
-    function difiereInterno(a, b, ignorarUpdatedAt) {
-        a = a || {};
-        b = b || {};
-        if (a === b) return false;
-        if (!esObjeto(a) || !esObjeto(b)) {
-            return !iguales(sinMeta(a), sinMeta(b));
-        }
-        var clavesA = Object.keys(a), i, k;
-        for (i = 0; i < clavesA.length; i++) {
-            k = clavesA[i];
-            if (k === META_KEY || k === 'fecha') continue;
-            if (ignorarUpdatedAt === 2 && k === 'updatedAt') continue;
-            var va = a[k];
-            if (va === undefined) continue;
-            if (!Object.prototype.hasOwnProperty.call(b, k) ||
-                b[k] === undefined) return true;
-            if (!igualesRec(va, b[k], false, ignorarUpdatedAt)) return true;
-        }
-        var clavesB = Object.keys(b);
-        for (i = 0; i < clavesB.length; i++) {
-            k = clavesB[i];
-            if (k === META_KEY || k === 'fecha') continue;
-            if (ignorarUpdatedAt === 2 && k === 'updatedAt') continue;
-            if (b[k] === undefined) continue;
-            if (!Object.prototype.hasOwnProperty.call(a, k) ||
-                a[k] === undefined) return true;
-        }
-        return false;
-    }
     function difiere(a, b) {
-        return difiereInterno(a, b, 0);
-    }
-    // Como difiere pero ignorando updatedAt en todos los niveles: si
-    // solo cambiaron sellos, el DOM ya muestra lo mismo y no hace
-    // falta recargar toda la app tras fusionar al guardar.
-    function difiereContenido(a, b) {
-        return difiereInterno(a, b, 2);
+        return !iguales(sinMeta(a || {}), sinMeta(b || {}));
     }
 
     // ---------- identidad de entidades ----------
@@ -375,44 +160,27 @@
         if (item.titulo != null) return 'titulo:' + normNombre(item.titulo);
         return 'contenido:' + huellaTexto(textoEstable(item));
     }
-    // Caché de identidad por operación (WeakMap item -> {path, id}):
-    // la misma entidad se identifica varias veces por guardado/fusión
-    // (mapas de tres copias, sellado, recorrido de tombstones) y la
-    // identidad natural normaliza nombres / hashea contenido. Solo
-    // vive lo que dura la operación: nada queda obsoleto entre
-    // guardados si una entidad se renombra.
-    function identidad(path, item, cache) {
+    function identidad(path, item) {
         if (!esObjeto(item)) return null;
-        if (cache) {
-            var guardada = cache.get(item);
-            if (guardada && guardada.path === path) return guardada.id;
-        }
-        var id = (item.id != null && item.id !== '')
-            ? 'id:' + String(item.id)
-            : identidadNatural(path, item);
-        if (cache) cache.set(item, { path: path, id: id });
-        return id;
-    }
-    function nuevaCacheIdentidad() {
-        return typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+        if (item.id != null && item.id !== '') return 'id:' + String(item.id);
+        return identidadNatural(path, item);
     }
     // Mapa identidad -> entidad, deduplicando dentro de la propia
     // copia (gana la de updatedAt mayor / más completa). Las
     // identidades naturales repetidas (dos cuentas con el mismo
     // nombre) se distinguen por orden de aparición.
-    function mapaEntidades(path, lista, cache) {
+    function mapaEntidades(path, lista) {
         var mapa = {}, orden = [], conteo = {};
         (Array.isArray(lista) ? lista : []).forEach(function (item) {
             if (!esObjeto(item)) return;
-            var id = identidad(path, item, cache);
+            var id = identidad(path, item);
             if (conteo[id]) {
                 // Duplicado exacto de id: quedarse con el mejor.
                 if (id.indexOf('id:') === 0 || id.indexOf('hash:') === 0) {
                     var previo = mapa[id];
                     if (tiempo(item.updatedAt) > tiempo(previo.updatedAt) ||
                         (tiempo(item.updatedAt) === tiempo(previo.updatedAt) &&
-                         tamanoTextoEstable(item) >
-                             tamanoTextoEstable(previo))) {
+                         textoEstable(item).length > textoEstable(previo).length)) {
                         mapa[id] = item;
                     }
                     return;
@@ -578,29 +346,20 @@
         return fusionarEntidades(base, local, remoto, path, ctx);
     }
 
-    function clavePrimitivo(v) {
-        return typeof v + ':' + String(v && v.length > 200
-            ? huellaTexto(String(v)) : v);
-    }
-
     function fusionarPrimitivos(base, local, remoto, path, ctx) {
         // Conjunto tres vías con multiplicidad: lo añadido en un lado
         // entra, lo borrado en un lado (y no tocado en el otro) sale.
-        // Las claves de cada lista se calculan una sola vez (antes la
-        // huella de cada foto se recalculaba en conteo, orden y salida).
         function conteo(lista) {
-            var m = {}, clavesLista = [];
+            var m = {};
             (lista || []).forEach(function (v) {
-                var k = clavePrimitivo(v);
-                clavesLista.push(k);
+                var k = typeof v + ':' + String(v && v.length > 200
+                    ? huellaTexto(String(v)) : v);
                 if (!m[k]) m[k] = { valor: v, n: 0 };
                 m[k].n += 1;
             });
-            return { mapa: m, claves: clavesLista };
+            return m;
         }
-        var dBase = conteo(base), dLocal = conteo(local),
-            dRemoto = conteo(remoto);
-        var cBase = dBase.mapa, cLocal = dLocal.mapa, cRemoto = dRemoto.mapa;
+        var cBase = conteo(base), cLocal = conteo(local), cRemoto = conteo(remoto);
         if (base) {
             // Un lado solo pierde elementos (subconjunto de la base),
             // el otro está intacto, y el que pierde es app nueva sin
@@ -631,7 +390,7 @@
         [cBase, cLocal, cRemoto].forEach(function (c) {
             Object.keys(c).forEach(function (k) { claves[k] = true; });
         });
-        var resultado = {};
+        var resultado = {}, total = 0;
         Object.keys(claves).forEach(function (k) {
             var nBase = cBase[k] ? cBase[k].n : 0;
             var nLocal = cLocal[k] ? cLocal[k].n : 0;
@@ -643,49 +402,44 @@
                 resultado[k] = {
                     valor: (cLocal[k] || cRemoto[k] || cBase[k]).valor, n: n
                 };
+                total += n;
             }
         });
         // Orden: el del lado que lo cambió respecto a la base; si
         // ambos, el preferido. Las novedades del otro lado se añaden
-        // en su orden relativo. Comparación elemento a elemento, sin
-        // unir las claves en una cadena.
-        function mismoOrden(clavesA, clavesB) {
-            if (clavesA.length !== clavesB.length) return false;
-            for (var i = 0; i < clavesA.length; i++) {
-                if (clavesA[i] !== clavesB[i]) return false;
-            }
-            return true;
+        // en su orden relativo.
+        function ordenDe(lista) {
+            return (lista || []).map(function (v) {
+                return typeof v + ':' + String(v && v.length > 200
+                    ? huellaTexto(String(v)) : v);
+            }).join('\u0001');
         }
-        var ordenLocalCambio = !base || !mismoOrden(dLocal.claves, dBase.claves);
-        var ordenRemotoCambio = !base ||
-            !mismoOrden(dRemoto.claves, dBase.claves);
-        var primero = local, clavesPrimero = dLocal.claves;
-        var segundo = remoto, clavesSegundo = dRemoto.claves;
-        if ((ordenRemotoCambio && !ordenLocalCambio) ||
-            (ordenLocalCambio && ordenRemotoCambio &&
-             ctx.preferida === 'remota')) {
-            primero = remoto; clavesPrimero = dRemoto.claves;
-            segundo = local; clavesSegundo = dLocal.claves;
+        var ordenLocalCambio = !base || ordenDe(local) !== ordenDe(base);
+        var ordenRemotoCambio = !base || ordenDe(remoto) !== ordenDe(base);
+        var primero = local, segundo = remoto;
+        if (ordenRemotoCambio && !ordenLocalCambio) {
+            primero = remoto; segundo = local;
+        } else if (ordenLocalCambio && ordenRemotoCambio &&
+                   ctx.preferida === 'remota') {
+            primero = remoto; segundo = local;
         }
         var salida = [], puestos = {};
-        [[primero, clavesPrimero], [segundo, clavesSegundo]]
-            .forEach(function (par) {
-                var lista = par[0] || [], clavesLista = par[1];
-                lista.forEach(function (v, idx) {
-                    var k = clavesLista[idx];
-                    if (!resultado[k]) return;
-                    puestos[k] = (puestos[k] || 0) + 1;
-                    if (puestos[k] <= resultado[k].n) salida.push(clon(v));
-                });
+        [primero, segundo].forEach(function (lista) {
+            (lista || []).forEach(function (v) {
+                var k = typeof v + ':' + String(v && v.length > 200
+                    ? huellaTexto(String(v)) : v);
+                if (!resultado[k]) return;
+                puestos[k] = (puestos[k] || 0) + 1;
+                if (puestos[k] <= resultado[k].n) salida.push(clon(v));
             });
+        });
         return salida;
     }
 
     function fusionarEntidades(base, local, remoto, path, ctx) {
-        var mBase = base ? mapaEntidades(path, base, ctx.cacheIdentidad)
-            : { mapa: {}, orden: [] };
-        var mLocal = mapaEntidades(path, local, ctx.cacheIdentidad);
-        var mRemoto = mapaEntidades(path, remoto, ctx.cacheIdentidad);
+        var mBase = base ? mapaEntidades(path, base) : { mapa: {}, orden: [] };
+        var mLocal = mapaEntidades(path, local);
+        var mRemoto = mapaEntidades(path, remoto);
         var tombstones = (ctx.borrados && ctx.borrados[path]) || {};
         var ids = {};
         [mBase, mLocal, mRemoto].forEach(function (m) {
@@ -717,8 +471,8 @@
                     if (tL !== tR) {
                         resultado[id] = clon(tL > tR ? enLocal : enRemoto);
                     } else {
-                        var rL = tamanoTextoEstable(enLocal);
-                        var rR = tamanoTextoEstable(enRemoto);
+                        var rL = textoEstable(enLocal).length;
+                        var rR = textoEstable(enRemoto).length;
                         resultado[id] = clon(rL === rR
                             ? (ctx.preferida === 'remota' ? enRemoto : enLocal)
                             : (rL > rR ? enLocal : enRemoto));
@@ -939,7 +693,6 @@
             metaRemoto: esObjeto(remoto[META_KEY]),
             conflictos: [],
             borrados: borrados,
-            cacheIdentidad: nuevaCacheIdentidad(),
             ordenCartera: ordenLocal === ordenRemoto ? null
                 : (ordenLocal > ordenRemoto ? 'local' : 'remota')
         };
@@ -961,8 +714,7 @@
                 });
             agenda.carteraOrdenEn = Math.max(ordenLocal, ordenRemoto) || 0;
         }
-        postProcesar(base, local, remoto, fusionado, preferida, borrados, ahora,
-            ctx.cacheIdentidad);
+        postProcesar(base, local, remoto, fusionado, preferida, borrados, ahora);
         fusionado.fecha = new Date(ahora).toISOString();
         fusionado[META_KEY] = { version: 1, borrados: borrados };
         return {
@@ -978,278 +730,98 @@
     // tombstones de lo que desapareció. Así un borrado hecho en
     // cualquier apartado viaja y no resucita, sin tocar cada botón
     // de eliminar de la app.
-    // Construcción de la salida a guardar sin clonar el snapshot
-    // entero (antes: JSON.parse(JSON.stringify(actual)), MB de fotos
-    // copiadas en cada guardado). Copy-on-write contra `anterior`:
-    // - Sección/subárbol intacto respecto a anterior: se reutiliza el
-    //   nodo de anterior (ya desacoplado de los datos vivos; la
-    //   siguiente vez la comparación es por referencia, O(1)).
-    // - Nodo cambiado: copia superficial y recursión; solo se copia
-    //   la ruta del cambio. Las cadenas nunca se copian.
-    // - Nodo sin pareja en anterior: clon estructural (desacopla de
-    //   los datos vivos que _serializarDatos referencia).
-    // - Si anterior y actual comparten la MISMA referencia (dato vivo
-    //   en ambos), no se reutiliza: se copia la estructura, porque
-    //   reutilizarla dejaría la salida atada a mutaciones en vivo y
-    //   el próximo `anterior` cambiaría solo, ocultando cambios.
-    // Los nodos reutilizados de anterior se marcan en `compartidos`:
-    // sellar/recorrer nunca los mutan, los sustituyen por una copia
-    // superficial antes de tocarlos (ver asegurarPropio en cadena:
-    // cada nivel devuelve su nodo, copiado si hizo falta, y el padre
-    // lo reasigna copiándose a su vez si era compartido).
-    function construirSalida(anterior, actual, path, cow) {
-        if (actual === null || typeof actual !== 'object') {
-            return (typeof actual === 'number' && !isFinite(actual))
-                ? null : actual;
-        }
-        if (!Array.isArray(actual) && typeof actual.toJSON === 'function') {
-            return construirSalida(undefined, actual.toJSON(), path, cow);
-        }
-        if (anterior && typeof anterior === 'object' &&
-            anterior !== actual &&
-            Array.isArray(anterior) === Array.isArray(actual) &&
-            !cow.reutilizados.has(anterior) &&
-            igualesEstricto(anterior, actual)) {
-            cow.reutilizados.add(anterior);
-            cow.compartidos.add(anterior);
-            return anterior;
-        }
-        var i, k, x;
-        if (Array.isArray(actual)) {
-            var salidaArr = new Array(actual.length);
-            var antArr = Array.isArray(anterior) ? anterior : null;
-            var parejas = null;
-            if (antArr && (esArrayEntidades(antArr) ||
-                esArrayEntidades(actual))) {
-                // Pareja por identidad (cola por id para duplicados):
-                // una entidad intacta se reutiliza aunque cambie de
-                // posición o cambien sus vecinas.
-                var colas = {};
-                antArr.forEach(function (item) {
-                    if (!esObjeto(item)) return;
-                    var id = identidad(path, item, cow.cache);
-                    (colas[id] = colas[id] || []).push(item);
-                });
-                parejas = actual.map(function (item) {
-                    if (!esObjeto(item)) return undefined;
-                    var cola = colas[identidad(path, item, cow.cache)];
-                    return cola && cola.length ? cola.shift() : undefined;
-                });
-            }
-            for (i = 0; i < actual.length; i++) {
-                x = actual[i];
-                salidaArr[i] = (x === undefined ||
-                    typeof x === 'function' || typeof x === 'symbol')
-                    ? null
-                    : construirSalida(
-                        parejas ? parejas[i]
-                            : (antArr ? antArr[i] : undefined),
-                        x, path, cow);
-            }
-            return salidaArr;
-        }
-        var salidaObj = {};
-        var antObj = (anterior && typeof anterior === 'object' &&
-            !Array.isArray(anterior)) ? anterior : null;
-        Object.keys(actual).forEach(function (clave) {
-            x = actual[clave];
-            if (x === undefined || typeof x === 'function' ||
-                typeof x === 'symbol') return;
-            salidaObj[clave] = construirSalida(
-                antObj ? antObj[clave] : undefined, x,
-                path ? path + '.' + clave : clave, cow);
-        });
-        return salidaObj;
-    }
-
     function prepararParaGuardar(anterior, actual, ahora) {
         ahora = ahora || Date.now();
         if (!esObjeto(actual)) return actual;
-        var cow = {
-            cache: nuevaCacheIdentidad(),
-            compartidos: new Set(),
-            reutilizados: new Set()
-        };
-        // Raíz siempre nueva (se le escribe la meta); cada sección
-        // pasa por el copy-on-write contra anterior.
-        var salida = {};
-        Object.keys(actual).forEach(function (k) {
-            var x = actual[k];
-            if (x === undefined || typeof x === 'function' ||
-                typeof x === 'symbol') return;
-            salida[k] = k === META_KEY ? x : construirSalida(
-                esObjeto(anterior) ? anterior[k] : undefined, x, k, cow);
-        });
+        var salida = clon(actual);
         var borrados = fusionarBorrados(anterior || {}, salida);
         // Entidad presente pese a su tombstone en la propia copia:
         // recreada (o deshecho el borrado) en esta superficie.
-        // Sellarla ahora para que sobreviva a la fusión. Sin
-        // tombstones no hay nada que recorrer (caso normal: se
-        // ahorra el recorrido entero); con tombstones solo se baja
-        // por las rutas que pueden contenerlos.
-        var pathsTomb = Object.keys(borrados).filter(function (p) {
-            return borrados[p] && Object.keys(borrados[p]).length > 0;
-        });
-        if (pathsTomb.length) {
-            var hayTombEn = function (path) {
-                return pathsTomb.some(function (t) {
-                    return t === path || t.indexOf(path + '.') === 0;
-                });
-            };
-            var hayTombDebajo = function (path) {
-                return pathsTomb.some(function (t) {
-                    return t.indexOf(path + '.') === 0;
-                });
-            };
-            var recorrer = function (valor, path) {
-                if (Array.isArray(valor)) {
-                    var salidaArr = valor;
-                    var propioArr = function () {
-                        if (cow.compartidos.has(salidaArr)) {
-                            salidaArr = salidaArr.slice();
-                        }
-                        return salidaArr;
-                    };
-                    if (esArrayEntidades(valor) && borrados[path]) {
-                        valor.forEach(function (item, idx) {
-                            var id = identidad(path, item, cow.cache);
-                            var tomb = tiempo(borrados[path][id]);
-                            if (tomb && tiempo(item.updatedAt) <= tomb) {
-                                var arr = propioArr();
-                                var copia = arr[idx];
-                                if (cow.compartidos.has(copia)) {
-                                    copia = Object.assign({}, copia);
-                                }
-                                copia.updatedAt = ahora;
-                                arr[idx] = copia;
-                                delete borrados[path][id];
-                            }
-                        });
-                    }
-                    if (hayTombDebajo(path)) {
-                        for (var i = 0; i < salidaArr.length; i++) {
-                            var antes = salidaArr[i];
-                            var despues = recorrer(antes, path);
-                            if (despues !== antes) propioArr()[i] = despues;
-                        }
-                    }
-                    return salidaArr;
-                }
-                if (esObjeto(valor)) {
-                    var salidaObj = valor;
-                    Object.keys(valor).forEach(function (k) {
-                        if (path === '' && k === META_KEY) return;
-                        var hijoPath = path ? path + '.' + k : k;
-                        if (!hayTombEn(hijoPath)) return;
-                        var antes = valor[k];
-                        var despues = recorrer(antes, hijoPath);
-                        if (despues !== antes) {
-                            if (cow.compartidos.has(salidaObj)) {
-                                salidaObj = Object.assign({}, salidaObj);
-                            }
-                            salidaObj[k] = despues;
+        // Sellarla ahora para que sobreviva a la fusión.
+        (function recorrer(valor, path) {
+            if (Array.isArray(valor)) {
+                if (esArrayEntidades(valor)) {
+                    valor.forEach(function (item) {
+                        var id = identidad(path, item);
+                        var tomb = borrados[path] && tiempo(borrados[path][id]);
+                        if (tomb && tiempo(item.updatedAt) <= tomb) {
+                            item.updatedAt = ahora;
+                            delete borrados[path][id];
                         }
                     });
-                    return salidaObj;
                 }
-                return valor;
-            };
-            salida = recorrer(salida, '');
-        }
+                valor.forEach(function (v) { recorrer(v, path); });
+            } else if (esObjeto(valor)) {
+                Object.keys(valor).forEach(function (k) {
+                    if (path === '' && k === META_KEY) return;
+                    recorrer(valor[k], path ? path + '.' + k : k);
+                });
+            }
+        })(salida, '');
         if (esObjeto(anterior)) {
-            salida = sellarCambios(anterior, salida, '', ahora, borrados, cow);
+            sellarCambios(anterior, salida, '', ahora, borrados);
         }
         if (esObjeto(salida.agendaData)) {
             var tombCartera = borrados['agendaData.cartera'] || {};
-            var listaActual = Array.isArray(salida.agendaData.carteraBorradas)
-                ? salida.agendaData.carteraBorradas : null;
+            var lista = Array.isArray(salida.agendaData.carteraBorradas)
+                ? salida.agendaData.carteraBorradas.slice() : [];
             var conocidos = {};
-            (listaActual || []).forEach(function (t) {
+            lista.forEach(function (t) {
                 if (t && t.id != null) conocidos[String(t.id)] = true;
             });
-            var faltan = Object.keys(tombCartera).filter(function (id) {
-                return id.indexOf('id:') === 0 && !conocidos[id.slice(3)];
-            });
-            if (faltan.length || !listaActual) {
-                var agenda = salida.agendaData;
-                if (cow.compartidos.has(agenda)) {
-                    agenda = Object.assign({}, agenda);
-                    salida.agendaData = agenda;
+            Object.keys(tombCartera).forEach(function (id) {
+                if (id.indexOf('id:') === 0 && !conocidos[id.slice(3)]) {
+                    lista.push({ id: id.slice(3), borradaEn: tombCartera[id] });
                 }
-                agenda.carteraBorradas = (listaActual || []).slice()
-                    .concat(faltan.map(function (id) {
-                        return { id: id.slice(3), borradaEn: tombCartera[id] };
-                    }));
-            }
+            });
+            salida.agendaData.carteraBorradas = lista;
         }
         salida[META_KEY] = { version: 1, borrados: borrados };
         return salida;
     }
-    // Devuelve `actual` o una copia superficial suya si hubo que
-    // sellar algo dentro y era un nodo compartido con anterior.
-    function sellarCambios(anterior, actual, path, ahora, borrados, cow) {
+    function sellarCambios(anterior, actual, path, ahora, borrados) {
         if (Array.isArray(anterior) && Array.isArray(actual)) {
             if (!(esArrayEntidades(anterior) || esArrayEntidades(actual))) {
                 // Primitivos borrados: tombstone por valor.
                 var presentes = {};
                 actual.forEach(function (v) {
-                    var k = clavePrimitivo(v);
+                    var k = typeof v + ':' + String(v && v.length > 200
+                        ? huellaTexto(String(v)) : v);
                     presentes[k] = (presentes[k] || 0) + 1;
                 });
                 anterior.forEach(function (v) {
-                    var k = clavePrimitivo(v);
+                    var k = typeof v + ':' + String(v && v.length > 200
+                        ? huellaTexto(String(v)) : v);
                     if (presentes[k] > 0) { presentes[k] -= 1; return; }
                     if (!borrados[path]) borrados[path] = {};
                     if (!borrados[path][k]) borrados[path][k] = ahora;
                 });
-                return actual;
+                return;
             }
-            var salidaArr = actual;
-            var propioArr = function () {
-                if (cow.compartidos.has(salidaArr)) {
-                    salidaArr = salidaArr.slice();
-                }
-                return salidaArr;
-            };
-            var mAnt = mapaEntidades(path, anterior, cow.cache);
-            var mAct = mapaEntidades(path, actual, cow.cache);
+            var mAnt = mapaEntidades(path, anterior);
+            var mAct = mapaEntidades(path, actual);
             mAnt.orden.forEach(function (id) {
                 if (!mAct.mapa[id]) {
                     if (!borrados[path]) borrados[path] = {};
                     if (!borrados[path][id]) borrados[path][id] = ahora;
                 }
             });
-            actual.forEach(function (item, idx) {
+            actual.forEach(function (item) {
                 if (!esObjeto(item)) return;
-                var id = identidad(path, item, cow.cache);
+                var id = identidad(path, item);
                 // localizar su pareja con la misma regla de duplicados
                 var pareja = mAnt.mapa[id];
                 if (!pareja) {
-                    var arrNuevo = propioArr();
-                    var nuevo = arrNuevo[idx];
-                    if (cow.compartidos.has(nuevo)) {
-                        nuevo = Object.assign({}, nuevo);
-                        arrNuevo[idx] = nuevo;
-                    }
-                    nuevo.updatedAt = Math.max(tiempo(nuevo.updatedAt), ahora);
+                    item.updatedAt = Math.max(tiempo(item.updatedAt), ahora);
                     if (borrados[path]) delete borrados[path][id];
                 } else if (!igualesSinUpdatedAt(pareja, item)) {
-                    var arr = propioArr();
-                    var copia = arr[idx];
-                    if (cow.compartidos.has(copia)) {
-                        copia = Object.assign({}, copia);
-                        arr[idx] = copia;
-                    }
-                    copia.updatedAt = Math.max(tiempo(copia.updatedAt), ahora);
-                    var sellado = sellarCambios(pareja, copia,
-                        path + '[' + id + ']', ahora, borrados, cow);
-                    if (sellado !== copia) propioArr()[idx] = sellado;
+                    item.updatedAt = Math.max(tiempo(item.updatedAt), ahora);
+                    sellarCambios(pareja, item, path + '[' + id + ']', ahora, borrados);
                 }
             });
-            return salidaArr;
+            return;
         }
         if (esObjeto(anterior) && esObjeto(actual)) {
-            var salidaObj = actual;
             Object.keys(anterior).forEach(function (k) {
                 if (path === '' && (k === META_KEY || k === 'fecha')) return;
                 if (!(k in actual)) {
@@ -1260,30 +832,27 @@
             Object.keys(actual).forEach(function (k) {
                 if (path === '' && (k === META_KEY || k === 'fecha')) return;
                 if (k in anterior) {
-                    var antes = actual[k];
-                    var despues = sellarCambios(anterior[k], antes,
-                        path ? path + '.' + k : k, ahora, borrados, cow);
-                    if (despues !== antes) {
-                        if (cow.compartidos.has(salidaObj)) {
-                            salidaObj = Object.assign({}, salidaObj);
-                        }
-                        salidaObj[k] = despues;
-                    }
+                    sellarCambios(anterior[k], actual[k],
+                        path ? path + '.' + k : k, ahora, borrados);
                 }
             });
-            return salidaObj;
         }
-        return actual;
     }
     function igualesSinUpdatedAt(a, b) {
-        if (a === b) return true;
         if (!esObjeto(a) || !esObjeto(b)) return iguales(a, b);
-        return igualesRec(a, b, true, 1);
+        var ca = {}, cb = {};
+        Object.keys(a).forEach(function (k) {
+            if (k !== 'updatedAt') ca[k] = a[k];
+        });
+        Object.keys(b).forEach(function (k) {
+            if (k !== 'updatedAt') cb[k] = b[k];
+        });
+        return iguales(ca, cb);
     }
 
     // Reglas que un motor genérico no puede ver: referencias por
     // índice, movimientos entre colecciones y derivados.
-    function postProcesar(base, local, remoto, fusionado, preferida, borrados, ahora, cache) {
+    function postProcesar(base, local, remoto, fusionado, preferida, borrados, ahora) {
         var fin = fusionado.finanzasData;
         // Programado ya ejecutado (existe su operación) no resucita:
         // resucitarlo sería doble cargo.
@@ -1334,10 +903,10 @@
                 if (!Array.isArray(archivadas) || !Array.isArray(activas)) return;
                 var idsArch = {};
                 archivadas.forEach(function (item) {
-                    idsArch[identidad(listas[listaId], item, cache)] = true;
+                    idsArch[identidad(listas[listaId], item)] = true;
                 });
                 fusionado[listas[listaId]] = activas.filter(function (item) {
-                    return !idsArch[identidad(listas[listaId], item, cache)];
+                    return !idsArch[identidad(listas[listaId], item)];
                 });
             });
         }
@@ -1430,8 +999,6 @@
         corregirSaldos: corregirSaldos,
         identidad: identidad,
         difiere: difiere,
-        difiereContenido: difiereContenido,
-        clonar: clon,
         iguales: iguales
     };
     root._snapshotFusion = api;

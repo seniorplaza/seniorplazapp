@@ -173,33 +173,8 @@
         cargando: false,
         generacion: 0,
         ajustesAbiertos: false,
-        pendientePintar: false,
         modo: (function () { try { return localStorage.getItem('invTR:modo') === 'velas' ? 'velas' : 'linea'; } catch (e) { return 'linea'; } })()
     };
-
-    // Fluidez: el poll de 30 s (red + repintado SVG + calculate) solo
-    // corre con Mis Activos activa y el documento visible. Al entrar
-    // en la sección se refresca al momento en vez de esperar al poll.
-    var ultimoRefrescoEntrada = 0;
-    var misActivosEstabaActiva = false;
-    function seccionMisActivosActiva() {
-        var sec = document.getElementById('mis-activos');
-        return !!(sec && sec.classList && sec.classList.contains('active'));
-    }
-    function inversionesVisibles() {
-        return document.visibilityState === 'visible' &&
-            seccionMisActivosActiva();
-    }
-    function refrescarAlEntrar() {
-        if (!inversionesVisibles()) return;
-        pintar();
-        // Entradas seguidas (showTab + observador de clase + sync) no
-        // duplican la consulta: si el dato tiene <5 s ya es inmediato.
-        var ahora = Date.now();
-        if (ahora - ultimoRefrescoEntrada < 5000) return;
-        ultimoRefrescoEntrada = ahora;
-        actualizarPrecios();
-    }
 
     function tarjetas() {
         return Array.from(document.querySelectorAll('#listaInversiones .card-input-group'));
@@ -380,8 +355,7 @@
             if (oks.some(Boolean)) { estado.actualizado = Date.now(); estado.error = ''; }
             else estado.error = 'Sin conexión con Lang & Schwarz · último dato conocido';
             aplicarValores();
-            if (seccionMisActivosActiva()) pintar();
-            else estado.pendientePintar = true;
+            pintar();
             return oks.some(Boolean);
         });
     }
@@ -597,13 +571,6 @@
 
     function pintar() {
         if (!window._sesionConfirmada) return;
-        // Panel en sección no activa: no reconstruir el SVG; se pinta
-        // al entrar (refrescarAlEntrar/showTab).
-        if (!seccionMisActivosActiva()) {
-            estado.pendientePintar = true;
-            return;
-        }
-        estado.pendientePintar = false;
         var el = panel();
         if (!el) return;
         var v = vistaActual();
@@ -864,71 +831,19 @@
         });
         aplicarValores();
         pintar();
-        misActivosEstabaActiva = seccionMisActivosActiva();
-        setTimeout(function () {
-            if (inversionesVisibles()) actualizarPrecios();
-        }, 600);
-        // Poll solo visible: fuera de Mis Activos no hay red ni repintado.
+        setTimeout(actualizarPrecios, 600);
         setInterval(function () {
-            if (inversionesVisibles()) actualizarPrecios();
+            if (document.visibilityState === 'visible') actualizarPrecios();
         }, POLL_MS);
         document.addEventListener('visibilitychange', function () {
-            if (inversionesVisibles() &&
-                Date.now() - estado.actualizado > POLL_MS) {
+            if (document.visibilityState === 'visible' && Date.now() - estado.actualizado > POLL_MS) {
                 actualizarPrecios();
             }
         });
-        // Entrada en Mis Activos: refresco inmediato. Hook sobre el
-        // showTab existente (otros módulos ya lo envuelven igual) y
-        // observador de clase como respaldo si la activación no pasa
-        // por showTab; refrescarAlEntrar deduplica ambos.
-        if (typeof window.showTab === 'function' &&
-            !window.showTab.__invTRHook) {
-            var showTabOriginal = window.showTab;
-            var showTabConInversiones = function (id, button, origen) {
-                var resultado = showTabOriginal.apply(this, arguments);
-                var destino = id;
-                if (window._seccionOculta && window._seccionOculta(id)) {
-                    destino = window._tabVisible
-                        ? window._tabVisible(id) : destino;
-                }
-                if (destino === 'mis-activos') refrescarAlEntrar();
-                misActivosEstabaActiva = seccionMisActivosActiva();
-                return resultado;
-            };
-            showTabConInversiones.__invTRHook = true;
-            window.showTab = showTabConInversiones;
-        }
-        var seccion = document.getElementById('mis-activos');
-        if (seccion && typeof MutationObserver === 'function') {
-            new MutationObserver(function () {
-                var activa = seccionMisActivosActiva();
-                if (activa && !misActivosEstabaActiva) refrescarAlEntrar();
-                misActivosEstabaActiva = activa;
-            }).observe(seccion, {
-                attributes: true, attributeFilter: ['class']
-            });
-        }
-        // Tras una recepción sync con la sección visible, repintar con
-        // las tarjetas nuevas y refrescar sin esperar al poll.
-        document.addEventListener(
-            'seniorplazapp:datos-sync-aplicados', function () {
-                if (inversionesVisibles()) refrescarAlEntrar();
-                else estado.pendientePintar = true;
-            });
         var timer = null;
         new MutationObserver(function () {
             clearTimeout(timer);
-            timer = setTimeout(function () {
-                if (!seccionMisActivosActiva()) {
-                    estado.pendientePintar = true;
-                    return;
-                }
-                pintar();
-                if (document.visibilityState === 'visible') {
-                    actualizarPrecios();
-                }
-            }, 800);
+            timer = setTimeout(function () { pintar(); actualizarPrecios(); }, 800);
         }).observe(lista, { childList: true });
     }
 
@@ -940,8 +855,6 @@
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
         dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica,
-        svgGrafica: svgGrafica, svgVelas: svgVelas,
-        visibles: inversionesVisibles, refrescarAlEntrar: refrescarAlEntrar,
-        pintar: pintar
+        svgGrafica: svgGrafica, svgVelas: svgVelas
     };
 })();
