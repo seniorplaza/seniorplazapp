@@ -218,9 +218,7 @@
                 return cachePartesDescargadas.get(parte.path) || {};
             }
             if (parte.inl) {
-                var inline = await llamadaConReintentosRed(
-                    function () { return fetchInlinePartes('agendaData'); }, 3);
-                var valor = await valorDesdeInline(parte, 'agendaData', inline);
+                var valor = await obtenerValorInline(parte, 'agendaData', null);
                 if (valor !== undefined) return valor || {};
             }
             return (await descargarParte(parte, 'agendaData')) || {};
@@ -1555,6 +1553,24 @@
     // al leer la copia anterior".
     async function fetchRemoteSnapshotRow(opciones) {
         if (!activeUser) return null;
+        // Lectura inicial ligera: manifiesto por operador JSON sin
+        // bajar snapshot entero ni __sp_inline_v1 completo. Las
+        // partes/trozos inline se piden despues uno a uno por
+        // PostgREST. Solo el formato antiguo (sin manifiesto)
+        // necesita bajar la fila completa.
+        var metaLigera = await fetchRemoteMetaRow();
+        if (!metaLigera) return null;
+        if (metaLigera.manifiesto && metaLigera.manifiesto.parts) {
+            var filaLigera = {
+                user_id: activeUser.id,
+                snapshot: { __sp_parts_v1: metaLigera.manifiesto },
+                snapshot_hash: metaLigera.snapshot_hash,
+                updated_at: metaLigera.updated_at,
+                updated_by: metaLigera.updated_by
+            };
+            if (opciones && opciones.sinResolver) return filaLigera;
+            return resolverSnapshotFila(filaLigera);
+        }
         var fila = await llamadaConReintentosRed(async function () {
             var sesion = await sesionLista();
             if (!sesion || !sesion.access_token) {
@@ -1691,25 +1707,35 @@
     // snapshot.__sp_inline_v1 como gzip en base64, y el receptor las
     // lee con un select JSON ligero sin tocar Storage. Storage sigue
     // siendo la copia de las partes grandes y del historial.
-    const INLINE_MAX_GZ = 524288;       // 512 KB gzip por parte (agendaData 411 KB cabe inline)
-    // Sin presupuesto global excluyente: con 960 KB quedo fuera
-    // cuentas y con 1,75 MB quedo fuera gastos, porque el total real
-    // de partes supera cualquier estimacion. Toda parte que quepa
-    // por el limite por parte viaja inline en la fila; el receptor
-    // la pide parte a parte por PostgREST, sin bajar el inline
-    // entero ni depender de Storage.
+    const INLINE_MAX_GZ = 524288;       // 512 KB gzip: inl=1 en un solo string
+    const INLINE_TROZO_GZ = 262144;     // 256 KB gzip por trozo inl=2
+    // Sin presupuesto global ni limite por parte excluyente: con
+    // 960 KB quedo fuera cuentas, con 1,75 MB gastos y con el
+    // limite por parte archivados (1332 KB). Toda parte viaja
+    // inline en la fila: <=512 KB como inl=1 y mayor troceada
+    // en claves planas clave__0, clave__1... con inl=2 e
+    // inlChunks=n. El receptor pide parte/trozo a trozo por
+    // PostgREST, sin bajar el inline entero ni tocar Storage.
+    function parteInlineCompleta(parte) {
+        if (!parte) return false;
+        if (parte.inl === 1) return true;
+        if (parte.inl === 2 && parte.inlChunks > 0) {
+            if (!parte.gz) return true;
+            return parte.inlChunks >=
+                Math.ceil(parte.gz / INLINE_TROZO_GZ);
+        }
+        return false;
+    }
     function manifiestoInlineCompleto(manifiesto) {
         if (!manifiesto || !manifiesto.parts) return false;
         return Object.keys(manifiesto.parts).every(function (clave) {
-            var parte = manifiesto.parts[clave] || {};
-            return !!parte.inl || (parte.gz && parte.gz > INLINE_MAX_GZ);
+            return parteInlineCompleta(manifiesto.parts[clave]);
         });
     }
     function infoInlineCompleta(info) {
         if (!info || !info.parts) return false;
         return Object.keys(info.parts).every(function (clave) {
-            var parte = info.parts[clave] || {};
-            return !!parte.inl || (parte.gz && parte.gz > INLINE_MAX_GZ);
+            return parteInlineCompleta(info.parts[clave]);
         });
     }
     function bytesABase64(bytes) {
@@ -1924,16 +1950,11 @@
             var inlineEnFila = fila.snapshot.__sp_inline_v1 || null;
             for (var ci = 0; ci < conInline.length; ci++) {
                 var ck = conInline[ci];
-                var inlineParte = inlineEnFila && inlineEnFila[ck]
-                    ? inlineEnFila[ck]
-                    : await llamadaConReintentosRed(
-                        (function (claveInline) {
-                            return function () {
-                                return fetchInlinePartes(claveInline);
-                            };
-                        })(ck), 3);
-                var valorInline = await valorDesdeInline(
-                    parts[ck], ck, inlineParte);
+                // inl=2: trozo a trozo secuencial; trozo ausente o
+                // corrupto lanza y la recepcion aborta/reintenta
+                // sin aplicar parcial ni caer a Storage.
+                var valorInline = await obtenerValorInline(
+                    parts[ck], ck, inlineEnFila);
                 if (valorInline !== undefined) {
                     snapshot[ck] = valorInline;
                 }
@@ -1967,11 +1988,11 @@
             _contentCount: manifiesto.contentCount
         });
     }
-    // Todas las partes que quepan por el limite por parte viajan
-    // inline en la fila, sin presupuesto global que deje alguna
-    // fuera (cuentas quedo fuera con 960 KB y gastos con 1,75 MB).
-    // Marca parte.inl=1 en el manifiesto para que el receptor las
-    // pida parte a parte por PostgREST sin tocar Storage.
+    // Todas las partes viajan inline en la fila, sin presupuesto
+    // global ni limite por parte que deje alguna fuera (cuentas
+    // con 960 KB, gastos con 1,75 MB, archivados 1332 KB con el
+    // limite por parte). <=512 KB inl=1; mayor inl=2 troceada
+    // en <=256 KB por trozo para pedirla por PostgREST.
     async function construirInline(cloudSnapshot, info, cambiadas) {
         var claves = Object.keys(info.parts);
         var candidatas = [];
@@ -1980,26 +2001,22 @@
             var clave = claves[i];
             var parte = info.parts[clave];
             delete parte.inl;
+            delete parte.inlChunks;
             var cambiada = (cambiadas || []).indexOf(clave) !== -1;
             var b64Cache = cacheInlineB64.get(parte.h);
             if (b64Cache && !parte._gzBytes) {
-                var gzCacheLength = Math.floor(b64Cache.length * 3 / 4);
-                if (gzCacheLength <= INLINE_MAX_GZ) {
-                    candidatas.push({ clave: clave, b64: b64Cache,
-                        gzLength: gzCacheLength,
-                        cambiada: cambiada });
-                }
+                var gzCache = base64ABytes(b64Cache);
+                candidatas.push({ clave: clave, gz: gzCache,
+                    gzLength: gzCache.length,
+                    cambiada: cambiada });
                 continue;
             }
             var gz = parte._gzBytes || null;
             if (gz) {
-                if (gz.length <= INLINE_MAX_GZ) {
-                    candidatas.push({ clave: clave, gz: gz,
-                        gzLength: gz.length, cambiada: cambiada });
-                }
+                candidatas.push({ clave: clave, gz: gz,
+                    gzLength: gz.length, cambiada: cambiada });
                 continue;
             }
-            if (parte.gz && parte.gz > INLINE_MAX_GZ) continue;
             porComprimir.push({ clave: clave, cambiada: cambiada });
         }
         // Gzip de las partes sin cache en paralelo (antes en serie:
@@ -2018,7 +2035,6 @@
                 } catch (e) { gzPendiente = null; }
                 if (!gzPendiente) continue;
                 partePendiente.gz = gzPendiente.length;
-                if (gzPendiente.length > INLINE_MAX_GZ) continue;
                 candidatas.push({ clave: pendiente.clave, gz: gzPendiente,
                     gzLength: gzPendiente.length,
                     cambiada: pendiente.cambiada });
@@ -2047,10 +2063,23 @@
         });
         var inline = {};
         candidatas.forEach(function (c) {
-            var b64 = c.b64 || bytesABase64(c.gz);
-            recordarInlineB64(info.parts[c.clave].h, b64);
-            inline[c.clave] = b64;
-            info.parts[c.clave].inl = 1;
+            var parteCandidata = info.parts[c.clave];
+            parteCandidata.gz = c.gz.length;
+            recordarInlineB64(parteCandidata.h, bytesABase64(c.gz));
+            if (c.gz.length <= INLINE_MAX_GZ) {
+                inline[c.clave] = bytesABase64(c.gz);
+                parteCandidata.inl = 1;
+                delete parteCandidata.inlChunks;
+            } else {
+                var trozos = Math.ceil(c.gz.length / INLINE_TROZO_GZ);
+                for (var ti = 0; ti < trozos; ti++) {
+                    inline[c.clave + '__' + ti] = bytesABase64(
+                        c.gz.subarray(ti * INLINE_TROZO_GZ,
+                            (ti + 1) * INLINE_TROZO_GZ));
+                }
+                parteCandidata.inl = 2;
+                parteCandidata.inlChunks = trozos;
+            }
         });
         claves.forEach(function (k) { delete info.parts[k]._gzBytes; });
         return inline;
@@ -2122,6 +2151,86 @@
         cachePartesDescargadas.set(parte.path, valor);
         recordarInlineB64(parte.h, b64);
         return valor;
+    }
+    async function valorDesdeInlineTroceado(parte, clave, trozosB64) {
+        var total = parte.inlChunks || 0;
+        if (!total || !Array.isArray(trozosB64) ||
+            trozosB64.length !== total) {
+            throw new Error('Faltan trozos inline de ' + clave +
+                '; recepcion abortada sin aplicar nada');
+        }
+        var partesBytes = [];
+        var longitud = 0;
+        for (var i = 0; i < total; i++) {
+            if (typeof trozosB64[i] !== 'string' || !trozosB64[i]) {
+                throw new Error('Falta el trozo ' + i + ' de ' + clave +
+                    '; recepcion abortada sin aplicar nada');
+            }
+            var bytesTrozo = base64ABytes(trozosB64[i]);
+            if (bytesTrozo.length > INLINE_TROZO_GZ) {
+                throw new Error('Trozo inline demasiado grande en ' +
+                    clave + '; recepcion abortada');
+            }
+            partesBytes.push(bytesTrozo);
+            longitud += bytesTrozo.length;
+        }
+        if (parte.gz && longitud !== parte.gz) {
+            throw new Error('Longitud inline troceada no coincide en ' +
+                clave + '; recepcion abortada sin aplicar nada');
+        }
+        var bytes = new Uint8Array(longitud);
+        var desplazamiento = 0;
+        partesBytes.forEach(function (b) {
+            bytes.set(b, desplazamiento);
+            desplazamiento += b.length;
+        });
+        etapaSync = 'recibir la parte ' + clave + ' en la fila';
+        var texto;
+        try {
+            texto = await descomprimirBytes(bytes);
+        } catch (e) {
+            throw new Error('Parte inline troceada corrupta: ' + clave);
+        }
+        var hash = await sha256HexFromText(texto);
+        if (parte.h && hash !== parte.h) {
+            throw new Error('Parte inline troceada corrupta (hash): ' +
+                clave);
+        }
+        var valor = JSON.parse(texto);
+        cachePartesDescargadas.set(parte.path, valor);
+        recordarInlineB64(parte.h, bytesABase64(bytes));
+        return valor;
+    }
+    // Valor inline de una parte: inl=1 un string; inl=2 trozos
+    // clave__0... pedidos secuencialmente por PostgREST con
+    // reintentos. Trozo ausente/corrupto lanza (aborta y
+    // reintenta la recepcion); nunca cae en silencio a Storage.
+    async function obtenerValorInline(parte, clave, inlineEnFila) {
+        if (parte && parte.inl === 2) {
+            var trozos = [];
+            var totalTrozos = parte.inlChunks || 0;
+            for (var i = 0; i < totalTrozos; i++) {
+                var claveTrozo = clave + '__' + i;
+                var b64Trozo = inlineEnFila &&
+                    typeof inlineEnFila[claveTrozo] === 'string'
+                    ? inlineEnFila[claveTrozo]
+                    : await llamadaConReintentosRed(
+                        (function (ct) {
+                            return function () {
+                                return fetchInlinePartes(ct);
+                            };
+                        })(claveTrozo), 3);
+                trozos.push(b64Trozo);
+            }
+            return valorDesdeInlineTroceado(parte, clave, trozos);
+        }
+        var inlineParte = inlineEnFila &&
+            typeof inlineEnFila[clave] === 'string'
+            ? inlineEnFila[clave]
+            : await llamadaConReintentosRed(function () {
+                return fetchInlinePartes(clave);
+            }, 3);
+        return valorDesdeInline(parte, clave, inlineParte);
     }
     async function limpiarPartesAntiguas(info) {
         // Poda best-effort en segundo plano: objetos que ya no estan
