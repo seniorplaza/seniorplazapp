@@ -214,10 +214,13 @@
         window._filtroOp = { cuentas: null, categorias: null, tipos: null, etiquetas: null, nota: '' };
         const notaInput = document.getElementById('filtro-op-nota-input');
         if (notaInput) notaInput.value = '';
-        _renderFiltroOp();
-        renderHistorialOperaciones();
-        _actualizarBadgeFiltro();
-        cerrarModalFiltroOp();
+        // Cerrar primero (como Aplicar) y sin reconstruir el modal: se
+        // regenera al abrir. El render se difiere para que el cierre se
+        // pinte antes de pintar la lista completa sin filtrar.
+        try { cerrarModalFiltroOp(); } finally { _actualizarBadgeFiltro(); }
+        requestAnimationFrame(() => {
+            try { renderHistorialOperaciones(); } catch(e) { console.warn('renderHistorialOperaciones', e); }
+        });
     };
     function _actualizarBadgeFiltro() {
         const f = window._filtroOp;

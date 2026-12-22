@@ -3212,7 +3212,8 @@
     window._estDetalleAbierto = null;
 
     function fmtFinanza(n) {
-        return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        const _n = Number(n);
+        return (isFinite(_n) ? _n : 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     }
 
     function filtrarOperacionesPorPeriodo(ops, filtro, desdeId, hastaId) {
@@ -3662,8 +3663,11 @@
         return c ? c.nombre : ('Cuenta ' + (op.destAccountId + 1));
     }
 
-    function renderHistorialOperaciones() {
+    var _opLimiteVisible = 150;
+    var _OP_BLOQUE = 150;
+    function renderHistorialOperaciones(opciones) {
         if (!window.finanzasData) return;
+        if (!opciones || !opciones.verMas) _opLimiteVisible = _OP_BLOQUE;
         if (typeof _ejecutarProgramadosVencidos === 'function') _ejecutarProgramadosVencidos();
         var _allOps = [...window.finanzasData.operaciones].sort((a,b) => new Date(b.date)-new Date(a.date));
         var ops = filtrarOperacionesPorPeriodo(_allOps, window._opFiltro, 'op-fecha-desde', 'op-fecha-hasta');
@@ -3695,8 +3699,17 @@
         }
 
         container.innerHTML = '';
-        const grupos = {};
+        const _itemsVisibles = allItems.slice(0, _opLimiteVisible);
+        const _balPorDia = {};
         allItems.forEach(op => {
+            if (op._isProgramado) return;
+            const _k = new Date(op.date).toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+            const _amt = Number(op.amount) || 0;
+            _balPorDia[_k] = (_balPorDia[_k] || 0) + (op.type === 'INCOME' ? _amt : op.type === 'EXPENSE' ? -_amt : 0);
+        });
+        const _frag = document.createDocumentFragment();
+        const grupos = {};
+        _itemsVisibles.forEach(op => {
             const d = new Date(op.date);
             const key = d.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
             if (!grupos[key]) grupos[key] = { fechaDate: d, items: [] };
@@ -3713,12 +3726,7 @@
 
         Object.entries(grupos).forEach(([fecha, grupo]) => {
             const items = grupo.items;
-            const _balDia = items.reduce((acc, op) => {
-                if (op._isProgramado) return acc;
-                if (op.type === 'INCOME') return acc + op.amount;
-                if (op.type === 'EXPENSE') return acc - op.amount;
-                return acc;
-            }, 0);
+            const _balDia = _balPorDia[fecha] || 0;
             const _balColor = _balDia > 0 ? '#10b981' : _balDia < 0 ? '#ef4444' : '#475569';
             const _balStr = (_balDia > 0 ? '+' : _balDia < 0 ? '-' : '') + fmtFinanza(Math.abs(_balDia));
 
@@ -3726,7 +3734,7 @@
             hdr.className = 'op-date-header';
             hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;';
             hdr.innerHTML = `<span style="white-space:nowrap;min-width:0;">${_opFechaHeader(fecha, grupo.fechaDate)}</span><span style="color:${_balColor};font-size:13px;font-weight:700;font-family:inherit;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;flex-shrink:0;margin-left:auto;">${_balStr}</span>`;
-            container.appendChild(hdr);
+            _frag.appendChild(hdr);
 
             items.forEach(op => {
                 if (op._isProgramado) {
@@ -3759,7 +3767,7 @@
                             <div style="color:#475569;font-size:15px;font-weight:800;flex-shrink:0;">${pSigno}${fmtFinanza(op.amount)}</div>
                         </div>
                     `;
-                    container.appendChild(pRow);
+                    _frag.appendChild(pRow);
                     return;
                 }
                 const cat = window.finanzasData.categorias.find(c => c.id === op.categoryId) || {};
@@ -3952,9 +3960,25 @@
                         `;
                     }
                 }
-                container.appendChild(row);
+                _frag.appendChild(row);
             });
         });
+        if (allItems.length > _itemsVisibles.length) {
+            const _restan = allItems.length - _itemsVisibles.length;
+            const _btnMas = document.createElement('button');
+            _btnMas.type = 'button';
+            _btnMas.className = 'op-ver-mas';
+            _btnMas.style.cssText = 'display:block;width:100%;margin:14px 0 4px;padding:13px;border-radius:14px;border:1px solid rgba(96,165,250,0.35);background:rgba(30,41,59,0.75);color:#93c5fd;font-size:14px;font-weight:800;cursor:pointer;';
+            _btnMas.textContent = 'Ver más (' + _restan + ' restantes)';
+            _btnMas.onclick = () => {
+                const _y = window.scrollY;
+                _opLimiteVisible += _OP_BLOQUE;
+                renderHistorialOperaciones({ verMas: true });
+                window.scrollTo(0, _y);
+            };
+            _frag.appendChild(_btnMas);
+        }
+        container.appendChild(_frag);
         if (typeof _actualizarBadgeFiltro === 'function') _actualizarBadgeFiltro();
     }
 
