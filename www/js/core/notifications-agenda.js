@@ -226,6 +226,7 @@
                     fotoBase64: fotoBase64,
                     horaOriginal: _padTime(timerTarget.getHours(), timerTarget.getMinutes()),
                     puntual: true,
+                    temporizador: true,
                     esRecordatorio: !!t.esRecordatorio,
                     timestamp: timerTarget.getTime()
                 });
@@ -474,11 +475,11 @@
     }
 
     // Contador nativo en la barra de estado: un solo contador, el
-    // aviso más próximo. Si es un recordatorio con temporizador
-    // puntual se ve desde que se crea (como el temporizador nativo,
-    // aunque falten 83 min); si es de calendario o recurrente
-    // (hábito), solo en su última hora para no tener pastilla todo
-    // el día. Sin plugin (web/APK antigua), nada.
+    // recordatorio puntual con temporizador más próximo, visible
+    // desde que se crea (como el temporizador nativo, aunque falten
+    // 83 min). Hábitos, recurrentes y calendario NO tienen cuenta
+    // atrás previa ni relevo: solo su notificación normal a su hora
+    // (David, 2026-12-22). Sin plugin (web/APK antigua), nada.
     // Reutiliza los avisos ya construidos para el lote (o la caché):
     // antes reconstruía TODO otra vez solo para el contador.
     function _sincronizarContador(notifs) {
@@ -497,7 +498,9 @@
             if (!lista) { lista = _buildNotifsNative(window.agendaData); _notifsCache = lista; }
             var ahora = Date.now();
             var candidatos = lista
-                .filter(function (n) { return n.timestamp > ahora; })
+                .filter(function (n) {
+                    return n.timestamp > ahora && n.temporizador && n.puntual && n.esRecordatorio;
+                })
                 .sort(function (a, b) { return a.timestamp - b.timestamp; });
             var proximo = candidatos[0] || null;
             var siguiente = null;
@@ -508,11 +511,11 @@
                 titulo: proximo.titulo || 'Recordatorio',
                 cuerpo: proximo.cuerpo || '',
                 objetivo: proximo.timestamp,
-                desdeCreacion: !!(proximo.puntual && proximo.esRecordatorio),
+                desdeCreacion: true,
                 siguienteTitulo: siguiente ? (siguiente.titulo || 'Recordatorio') : '',
                 siguienteCuerpo: siguiente ? (siguiente.cuerpo || '') : '',
                 siguienteObjetivo: siguiente ? siguiente.timestamp : 0,
-                siguienteDesdeCreacion: siguiente ? !!(siguiente.puntual && siguiente.esRecordatorio) : false
+                siguienteDesdeCreacion: !!siguiente
             } : null;
             var firmaContador = payload ? JSON.stringify(payload) : 'sin-contador';
             if (firmaContador === _contadorFirma) return;
