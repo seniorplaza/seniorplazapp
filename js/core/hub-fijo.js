@@ -10,6 +10,8 @@
     'use strict';
 
     var editando = false;
+    var arrastreActivo = false;
+    var aplicarPendiente = false;
 
     function _config() {
         if (!window._hubConfig || typeof window._hubConfig !== 'object') {
@@ -75,6 +77,11 @@
     }
 
     function aplicar() {
+        // Nunca reordenar el DOM bajo el dedo: si una recepción de
+        // sincronización o el observer piden aplicar en mitad del
+        // arrastre, se encola para justo después de soltar/cancelar.
+        if (arrastreActivo) { aplicarPendiente = true; return; }
+        aplicarPendiente = false;
         var grid = document.getElementById('welcomeGrid');
         if (!grid) return;
         var cfg = _config();
@@ -158,94 +165,211 @@
         asa.innerHTML = '<span class="material-symbols-rounded" style="font-size:19px;">drag_indicator</span>';
         card.appendChild(asa);
         // Arrastre con puntero (ratón y táctil): la tarjeta flota
-        // siguiendo al puntero y un hueco marca dónde caerá. El índice
-        // destino se calcula por geometría (centros en orden de lectura),
-        // así el orden guardado es exactamente el visual al soltar.
+        // siguiendo al puntero y un hueco marca dónde caerá.
+        // Geometría SOLO de layout (offsetLeft/offsetTop relativos a
+        // la rejilla, inmune a los transforms FLIP), destino por el
+        // CENTRO de la tarjeta flotante con histéresis, scroll del
+        // usuario bloqueado + auto-scroll en bordes, y limpieza
+        // idempotente ante cualquier cancelación del gesto.
         asa.addEventListener('pointerdown', function (e) {
+            if (arrastreActivo || (e.button !== undefined && e.button !== 0)) return;
             e.stopPropagation();
             e.preventDefault();
             var grid = document.getElementById('welcomeGrid');
+            if (!grid) return;
+            arrastreActivo = true;
+            grid.style.position = 'relative';
+            grid.classList.add('hub-arrastrando');
             var rect = card.getBoundingClientRect();
+            var ancho = card.offsetWidth || rect.width;
+            var alto = card.offsetHeight || rect.height;
+            var siguienteInicial = card.nextSibling;
             var hueco = document.createElement('div');
             hueco.className = 'hub-hueco';
-            hueco.style.cssText = 'width:' + rect.width + 'px;height:' + rect.height + 'px;border-radius:18px;border:2px dashed rgba(148,163,184,0.45);background:rgba(148,163,184,0.08);box-sizing:border-box;';
+            hueco.style.cssText = 'width:' + ancho + 'px;height:' + alto + 'px;border-radius:18px;border:2px dashed rgba(148,163,184,0.45);background:rgba(148,163,184,0.08);box-sizing:border-box;';
             grid.insertBefore(hueco, card);
             var estiloPrevio = card.getAttribute('style') || '';
             card.style.position = 'fixed';
-            card.style.left = rect.left + 'px';
-            card.style.top = rect.top + 'px';
-            card.style.width = rect.width + 'px';
-            card.style.height = rect.height + 'px';
+            card.style.left = (rect.left + rect.width / 2 - ancho / 2) + 'px';
+            card.style.top = (rect.top + rect.height / 2 - alto / 2) + 'px';
+            card.style.width = ancho + 'px';
+            card.style.height = alto + 'px';
             card.style.margin = '0';
             card.style.zIndex = '100';
             card.style.pointerEvents = 'none';
             card.style.boxShadow = '0 18px 40px rgba(0,0,0,0.55)';
             card.style.opacity = '0.95';
-            var x0 = e.clientX, y0 = e.clientY;
+            card.style.transition = 'none';
             card.style.willChange = 'transform';
+            var x0 = e.clientX, y0 = e.clientY;
+            var ultimoX = x0, ultimoY = y0;
+            var centroX0 = rect.left + rect.width / 2;
+            var centroY0 = rect.top + rect.height / 2;
             try { asa.setPointerCapture(e.pointerId); } catch (err) {}
-            // Fluidez: transform por rAF y geometría cacheada; solo se
-            // recalcula cuando el hueco cambia de sitio. Las tarjetas que
-            // se apartan se animan con FLIP (transform, sin layout).
-            var centros = null, pendiente = null, raf = 0;
+
+            var otras = function () {
+                return _tarjetas().filter(function (c) { return c !== card; });
+            };
+            // Centros en coordenadas de layout de la rejilla: nunca
+            // getBoundingClientRect de tarjetas con FLIP en curso.
+            var centros = [];
             var medir = function () {
-                centros = _tarjetas().filter(function (c) { return c !== card; }).map(function (c) {
-                    var r = c.getBoundingClientRect();
-                    return { el: c, cx: r.left + r.width / 2, cy: r.top + r.height / 2, h: r.height };
+                centros = otras().map(function (c) {
+                    return {
+                        el: c,
+                        cx: c.offsetLeft + c.offsetWidth / 2,
+                        cy: c.offsetTop + c.offsetHeight / 2,
+                        h: c.offsetHeight
+                    };
                 });
             };
+            otras().forEach(function (c) { c.style.transition = 'none'; });
             medir();
-            var moverHueco = function (destino) {
-                var antes = centros.map(function (o) { var r = o.el.getBoundingClientRect(); return { el: o.el, x: r.left, y: r.top }; });
-                if (destino) grid.insertBefore(hueco, destino); else grid.appendChild(hueco);
+            var indiceHueco = function () {
+                var idx = 0, n = grid.firstChild;
+                while (n && n !== hueco) {
+                    if (n !== card && n.classList && n.classList.contains('welcome-nav-card')) idx++;
+                    n = n.nextSibling;
+                }
+                return idx;
+            };
+            var indiceActual = indiceHueco();
+
+            var moverHueco = function (indice) {
+                var lista = otras();
+                var destino = lista[indice] || null;
+                if (destino ? hueco.nextSibling === destino : grid.lastElementChild === hueco) {
+                    indiceActual = indice;
+                    return;
+                }
+                var antes = lista.map(function (c) {
+                    if (c.getAnimations) c.getAnimations().forEach(function (a) { a.cancel(); });
+                    return { el: c, x: c.offsetLeft, y: c.offsetTop };
+                });
+                if (destino) grid.insertBefore(hueco, destino);
+                else grid.appendChild(hueco);
+                indiceActual = indice;
                 antes.forEach(function (o) {
-                    var r = o.el.getBoundingClientRect();
-                    var dx = o.x - r.left, dy = o.y - r.top;
-                    if (!dx && !dy) return;
+                    var dx = o.x - o.el.offsetLeft;
+                    var dy = o.y - o.el.offsetTop;
                     o.el.style.transition = 'none';
-                    o.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+                    o.el.style.transform = (dx || dy)
+                        ? 'translate(' + dx + 'px,' + dy + 'px)' : '';
+                    if (!dx && !dy) return;
+                    void o.el.offsetWidth;
                     requestAnimationFrame(function () {
+                        if (!arrastreActivo) return;
                         o.el.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1)';
                         o.el.style.transform = '';
-                        setTimeout(function () { o.el.style.transition = ''; }, 240);
                     });
                 });
                 medir();
             };
-            var mover = function (ev) {
-                pendiente = { x: ev.clientX, y: ev.clientY };
-                if (raf) return;
-                raf = requestAnimationFrame(function () {
-                    raf = 0;
-                    if (!pendiente) return;
-                    var px = pendiente.x, py = pendiente.y; pendiente = null;
-                    card.style.transform = 'translate3d(' + (px - x0) + 'px,' + (py - y0) + 'px,0) scale(1.03)';
-                    var destino = null;
-                    for (var i = 0; i < centros.length; i++) {
-                        var o = centros[i];
-                        var mismaFila = Math.abs(py - o.cy) <= o.h / 2;
-                        if (py < o.cy - o.h / 2 || (mismaFila && px < o.cx)) { destino = o.el; break; }
-                    }
-                    if (destino) { if (hueco.nextSibling !== destino) moverHueco(destino); }
-                    else if (grid.lastElementChild !== hueco) moverHueco(null);
-                });
+
+            // Índice destino: ranura de layout más cercana al centro
+            // flotante (las posiciones incluyen la del hueco), con
+            // histéresis por distancia para no oscilar en el borde
+            // entre dos celdas. En el centro exacto de una celda, el
+            // hueco va a esa celda.
+            var indiceDestino = function (cx, cy) {
+                var hx = hueco.offsetLeft + hueco.offsetWidth / 2;
+                var hy = hueco.offsetTop + hueco.offsetHeight / 2;
+                var distHueco = Math.hypot(cx - hx, cy - hy);
+                var mejorPos = indiceActual;
+                var mejorDist = distHueco;
+                var pos = 0;
+                for (var i = 0; i < centros.length; i++) {
+                    if (pos === indiceActual) pos++;
+                    var d = Math.hypot(cx - centros[i].cx, cy - centros[i].cy);
+                    if (d < mejorDist) { mejorDist = d; mejorPos = pos; }
+                    pos++;
+                }
+                if (mejorPos === indiceActual) return indiceActual;
+                return (mejorDist + 10 < distHueco) ? mejorPos : indiceActual;
             };
-            var soltar = function () {
+
+            var terminado = false;
+            var raf = 0;
+            var paso = function () {
+                if (terminado) return;
+                raf = requestAnimationFrame(paso);
+                // Auto-scroll suave cerca de los bordes; la geometría
+                // se convierte con el rect de la rejilla en cada paso,
+                // así el scroll nunca desplaza el cálculo.
+                var borde = 72;
+                var altoVentana = window.innerHeight || 0;
+                if (ultimoY < borde) window.scrollBy(0, -Math.ceil((borde - ultimoY) / 4));
+                else if (altoVentana && ultimoY > altoVentana - borde) {
+                    window.scrollBy(0, Math.ceil((ultimoY - (altoVentana - borde)) / 4));
+                }
+                card.style.transform = 'translate3d(' + (ultimoX - x0) + 'px,' +
+                    (ultimoY - y0) + 'px,0) scale(1.03)';
+                var gr = grid.getBoundingClientRect();
+                var cx = centroX0 + (ultimoX - x0) - gr.left;
+                var cy = centroY0 + (ultimoY - y0) - gr.top;
+                var idx = indiceDestino(cx, cy);
+                if (idx !== indiceActual) moverHueco(idx);
+            };
+            raf = requestAnimationFrame(paso);
+
+            var bloquearScroll = function (ev) { ev.preventDefault(); };
+            var mover = function (ev) {
+                if (e.pointerId !== undefined && ev.pointerId !== undefined &&
+                        ev.pointerId !== e.pointerId) return;
+                ultimoX = ev.clientX;
+                ultimoY = ev.clientY;
+            };
+            var finalizar = function (valido) {
+                if (terminado) return;
+                terminado = true;
                 if (raf) cancelAnimationFrame(raf);
-                asa.removeEventListener('pointermove', mover);
-                asa.removeEventListener('pointerup', soltar);
-                asa.removeEventListener('pointercancel', soltar);
-                grid.insertBefore(card, hueco);
+                document.removeEventListener('pointermove', mover, true);
+                document.removeEventListener('pointerup', soltar, true);
+                document.removeEventListener('pointercancel', cancelar, true);
+                document.removeEventListener('touchmove', bloquearScroll, { passive: false });
+                document.removeEventListener('wheel', bloquearScroll, { passive: false });
+                document.removeEventListener('visibilitychange', alOcultar);
+                asa.removeEventListener('lostpointercapture', cancelar);
+                window.removeEventListener('blur', cancelar);
+                otras().forEach(function (c) {
+                    if (c.getAnimations) c.getAnimations().forEach(function (a) { a.cancel(); });
+                    c.style.transform = '';
+                    c.style.transition = '';
+                });
+                grid.classList.remove('hub-arrastrando');
+                if (valido) {
+                    grid.insertBefore(card, hueco);
+                } else if (siguienteInicial && siguienteInicial.parentNode === grid) {
+                    grid.insertBefore(card, siguienteInicial);
+                } else {
+                    grid.appendChild(card);
+                }
                 hueco.remove();
                 card.setAttribute('style', estiloPrevio);
                 card.style.position = 'relative';
-                _registrarOrdenActual();
-                _guardar();
+                arrastreActivo = false;
+                if (valido) {
+                    _registrarOrdenActual();
+                    _guardar();
+                }
                 aplicar();
             };
-            asa.addEventListener('pointermove', mover);
-            asa.addEventListener('pointerup', soltar);
-            asa.addEventListener('pointercancel', soltar);
+            var soltar = function (ev) {
+                if (e.pointerId !== undefined && ev.pointerId !== undefined &&
+                        ev.pointerId !== e.pointerId) return;
+                mover(ev);
+                finalizar(true);
+            };
+            var cancelar = function () { finalizar(false); };
+            var alOcultar = function () { if (document.hidden) finalizar(false); };
+            document.addEventListener('pointermove', mover, true);
+            document.addEventListener('pointerup', soltar, true);
+            document.addEventListener('pointercancel', cancelar, true);
+            document.addEventListener('touchmove', bloquearScroll, { passive: false });
+            document.addEventListener('wheel', bloquearScroll, { passive: false });
+            document.addEventListener('visibilitychange', alOcultar);
+            asa.addEventListener('lostpointercapture', cancelar);
+            window.addEventListener('blur', cancelar);
         });
         // En modo edición, tocar la tarjeta no navega.
         card.addEventListener('click', function (e) {
@@ -279,7 +403,10 @@
             '#hubEditarBtn .hub-editar-texto{margin-left:7px;opacity:0;transform:translateX(-4px);transition:opacity 0.18s ease 0.08s,transform 0.25s cubic-bezier(0.22,1,0.36,1) 0.05s;pointer-events:none;}' +
             '@media (hover:hover){#hubEditarBtn:hover{width:88px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}#hubEditarBtn:hover .hub-editar-texto{opacity:1;transform:translateX(0);}}' +
             '#hubEditarBtn.hub-editando{width:88px;opacity:1;background:rgba(30,41,59,0.9);color:#e2e8f0;}' +
-            '#hubEditarBtn.hub-editando .hub-editar-texto{opacity:1;transform:translateX(0);}';
+            '#hubEditarBtn.hub-editando .hub-editar-texto{opacity:1;transform:translateX(0);}' +
+            '.welcome-grid.hub-arrastrando{user-select:none;-webkit-user-select:none;cursor:grabbing;}' +
+            '.welcome-grid.hub-arrastrando .welcome-nav-card{transition-property:transform !important;}' +
+            '.welcome-grid.hub-arrastrando .welcome-nav-card:hover{transform:none;}';
         document.head.appendChild(estilo);
         var barra = document.createElement('div');
         barra.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 14px;';
