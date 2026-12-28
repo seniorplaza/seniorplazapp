@@ -674,7 +674,7 @@ function _actCatDropdownHTML() {
     const selIconHTML = selCat && selCat.iconoImagen
         ? '<img src="' + selCat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;border-radius:12px;display:block;">'
         : ((selCat && selCat.svgData && selCat.svgData.vb && selCat.svgData.svg)
-            ? '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(selCat.svgData) : selCat.svgData.vb) + '" width="20" height="20" style="color:' + (selCat.iconColor || 'white') + ';fill:' + (selCat.iconColor || 'white') + ';display:block;" xmlns="http://www.w3.org/2000/svg">' + selCat.svgData.svg + '</svg>'
+            ? '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(selCat.svgData) : selCat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(selCat.svgData,20) : 20) + '" height="20" style="color:' + (selCat.iconColor || 'white') + ';fill:' + (selCat.iconColor || 'white') + ';display:block;" xmlns="http://www.w3.org/2000/svg">' + selCat.svgData.svg + '</svg>'
             : '<span class="material-symbols-rounded" style="color:white;font-size:20px;">' + icon + '</span>');
 
     // Grid de categorías: mismo estilo que finanzas
@@ -1381,7 +1381,7 @@ function _renderHabitoCard(habito) {
     const catMiniatura = _catImgH
         ? `<img src="${_catImgH}" style="width:100%;height:100%;object-fit:cover;display:block;">`
         : (_catSvg?.vb && _catSvg?.svg
-            ? `<svg viewBox="${_catSvg.vb}" width="17" height="17" style="color:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};fill:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvg.svg}</svg>`
+            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvg) : _catSvg.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvg,17) : 17}" height="17" style="color:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};fill:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvg.svg}</svg>`
             : `<span class="material-symbols-rounded" style="color:white;font-size:17px;">${catIcono}</span>`);
 
     const isVecesPeriodo = habito.frecuencia === 'veces_periodo';
@@ -1568,7 +1568,7 @@ function abrirArchivadosHabitos() {
                 const iconHtmlA = _imgA
                     ? `<img src="${_imgA}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">`
                     : (_svgA?.vb && _svgA?.svg
-                        ? `<svg viewBox="${_svgA.vb}" width="18" height="18" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgA.svg}</svg>`
+                        ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_svgA) : _svgA.vb}" width="${window._catSvgAncho ? _catSvgAncho(_svgA,18) : 18}" height="18" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgA.svg}</svg>`
                         : `<span class="material-symbols-rounded" style="color:white;font-size:18px;">${icono}</span>`);
                 return `<div style="display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
                             <div style="width:36px;height:36px;border-radius:10px;background:${_imgA ? 'transparent' : _catBgCss({ color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
@@ -1611,7 +1611,7 @@ function _desarchivarHabito(id) {
                     const iconHtmlR = _imgR
                         ? `<img src="${_imgR}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">`
                         : (_svgR?.vb && _svgR?.svg
-                            ? `<svg viewBox="${_svgR.vb}" width="18" height="18" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgR.svg}</svg>`
+                            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_svgR) : _svgR.vb}" width="${window._catSvgAncho ? _catSvgAncho(_svgR,18) : 18}" height="18" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgR.svg}</svg>`
                             : `<span class="material-symbols-rounded" style="color:white;font-size:18px;">${icono}</span>`);
                     return `<div style="display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
                         <div style="width:36px;height:36px;border-radius:10px;background:${_imgR ? 'transparent' : _catBgCss({ color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
@@ -2762,7 +2762,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems) {
     const catMiniaturaD = _catImgD
         ? `<img src="${_catImgD}" style="width:100%;height:100%;object-fit:cover;display:block;">`
         : (_catSvgD?.vb && _catSvgD?.svg
-            ? `<svg viewBox="${_catSvgD.vb}" width="21" height="21" style="fill:white;display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
+            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="21" style="fill:white;display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
             : `<span class="material-symbols-rounded" style="color:white;font-size:21px;pointer-events:none;">${catIcono}</span>`);
 
     const itemDesc = (item.nota && String(item.nota).trim())
@@ -3252,8 +3252,8 @@ function abrirEstadisticasHabito(id) {
         iconoBg.style.overflow = 'visible';
         iconoEl.style.display = 'none';
         const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svgEl.setAttribute('viewBox', _catSvgEst.vb);
-        svgEl.setAttribute('width', '20');
+        svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(_catSvgEst) : _catSvgEst.vb);
+        svgEl.setAttribute('width', window._catSvgAncho ? _catSvgAncho(_catSvgEst,20) : '20');
         svgEl.setAttribute('height', '20');
         svgEl.style.cssText = 'color:' + ((_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';fill:' + ((_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';display:block;flex-shrink:0;';
         svgEl.classList.add('__svg_icon_est');
