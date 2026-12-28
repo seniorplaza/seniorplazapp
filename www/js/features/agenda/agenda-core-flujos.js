@@ -674,7 +674,7 @@ function _actCatDropdownHTML() {
     const selIconHTML = selCat && selCat.iconoImagen
         ? '<img src="' + selCat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;border-radius:12px;display:block;">'
         : ((selCat && selCat.svgData && selCat.svgData.vb && selCat.svgData.svg)
-            ? '<svg viewBox="' + selCat.svgData.vb + '" width="20" height="20" style="color:' + (selCat.iconColor || 'white') + ';fill:' + (selCat.iconColor || 'white') + ';display:block;" xmlns="http://www.w3.org/2000/svg">' + selCat.svgData.svg + '</svg>'
+            ? '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(selCat.svgData) : selCat.svgData.vb) + '" width="20" height="20" style="color:' + (selCat.iconColor || 'white') + ';fill:' + (selCat.iconColor || 'white') + ';display:block;" xmlns="http://www.w3.org/2000/svg">' + selCat.svgData.svg + '</svg>'
             : '<span class="material-symbols-rounded" style="color:white;font-size:20px;">' + icon + '</span>');
 
     // Grid de categorías: mismo estilo que finanzas
