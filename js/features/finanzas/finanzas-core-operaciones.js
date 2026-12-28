@@ -1563,14 +1563,6 @@
             card.style.boxShadow = '0 0 80px rgba(16,185,129,0.3)';
         }
         setTimeout(() => {
-            const fmt = v => v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            emisor.valorInput.value = fmt(emisor.valor - importe);
-            receptor.valorInput.value = fmt(receptor.valor + importe);
-            emisor.valorInput.dispatchEvent(new Event('input', { bubbles: true }));
-            receptor.valorInput.dispatchEvent(new Event('input', { bubbles: true }));
-            if (typeof calcularPatrimonio === 'function') calcularPatrimonio();
-            if (typeof actualizarCuentas === 'function') actualizarCuentas();
-            if (typeof actualizarInversiones === 'function') actualizarInversiones();
             if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [] };
             if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
             if (!Array.isArray(window.finanzasData.categorias)) window.finanzasData.categorias = [];
@@ -1589,6 +1581,10 @@
                 createdAt: new Date().toISOString()
             };
             window.finanzasData.operaciones.push(traspasoOp);
+            _aplicarEfectosOperacion(traspasoOp, 1);
+            if (typeof calcularPatrimonio === 'function') calcularPatrimonio();
+            if (typeof actualizarCuentas === 'function') actualizarCuentas();
+            if (typeof actualizarInversiones === 'function') actualizarInversiones();
             guardarDatos && guardarDatos();
             guardarFinanzasData && guardarFinanzasData();
             if (card) card.classList.add('closing');
@@ -2484,17 +2480,9 @@
             createdAt: new Date().toISOString()
         };
         
+        _sellarNombresOp(operacion);
         window.finanzasData.operaciones.push(operacion);
-        const cards = document.querySelectorAll('#listaCuentas .card-input-group');
-        if (cards[cuentaIdx]) {
-            const valorInput = cards[cuentaIdx].querySelector('.cuenta-saldo-input');
-            if (valorInput) {
-                const saldoActual = parseMoneyInput(valorInput.value) || 0;
-                const nuevoSaldo = tipo === 'INCOME' ? saldoActual + monto : saldoActual - monto;
-                valorInput.value = nuevoSaldo.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                valorInput.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        }
+        _aplicarEfectosOperacion(operacion, 1);
         guardarFinanzasData();
         guardarDatos && guardarDatos();
         document.getElementById('operacion-monto').value = '0';
@@ -3194,17 +3182,9 @@
             };
             if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [] };
             if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
+            _sellarNombresOp(operacion);
             window.finanzasData.operaciones.push(operacion);
-            if (cuentaIdx !== null && cuentaIdx !== undefined) {
-                const cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
-                const cuenta = cuentas[cuentaIdx];
-                if (cuenta && cuenta.valorInput) {
-                    const saldoActual = (typeof parseMoneyInput === 'function' ? parseMoneyInput(cuenta.valorInput.value) : parseFloat(cuenta.valorInput.value.replace(',','.')) || 0);
-                    const nuevoSaldo = tipo === 'INCOME' ? saldoActual + importe : saldoActual - importe;
-                    cuenta.valorInput.value = nuevoSaldo.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    cuenta.valorInput.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            }
+            _aplicarEfectosOperacion(operacion, 1);
             guardarFinanzasData();
             guardarDatos && guardarDatos();
             renderHistorialOperaciones();
@@ -3993,24 +3973,99 @@
         if (typeof _actualizarBadgeFiltro === 'function') _actualizarBadgeFiltro();
     }
 
+
+    // ---------- saldos de operaciones: helper único de efectos ----------
+    // Espejo de efectosOperacion de snapshot-fusion.js: nombre primero,
+    // índice después. Gasto -importe, ingreso +importe, transferencia
+    // -origen/+destino, ajuste adjustDiff firmado (antiguos sin
+    // adjustDiff: positivo), cuenta null: sin efecto.
+    function _efectosOperacion(op, cuentas) {
+        var efectos = [];
+        if (!op) return efectos;
+        var importe = Math.abs(Number(op.amount) || 0);
+        function indice(idx, nombre) {
+            if (nombre) {
+                var porNombre = cuentas.findIndex(function (c) { return c.nombre === nombre; });
+                if (porNombre !== -1) return porNombre;
+            }
+            var n = Number(idx);
+            return (idx != null && isFinite(n) && n >= 0 && n < cuentas.length) ? n : -1;
+        }
+        if (op.type === 'TRANSFER') {
+            var origen = indice(op.accountId, op.fromAccountName);
+            var destino = indice(op.destAccountId != null ? op.destAccountId : op.toAccountId, op.toAccountName);
+            if (origen !== -1) efectos.push({ indice: origen, delta: -importe });
+            if (destino !== -1) efectos.push({ indice: destino, delta: importe });
+        } else if (op.type === 'ADJUST') {
+            var diff = Number(op.adjustDiff);
+            var delta = (isFinite(diff) && diff !== 0) ? diff : importe;
+            var idxA = indice(op.accountId, op.accountName || op.fromAccountName);
+            if (idxA !== -1) efectos.push({ indice: idxA, delta: delta });
+        } else if (op.type === 'INCOME' || op.type === 'EXPENSE') {
+            var idx = indice(op.accountId, op.accountName || op.fromAccountName);
+            if (idx !== -1) efectos.push({ indice: idx, delta: op.type === 'INCOME' ? importe : -importe });
+        }
+        return efectos;
+    }
+    function _aplicarMapaDeltas(mapa, cuentas) {
+        Object.keys(mapa).forEach(function (k) {
+            var delta = Math.round(mapa[k] * 100) / 100;
+            if (!delta) return;
+            var cuenta = cuentas[k];
+            if (!cuenta || !cuenta.valorInput) return;
+            var saldo = (typeof parseMoneyInput === 'function' ? parseMoneyInput(cuenta.valorInput.value) : parseFloat(String(cuenta.valorInput.value).replace(',', '.')) || 0);
+            cuenta.valorInput.value = (Math.round((saldo + delta) * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            cuenta.valorInput.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    }
+    // signo +1 aplica el efecto de la operación, -1 lo revierte.
+    function _aplicarEfectosOperacion(op, signo) {
+        var cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        var mapa = {};
+        _efectosOperacion(op, cuentas).forEach(function (e) { mapa[e.indice] = (mapa[e.indice] || 0) + signo * e.delta; });
+        _aplicarMapaDeltas(mapa, cuentas);
+    }
+    // Edición: delta neto candidata - anterior por cuenta, en céntimos.
+    // Editar solo fecha/categoría/comentario da cero y no toca saldos.
+    function _aplicarDeltaEdicionOp(anterior, candidata) {
+        var cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        var mapa = {};
+        _efectosOperacion(anterior, cuentas).forEach(function (e) { mapa[e.indice] = (mapa[e.indice] || 0) - e.delta; });
+        _efectosOperacion(candidata, cuentas).forEach(function (e) { mapa[e.indice] = (mapa[e.indice] || 0) + e.delta; });
+        _aplicarMapaDeltas(mapa, cuentas);
+    }
+    // Sella nombres desde los índices y limpia los que ya no aplican,
+    // para que un nombre viejo no resucite la cuenta anterior.
+    function _sellarNombresOp(op) {
+        var cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        function nombreDe(idx) {
+            var n = Number(idx);
+            return (idx != null && isFinite(n) && cuentas[n]) ? cuentas[n].nombre : null;
+        }
+        if (op.type === 'TRANSFER') {
+            var nomO = nombreDe(op.accountId);
+            var nomD = nombreDe(op.destAccountId != null ? op.destAccountId : op.toAccountId);
+            if (nomO) op.fromAccountName = nomO; else delete op.fromAccountName;
+            if (nomD) op.toAccountName = nomD; else delete op.toAccountName;
+            delete op.accountName;
+        } else {
+            var nom = nombreDe(op.accountId);
+            if (nom) { op.accountName = nom; op.fromAccountName = nom; }
+            else { delete op.accountName; delete op.fromAccountName; }
+            delete op.destAccountId; delete op.toAccountId; delete op.toAccountName;
+        }
+        if (op.type !== 'ADJUST') delete op.adjustDiff;
+        return op;
+    }
+
     function duplicarOp(id) {
         const op = window.finanzasData.operaciones.find(o => o.id === id);
         if (!op) return;
         const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
         window.finanzasData.operaciones.push(nueva);
         
-        if (nueva.type === 'TRANSFER') {
-            _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, 'EXPENSE');
-            var dId = nueva.destAccountId !== undefined ? nueva.destAccountId : nueva.toAccountId;
-            if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, nueva.amount, 'INCOME');
-        } else if (nueva.type === 'ADJUST') {
-            const diff = Number(nueva.adjustDiff);
-            const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(nueva.amount) || 0);
-            const subio = !(isFinite(diff) && diff < 0);
-            if (importe > 0) _aplicarMovimientoEnCuenta(nueva.accountId, importe, subio ? 'INCOME' : 'EXPENSE');
-        } else {
-            _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, nueva.type);
-        }
+        _sellarNombresOp(nueva);
+        _aplicarEfectosOperacion(nueva, 1);
         
         guardarFinanzasData();
         if (typeof guardarDatos === 'function') guardarDatos();
@@ -4020,6 +4075,8 @@
 
     function eliminarOp(id) {
         if (!confirm('¿Eliminar este movimiento?')) return;
+        const _opElim = window.finanzasData.operaciones.find(o => o.id === id);
+        if (_opElim) _aplicarEfectosOperacion(_opElim, -1);
         window.finanzasData.operaciones = window.finanzasData.operaciones.filter(o => o.id !== id);
         guardarFinanzasData();
         renderHistorialOperaciones();
@@ -4779,25 +4836,8 @@
         if (!window._eopId) return;
         if (revertirCuenta) {
             const op = window.finanzasData.operaciones.find(o => o.id === window._eopId);
-            if (op) {
-                if (op.type === 'ADJUST') {
-                    // El ajuste ya movió el saldo en su día (adjustDiff con signo,
-                    // amount en valor absoluto): revertir es deshacer ese signo.
-                    // Sin adjustDiff (ajustes antiguos) la tarjeta lo pinta como
-                    // positivo, así que se revierte restando.
-                    const diff = Number(op.adjustDiff);
-                    const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(op.amount) || 0);
-                    const subio = !(isFinite(diff) && diff < 0);
-                    if (importe > 0) _aplicarMovimientoEnCuenta(op.accountId, importe, subio ? 'EXPENSE' : 'INCOME');
-                } else if (op.type === 'TRANSFER') {
-                    _aplicarMovimientoEnCuenta(op.accountId, op.amount, 'INCOME');
-                    const dId = op.destAccountId !== undefined ? op.destAccountId : op.toAccountId;
-                    if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, op.amount, 'EXPENSE');
-                } else {
-                    const tipoReverso = op.type === 'INCOME' ? 'EXPENSE' : 'INCOME';
-                    _aplicarMovimientoEnCuenta(op.accountId, op.amount, tipoReverso);
-                }
-            }
+            // Revertir es deshacer el efecto firmado (adjustDiff en ajustes).
+            if (op) _aplicarEfectosOperacion(op, -1);
         }
         window.finanzasData.operaciones = window.finanzasData.operaciones.filter(o => o.id !== window._eopId);
         guardarFinanzasData();
@@ -4814,34 +4854,14 @@
         const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
         window.finanzasData.operaciones.push(nueva);
         
-        if (nueva.type === 'TRANSFER') {
-            _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, 'EXPENSE');
-            var dId = nueva.destAccountId !== undefined ? nueva.destAccountId : nueva.toAccountId;
-            if (dId !== undefined && dId !== null) _aplicarMovimientoEnCuenta(dId, nueva.amount, 'INCOME');
-        } else if (nueva.type === 'ADJUST') {
-            const diff = Number(nueva.adjustDiff);
-            const importe = (isFinite(diff) && diff !== 0) ? Math.abs(diff) : Math.abs(Number(nueva.amount) || 0);
-            const subio = !(isFinite(diff) && diff < 0);
-            if (importe > 0) _aplicarMovimientoEnCuenta(nueva.accountId, importe, subio ? 'INCOME' : 'EXPENSE');
-        } else {
-            _aplicarMovimientoEnCuenta(nueva.accountId, nueva.amount, nueva.type);
-        }
+        _sellarNombresOp(nueva);
+        _aplicarEfectosOperacion(nueva, 1);
 
         guardarFinanzasData();
         if (typeof guardarDatos === 'function') guardarDatos();
         cerrarModalEditarOp();
         renderHistorialOperaciones();
         renderEstadisticas();
-    }
-    function _aplicarMovimientoEnCuenta(cuentaIdx, amount, tipo) {
-        if (cuentaIdx === null || cuentaIdx === undefined) return;
-        const cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
-        const cuenta = cuentas[cuentaIdx];
-        if (!cuenta || !cuenta.valorInput) return;
-        const saldoActual = (typeof parseMoneyInput === 'function' ? parseMoneyInput(cuenta.valorInput.value) : parseFloat(cuenta.valorInput.value.replace(',','.')) || 0);
-        const nuevoSaldo = tipo === 'INCOME' ? saldoActual + amount : saldoActual - amount;
-        cuenta.valorInput.value = nuevoSaldo.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        cuenta.valorInput.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     function guardarEdicionOp() {
@@ -4863,19 +4883,33 @@
         const fechaStr = hidden ? hidden.value : '';
         const catId = window._eopCatId || op.categoryId;
         const cat = catId && window.finanzasData ? window.finanzasData.categorias.find(c=>c.id===catId) : null;
-        op.note = cat ? cat.name : (op.note || '');
-        op.comment = comentario;
-        if (importe > 0) op.amount = importe;
-        if (fechaStr) op.date = new Date(fechaStr).toISOString();
-        op.type = window._eopTipo;
-        if (catId) op.categoryId = catId;
-        if (window._eopSubtag) op.subtag = window._eopSubtag; else delete op.subtag;
-        op.accountId = window._eopOrigenIdx;
-        op.destAccountId = window._eopDestinoIdx !== null ? window._eopDestinoIdx : undefined;
-        op.toAccountId = window._eopDestinoIdx !== null ? window._eopDestinoIdx : undefined;
-        const _cuentasGuardar = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
-        if (window._eopOrigenIdx !== null && _cuentasGuardar[window._eopOrigenIdx]) op.fromAccountName = _cuentasGuardar[window._eopOrigenIdx].nombre;
-        if (window._eopDestinoIdx !== null && _cuentasGuardar[window._eopDestinoIdx]) op.toAccountName = _cuentasGuardar[window._eopDestinoIdx].nombre;
+        // Foto anterior y candidata: el delta neto mueve la cuenta
+        // anterior y la nueva en el mismo guardado (duplicar en Trade
+        // Republic y editar a Kutxabank devuelve Trade y carga Kutxa).
+        const anterior = { ...op };
+        const candidata = { ...op };
+        candidata.note = cat ? cat.name : (op.note || '');
+        candidata.comment = comentario;
+        if (importe > 0) candidata.amount = importe;
+        if (fechaStr) candidata.date = new Date(fechaStr).toISOString();
+        candidata.type = window._eopTipo;
+        if (catId) candidata.categoryId = catId;
+        if (window._eopSubtag) candidata.subtag = window._eopSubtag; else delete candidata.subtag;
+        candidata.accountId = window._eopOrigenIdx;
+        if (candidata.type === 'TRANSFER') {
+            candidata.destAccountId = window._eopDestinoIdx !== null ? window._eopDestinoIdx : undefined;
+            candidata.toAccountId = window._eopDestinoIdx !== null ? window._eopDestinoIdx : undefined;
+        }
+        if (candidata.type === 'ADJUST') {
+            // Signo del ajuste anterior; adjustDiff sigue al importe.
+            const _diffAnt = Number(anterior.adjustDiff);
+            const _signo = (anterior.type === 'ADJUST' && isFinite(_diffAnt) && _diffAnt < 0) ? -1 : 1;
+            candidata.adjustDiff = _signo * Math.abs(Number(candidata.amount) || 0);
+        }
+        _sellarNombresOp(candidata);
+        _aplicarDeltaEdicionOp(anterior, candidata);
+        Object.keys(op).forEach(function (k) { if (!(k in candidata)) delete op[k]; });
+        Object.assign(op, candidata);
         guardarFinanzasData();
         cerrarModalEditarOp();
         renderHistorialOperaciones();
