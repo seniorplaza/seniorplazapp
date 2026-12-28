@@ -5036,7 +5036,7 @@
                                     data-bg="#052e16" onmouseover="this.style.transform='scale(1.25)'"
                                     onmouseout="this.style.transform='scale(1)'"></button>
                                 <button type="button" onclick="abrirColorPickerPersonalizado('bg')"
-                                    style="height:22px;padding:0 8px;border-radius:999px;border:1.5px dashed rgba(59,130,246,0.55);background:rgba(30,58,138,0.24);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;"
+                                    style="height:22px;padding:0 8px;border-radius:999px;border:none;background:rgba(30,58,138,0.24);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;"
                                     title="Color personalizado fondo">
                                     <span class="material-symbols-rounded"
                                         style="font-size:12px;color:#93c5fd;pointer-events:none;">tune</span>
@@ -5048,14 +5048,14 @@
                                 <div style="color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">Degradados</div>
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                                     <button type="button" onclick="seleccionarDegradadoPreset('sp')" data-gradient="sp"
-                                        style="height:30px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#1e3a8a,#1d4ed8 50%,#2563eb);border:1.5px solid rgba(255,255,255,0.18);color:white;font-size:11px;font-weight:800;cursor:pointer;">Azul SP</button>
+                                        style="height:30px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#1e3a8a,#1d4ed8 50%,#2563eb);border:none;color:white;font-size:11px;font-weight:800;cursor:pointer;">Azul SP</button>
                                     <button type="button" onclick="seleccionarDegradadoPreset('plantapp')" data-gradient="plantapp"
-                                        style="height:30px;padding:0 12px;border-radius:9px;background:linear-gradient(90deg,#8aa653,#3d4f1f);border:1.5px solid rgba(255,255,255,0.18);color:white;font-size:11px;font-weight:800;cursor:pointer;">Verde Plantapp</button>
-                                    <div id="previewDegradadoPersonalizado" style="width:34px;height:30px;border-radius:9px;background:linear-gradient(135deg,#334155,#0f172a);border:1.5px solid rgba(255,255,255,0.18);flex-shrink:0;"></div>
+                                        style="height:30px;padding:0 12px;border-radius:9px;background:linear-gradient(90deg,#8aa653,#3d4f1f);border:none;color:white;font-size:11px;font-weight:800;cursor:pointer;">Verde Plantapp</button>
+                                    <div id="previewDegradadoPersonalizado" style="width:34px;height:30px;border-radius:9px;background:linear-gradient(135deg,#334155,#0f172a);border:none;flex-shrink:0;"></div>
                                     <button type="button" onclick="abrirColorPickerPersonalizado('bg-grad-from')"
-                                        style="height:30px;padding:0 10px;border-radius:999px;border:1.5px dashed rgba(59,130,246,0.55);background:rgba(30,58,138,0.24);color:#bfdbfe;font-size:10px;font-weight:700;cursor:pointer;">Desde</button>
+                                        style="height:30px;padding:0 10px;border-radius:999px;border:none;background:rgba(30,58,138,0.24);color:#bfdbfe;font-size:10px;font-weight:700;cursor:pointer;">Desde</button>
                                     <button type="button" onclick="abrirColorPickerPersonalizado('bg-grad-to')"
-                                        style="height:30px;padding:0 10px;border-radius:999px;border:1.5px dashed rgba(59,130,246,0.55);background:rgba(30,58,138,0.24);color:#bfdbfe;font-size:10px;font-weight:700;cursor:pointer;">Hasta</button>
+                                        style="height:30px;padding:0 10px;border-radius:999px;border:none;background:rgba(30,58,138,0.24);color:#bfdbfe;font-size:10px;font-weight:700;cursor:pointer;">Hasta</button>
                                 </div>
                             </div>
                         </div>
@@ -5269,7 +5269,7 @@
                                     data-color="#e879f9" onmouseover="this.style.transform='scale(1.25)'"
                                     onmouseout="this.style.transform='scale(1)'"></button>
                                 <button type="button" onclick="abrirColorPickerPersonalizado('icon')"
-                                    style="height:22px;padding:0 8px;border-radius:999px;border:1.5px dashed rgba(59,130,246,0.55);background:rgba(30,58,138,0.24);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;"
+                                    style="height:22px;padding:0 8px;border-radius:999px;border:none;background:rgba(30,58,138,0.24);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;"
                                     title="Color personalizado icono">
                                     <span class="material-symbols-rounded"
                                         style="font-size:12px;color:#93c5fd;pointer-events:none;">tune</span>
@@ -5357,7 +5357,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261228-plantapp-icono-degradados1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261228-degradado-sin-contorno1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5666,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261228-plantapp-icono-degradados1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261228-degradado-sin-contorno1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -7125,7 +7125,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261228-plantapp-icono-degradados1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261228-degradado-sin-contorno1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7513,7 +7513,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261228-plantapp-icono-degradados1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7835,7 +7835,7 @@
 
     <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261222-temporizador-recordatorios1"></script>
 
-    <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-plantapp-icono-degradados1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
 
     <!-- Fase lazy: los datos de la animacion de la cartera (20 KB) se cargan al entrar en Finanzas / abrir su modal. -->
@@ -7876,7 +7876,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261228-plantapp-icono-degradados1"></script>
+    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261228-degradado-sin-contorno1"></script>
 
     <!-- MODAL INTERVALO NUTRICIÓN -->
     <div id="modalIntervaloNutri"

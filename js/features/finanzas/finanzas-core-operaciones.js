@@ -1727,7 +1727,7 @@
             } else {
                 _svgEl = preview;
             }
-            _svgEl.setAttribute('viewBox', svgData.vb);
+            _svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(svgData) : svgData.vb);
             _svgEl.setAttribute('width','30');
             _svgEl.setAttribute('height','30');
             _svgEl.style.cssText = 'color:'+color+';fill:currentColor;flex-shrink:0;';
@@ -1753,7 +1753,7 @@
         if (!cat) return '';
         size = size || 20;
         if (cat.iconoImagen) return `<img src="${cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`;
-        if (cat.svgData) return `<svg viewBox="${cat.svgData.vb}" width="${size}" height="${size}" style="color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
+        if (cat.svgData) return `<svg viewBox="${window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb}" width="${size}" height="${size}" style="color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
         return `<span class="material-symbols-rounded" style="font-size:${size}px;color:${cat.iconColor||'#ffffff'};font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;">${cat.icon||'category'}</span>`;
     }
     function _setCatIcon(containerEl, cat, size, spanEl) {
@@ -1764,7 +1764,7 @@
             containerEl.style.overflow = 'hidden';
             containerEl.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="' + size + '" height="' + size + '" style="color:' + color + ';fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + size + '" height="' + size + '" style="color:' + color + ';fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
             containerEl.querySelectorAll('.__svg_icon').forEach(function(el){ el.remove(); });
             var targetSpan = (spanEl && containerEl.contains(spanEl)) ? spanEl : containerEl.querySelector('span.material-symbols-rounded');
@@ -1791,7 +1791,7 @@
             iconBg.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
             iconBg.style.background = _catBgCss(cat);
-            iconBg.innerHTML = '<svg viewBox="' + cat.svgData.vb + '" width="22" height="22" style="color:' + iconColor + ';fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            iconBg.innerHTML = '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="22" height="22" style="color:' + iconColor + ';fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
             iconBg.style.background = _catBgCss(cat);
             iconBg.innerHTML = '<span id="modalAddGastoIcono" class="material-symbols-rounded" style="font-size:22px;color:' + iconColor + ';">' + (cat.icon || 'category') + '</span>';
@@ -1832,7 +1832,7 @@
             iconBox.className = 'categoria-icon-square';
             const _icbRgb = _hexToRgb(cat.color);
             const _icbAlpha = '1.00';
-            iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
+            iconBox.style.cssText = `background:${_catBgCss(cat)};border:${window._catBordeCss ? _catBordeCss(cat,_icbRgb) : '1.5px solid rgba('+_icbRgb+',0.6)'};`;
             if (cat.iconoImagen) {
                 iconBox.style.setProperty('background', 'transparent', 'important');
                 iconBox.style.setProperty('border', 'none', 'important');
@@ -1842,16 +1842,16 @@
                 imgEl.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;';
                 iconBox.appendChild(imgEl);
             } else if (cat.svgData) {
-                iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
+                iconBox.style.cssText = `background:${_catBgCss(cat)};border:${window._catBordeCss ? _catBordeCss(cat,_icbRgb) : '1.5px solid rgba('+_icbRgb+',0.6)'};`;
                 const svgEl = document.createElementNS('http://www.w3.org/2000/svg','svg');
-                svgEl.setAttribute('viewBox', cat.svgData.vb);
+                svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb);
                 svgEl.setAttribute('width', '30');
                 svgEl.setAttribute('height', '30');
                 svgEl.style.cssText = `color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'}; display:block; flex-shrink:0; pointer-events:none;`;
                 svgEl.innerHTML = cat.svgData.svg;
                 iconBox.appendChild(svgEl);
             } else {
-                iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
+                iconBox.style.cssText = `background:${_catBgCss(cat)};border:${window._catBordeCss ? _catBordeCss(cat,_icbRgb) : '1.5px solid rgba('+_icbRgb+',0.6)'};`;
                 const innerIcon = document.createElement('span');
                 innerIcon.className = 'material-symbols-rounded';
                 innerIcon.style.cssText = `font-size:24px;color:${cat.iconColor||'#ffffff'};pointer-events:none;`;
@@ -2303,13 +2303,13 @@
         var _editIconBg = document.getElementById('editar-cat-icono-bg');
         if (_editIconBg) {
             if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="26" height="26" style="color:' + previewIconColor + ';fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="26" height="26" style="color:' + previewIconColor + ';fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
             } else {
                 _editIconBg.innerHTML = '<span class="material-symbols-rounded" id="editar-cat-icono-preview" style="font-size:26px;color:' + previewIconColor + ';">' + (cat.icon || 'category') + '</span>';
             }
         }
         const prevBg = document.getElementById('editar-cat-icono-bg');
-        if (prevBg) { const _hx = previewBgColor.replace('#',''); const _r=parseInt(_hx.slice(0,2),16),_g=parseInt(_hx.slice(2,4),16),_b=parseInt(_hx.slice(4,6),16); prevBg.setAttribute('style',`width:48px;height:48px;border-radius:14px;background:${_catBgCss(cat)};border:1.5px solid rgba(${_r},${_g},${_b},0.6);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;`); }
+        if (prevBg) { const _hx = previewBgColor.replace('#',''); const _r=parseInt(_hx.slice(0,2),16),_g=parseInt(_hx.slice(2,4),16),_b=parseInt(_hx.slice(4,6),16); prevBg.setAttribute('style',`width:48px;height:48px;border-radius:14px;background:${_catBgCss(cat)};border:${window._catBordeCss ? _catBordeCss(cat,_r+','+_g+','+_b) : '1.5px solid rgba('+_r+','+_g+','+_b+',0.6)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;`); }
         // Inicializar foto existente
         window._editarCatImagenUrl = cat.iconoImagen || null;
         const _fotoPreview = document.getElementById('editar-cat-foto-preview');
@@ -4122,7 +4122,7 @@
                 const iconBackground = e.cat.iconoImagen ? 'transparent !important' : _catBgCss(e.cat);
                 const iconContent = e.cat.iconoImagen
                     ? `<img src="${e.cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`
-                    : (e.cat?.svgData ? `<svg viewBox="${e.cat.svgData.vb}" width="26" height="26" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
+                    : (e.cat?.svgData ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(e.cat.svgData) : e.cat.svgData.vb}" width="26" height="26" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
                 const catOps = ops.filter(o => o.categoryId === e.cat.id && o.type === e.type)
                     .sort((a,b) => new Date(b.date)-new Date(a.date));
                 const etiquetas = [...new Set(catOps.flatMap(o => o.etiquetas||[]))];
