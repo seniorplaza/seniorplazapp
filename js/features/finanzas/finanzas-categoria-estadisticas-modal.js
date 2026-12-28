@@ -61,7 +61,7 @@ function _abrirModalCatEst(data) {
 
     const isImageOnly = data.iconContent.includes('<img');
     const iconEl = document.getElementById('mce-icon');
-    iconEl.style.background = isImageOnly ? 'transparent' : color;
+    iconEl.style.background = isImageOnly ? 'transparent' : (data.bgCss || color);
     iconEl.style.border = isImageOnly ? 'none' : `1.5px solid ${color}88`;
     iconEl.style.overflow = 'hidden';
     iconEl.innerHTML = data.iconContent;

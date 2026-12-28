@@ -1753,7 +1753,7 @@
         if (!cat) return '';
         size = size || 20;
         if (cat.iconoImagen) return `<img src="${cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`;
-        if (cat.svgData) return `<svg viewBox="${cat.svgData.vb}" width="${size}" height="${size}" style="fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
+        if (cat.svgData) return `<svg viewBox="${cat.svgData.vb}" width="${size}" height="${size}" style="color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
         return `<span class="material-symbols-rounded" style="font-size:${size}px;color:${cat.iconColor||'#ffffff'};font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;">${cat.icon||'category'}</span>`;
     }
     function _setCatIcon(containerEl, cat, size, spanEl) {
@@ -1764,7 +1764,7 @@
             containerEl.style.overflow = 'hidden';
             containerEl.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="' + size + '" height="' + size + '" style="fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="' + size + '" height="' + size + '" style="color:' + color + ';fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
             containerEl.querySelectorAll('.__svg_icon').forEach(function(el){ el.remove(); });
             var targetSpan = (spanEl && containerEl.contains(spanEl)) ? spanEl : containerEl.querySelector('span.material-symbols-rounded');
@@ -1790,10 +1790,10 @@
             iconBg.style.overflow = 'hidden';
             iconBg.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-            iconBg.style.background = color;
-            iconBg.innerHTML = '<svg viewBox="' + cat.svgData.vb + '" width="22" height="22" style="fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            iconBg.style.background = _catBgCss(cat);
+            iconBg.innerHTML = '<svg viewBox="' + cat.svgData.vb + '" width="22" height="22" style="color:' + iconColor + ';fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
-            iconBg.style.background = color;
+            iconBg.style.background = _catBgCss(cat);
             iconBg.innerHTML = '<span id="modalAddGastoIcono" class="material-symbols-rounded" style="font-size:22px;color:' + iconColor + ';">' + (cat.icon || 'category') + '</span>';
         }
     }
@@ -1832,7 +1832,7 @@
             iconBox.className = 'categoria-icon-square';
             const _icbRgb = _hexToRgb(cat.color);
             const _icbAlpha = '1.00';
-            iconBox.style.cssText = `background:rgba(${_icbRgb},${_icbAlpha});border:1.5px solid rgba(${_icbRgb},0.6);`;
+            iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
             if (cat.iconoImagen) {
                 iconBox.style.setProperty('background', 'transparent', 'important');
                 iconBox.style.setProperty('border', 'none', 'important');
@@ -1842,16 +1842,16 @@
                 imgEl.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;';
                 iconBox.appendChild(imgEl);
             } else if (cat.svgData) {
-                iconBox.style.cssText = `background:rgba(${_icbRgb},${_icbAlpha});border:1.5px solid rgba(${_icbRgb},0.6);`;
+                iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
                 const svgEl = document.createElementNS('http://www.w3.org/2000/svg','svg');
                 svgEl.setAttribute('viewBox', cat.svgData.vb);
                 svgEl.setAttribute('width', '30');
                 svgEl.setAttribute('height', '30');
-                svgEl.style.cssText = `fill:${cat.iconColor||'#ffffff'}; display:block; flex-shrink:0; pointer-events:none;`;
+                svgEl.style.cssText = `color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'}; display:block; flex-shrink:0; pointer-events:none;`;
                 svgEl.innerHTML = cat.svgData.svg;
                 iconBox.appendChild(svgEl);
             } else {
-                iconBox.style.cssText = `background:rgba(${_icbRgb},${_icbAlpha});border:1.5px solid rgba(${_icbRgb},0.6);`;
+                iconBox.style.cssText = `background:${_catBgCss(cat)};border:1.5px solid rgba(${_icbRgb},0.6);`;
                 const innerIcon = document.createElement('span');
                 innerIcon.className = 'material-symbols-rounded';
                 innerIcon.style.cssText = `font-size:24px;color:${cat.iconColor||'#ffffff'};pointer-events:none;`;
@@ -1919,7 +1919,7 @@
             window._modalGastoCatSeleccionada = catId;
             const catThumb = document.getElementById('modalGastoCatThumb');
             const catNombre = document.getElementById('modalGastoCatNombre');
-            if (catThumb) catThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
+            if (catThumb) catThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
             if (catNombre) { catNombre.textContent = cat.name; catNombre.style.color = cat.color; }
             _setModalAddGastoHeader(cat);
             document.querySelectorAll('.modal-cat-btn-item').forEach(b => {
@@ -1943,9 +1943,14 @@
             if (preview) { _setCatIcon(preview.parentNode || preview, cat, 30, preview); }
             colorTemporal = cat.iconColor || '#ffffff';
             bgColorTemporal = cat.color || '#1e293b';
-            bgOpacityTemporal = 100;
+            bgGradientTemporal = _normalizarDegradado(cat.bgGradient);
+            bgOpacityTemporal = cat.bgOpacity ?? 100;
             iconoTemporal = cat.icon;
             _svgDataTemporal = cat.svgData || null;
+            const _pb = document.getElementById('iconoPreviewBg');
+            if (_pb) _pb.style.background = _catBgCss(cat);
+            if (typeof _actualizarFilaDegradados === 'function') _actualizarFilaDegradados();
+            if (typeof actualizarPrevisualizacionIcono === 'function') actualizarPrevisualizacionIcono();
         }
     }
     
@@ -2118,6 +2123,9 @@
         var ntp = document.getElementById('nueva-cat-tags-preview'); if(ntp) ntp.innerHTML='';
         window._nuevaCatIcono = 'category';
         window._nuevaCatColor = '#3b82f6';
+        window._nuevaCatBgGradient = null;
+        window._nuevaCatSvgData = null;
+        window._nuevaCatIconColor = '#ffffff';
         var tipoActivo = window._catTipoActivo || 'ALL';
         window._nuevaCatTipo = tipoActivo === 'INCOME' ? 'INCOME' : 'EXPENSE';
         const prev = document.getElementById('nueva-cat-icono-preview');
@@ -2139,6 +2147,7 @@
         const initBgOpacity = window._nuevaCatBgOpacity != null ? window._nuevaCatBgOpacity : 50;
         colorTemporal      = initIconColor;
         bgColorTemporal    = initBgColor;
+        bgGradientTemporal = _normalizarDegradado(window._nuevaCatBgGradient);
         bgOpacityTemporal = 100;
         iconoTemporal      = initIcono;
         const preview   = document.getElementById('iconoPreview');
@@ -2146,7 +2155,7 @@
         const _initSvg  = window._nuevaCatSvgData || null;
         _cargarSvgEnPreviewSelector(preview, _initSvg, initIcono, initIconColor);
         _svgDataTemporal = _initSvg;
-        if (previewBg) { const rgb = _hexToRgb(initBgColor); previewBg.style.background = `rgba(${rgb},${(initBgOpacity/100).toFixed(2)})`; }
+        if (previewBg) { previewBg.style.background = bgGradientTemporal ? _gradientCss(bgGradientTemporal, 100) : _bgCss(initBgColor, initBgOpacity); }
         if (typeof mostrarCategoriaIconos === 'function') mostrarCategoriaIconos('todos');
         document.getElementById('modalNuevaCategoria').style.display = 'none';
         document.getElementById('modalIconos').style.display = 'flex';
@@ -2250,7 +2259,7 @@
         const iconColor = window._nuevaCatIconColor || '#ffffff';
         const bgOpacity = 100;
         const id = 'cat_custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-        window.finanzasData.categorias.push({ id, name: nombre, type: tipo, icon: icono, color: color, iconColor: iconColor, bgOpacity: bgOpacity, tags: [], isDefault: false, orderIndex: 999, svgData: window._nuevaCatSvgData || null, iconoImagen: window._nuevaCatImagenUrl || null });
+        window.finanzasData.categorias.push({ id, name: nombre, type: tipo, icon: icono, color: color, iconColor: iconColor, bgOpacity: bgOpacity, tags: [], isDefault: false, orderIndex: 999, svgData: window._nuevaCatSvgData || null, bgGradient: _normalizarDegradado(window._nuevaCatBgGradient), iconoImagen: window._nuevaCatImagenUrl || null });
         guardarFinanzasData();
         guardarDatos && guardarDatos();
         filtrarCategorias(tipo);
@@ -2294,13 +2303,13 @@
         var _editIconBg = document.getElementById('editar-cat-icono-bg');
         if (_editIconBg) {
             if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="26" height="26" style="fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + cat.svgData.vb + '" width="26" height="26" style="color:' + previewIconColor + ';fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
             } else {
                 _editIconBg.innerHTML = '<span class="material-symbols-rounded" id="editar-cat-icono-preview" style="font-size:26px;color:' + previewIconColor + ';">' + (cat.icon || 'category') + '</span>';
             }
         }
         const prevBg = document.getElementById('editar-cat-icono-bg');
-        if (prevBg) { const _hx = previewBgColor.replace('#',''); const _r=parseInt(_hx.slice(0,2),16),_g=parseInt(_hx.slice(2,4),16),_b=parseInt(_hx.slice(4,6),16); prevBg.setAttribute('style',`width:48px;height:48px;border-radius:14px;background:rgba(${_r},${_g},${_b},${previewBgAlpha.toFixed(2)});border:1.5px solid rgba(${_r},${_g},${_b},0.6);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;`); }
+        if (prevBg) { const _hx = previewBgColor.replace('#',''); const _r=parseInt(_hx.slice(0,2),16),_g=parseInt(_hx.slice(2,4),16),_b=parseInt(_hx.slice(4,6),16); prevBg.setAttribute('style',`width:48px;height:48px;border-radius:14px;background:${_catBgCss(cat)};border:1.5px solid rgba(${_r},${_g},${_b},0.6);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;`); }
         // Inicializar foto existente
         window._editarCatImagenUrl = cat.iconoImagen || null;
         const _fotoPreview = document.getElementById('editar-cat-foto-preview');
@@ -2329,6 +2338,7 @@
         const initIcono     = (cat && cat.icon) || 'category';
         colorTemporal     = initIconColor;
         bgColorTemporal   = initBgColor;
+        bgGradientTemporal = _normalizarDegradado(cat && cat.bgGradient);
         bgOpacityTemporal = 100;
         iconoTemporal     = initIcono;
         const preview   = document.getElementById('iconoPreview');
@@ -2336,7 +2346,7 @@
         const _editSvg = cat && cat.svgData || null;
         _cargarSvgEnPreviewSelector(preview, _editSvg, initIcono, initIconColor);
         _svgDataTemporal = _editSvg;
-        if (previewBg) { const rgb = _hexToRgb(initBgColor); previewBg.style.background = `rgba(${rgb},${(initBgOpacity/100).toFixed(2)})`; }
+        if (previewBg) { previewBg.style.background = bgGradientTemporal ? _gradientCss(bgGradientTemporal, 100) : _bgCss(initBgColor, initBgOpacity); }
         if (typeof mostrarCategoriaIconos === 'function') mostrarCategoriaIconos('todos');
         document.getElementById('modalEditarCategoria').style.display = 'none';
         document.getElementById('modalIconos').style.display = 'flex';
@@ -2403,7 +2413,7 @@
             }
             
             btn.innerHTML = `
-                <div style="width:52px;height:52px;border-radius:14px;background:${cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,0.3);">
+                <div style="width:52px;height:52px;border-radius:14px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,0.3);">
                     ${_catIconHTML(cat,24)}
                 </div>
                 <div style="color:#cbd5e1;font-weight:700;font-size:11px;">${cat.name}</div>
@@ -2579,7 +2589,7 @@
             const item = document.createElement('div');
             item.className = 'operacion-item-card';
             item.innerHTML = `
-                <div style="width:40px;height:40px;border-radius:50%;background:${isAdjust ? '#334155' : (cat ? cat.color : '#64748b')};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <div style="width:40px;height:40px;border-radius:50%;background:${isAdjust ? '#334155' : (cat ? (cat.iconoImagen ? 'transparent' : _catBgCss(cat)) : '#64748b')};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
                     ${isAdjust
                         ? '<span class="material-symbols-rounded" style="font-size:20px;color:#ffffff;">build</span>'
                         : (cat ? _catIconHTML(cat,20) : '<span class="material-symbols-rounded" style="font-size:20px;color:white;">help</span>')}
@@ -3081,7 +3091,7 @@
                 _setModalAddGastoHeader(cat);
                 const catThumb = document.getElementById('modalGastoCatThumb');
                 const catNombre = document.getElementById('modalGastoCatNombre');
-                if (catThumb) catThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
+                if (catThumb) catThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
                 if (catNombre) { catNombre.textContent = cat.name; catNombre.style.color = cat.color; }
                 const dd = document.getElementById('modalGastoCatDropdown');
                 const chev = document.getElementById('modalGastoCatChevron');
@@ -3090,7 +3100,7 @@
                 _renderModalSubtags(cat);
             };
             btn.innerHTML = `
-                <div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : cat.color};border:none;">
+                <div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};border:none;">
                     ${_catIconHTML(cat,22)}
                 </div>
                 <div class="modal-cat-label">${cat.name}</div>
@@ -3774,6 +3784,7 @@
                 const isTransfer = op.type === 'TRANSFER';
                 const isIncome = op.type === 'INCOME';
                 const catColor = cat.color || (isTransfer ? '#818cf8' : (isIncome ? '#10b981' : '#ef4444'));
+                const catBgCss = cat.bgGradient ? _catBgCss(cat) : catColor;
                 const color = catColor;
                 const _hexToRgb = h => { const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h); return r ? parseInt(r[1],16)+','+parseInt(r[2],16)+','+parseInt(r[3],16) : (isTransfer?'129,140,248':(isIncome?'16,185,129':'239,68,68')); };
                 const bgColor = _hexToRgb(catColor);
@@ -3919,7 +3930,7 @@
                     if (_isMobile) {
                         row.innerHTML = `
                             <div style="display:flex;align-items:center;gap:12px;width:100%;">
-                                <div class="op-item-icon" style="background:${cat?.iconoImagen?'transparent':catColor};flex-shrink:0;overflow:hidden;">
+                                <div class="op-item-icon" style="background:${cat?.iconoImagen?'transparent':catBgCss};flex-shrink:0;overflow:hidden;">
                                     ${cat?.iconoImagen ? _catIconHTML(cat,'100%') : (cat?.svgData ? _catIconHTML(cat,26) : `<span class="material-symbols-rounded" style="font-size:20px;color:${cat?.iconColor||'#fff'};">${cat?.icon||(isIncome?'add_circle':'remove_circle')}</span>`)}
                                 </div>
                                 <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;">
@@ -3938,7 +3949,7 @@
                         `;
                     } else {
                         row.innerHTML = `
-                            <div class="op-item-icon" style="background:${cat?.iconoImagen?'transparent':catColor};flex-shrink:0;overflow:hidden;">
+                            <div class="op-item-icon" style="background:${cat?.iconoImagen?'transparent':catBgCss};flex-shrink:0;overflow:hidden;">
                                 ${cat?.iconoImagen ? _catIconHTML(cat,'100%') : (cat?.svgData ? _catIconHTML(cat,26) : `<span class="material-symbols-rounded" style="font-size:20px;color:${cat?.iconColor||'#fff'};">${cat?.icon||(isIncome?'add_circle':'remove_circle')}</span>`)}
                             </div>
                             <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;">
@@ -4108,10 +4119,10 @@
                 const totalOfType = entries.reduce((s,x)=>s+x.amount,0);
                 const pctOfType = totalOfType > 0 ? (e.amount/totalOfType*100).toFixed(0) : 0;
                 
-                const iconBackground = e.cat.iconoImagen ? 'transparent !important' : color;
+                const iconBackground = e.cat.iconoImagen ? 'transparent !important' : _catBgCss(e.cat);
                 const iconContent = e.cat.iconoImagen
                     ? `<img src="${e.cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`
-                    : (e.cat?.svgData ? `<svg viewBox="${e.cat.svgData.vb}" width="26" height="26" style="fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
+                    : (e.cat?.svgData ? `<svg viewBox="${e.cat.svgData.vb}" width="26" height="26" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
                 const catOps = ops.filter(o => o.categoryId === e.cat.id && o.type === e.type)
                     .sort((a,b) => new Date(b.date)-new Date(a.date));
                 const etiquetas = [...new Set(catOps.flatMap(o => o.etiquetas||[]))];
@@ -4164,6 +4175,7 @@
                             name: cat.name || 'Sin categoría',
                             iconContent: iconContent,
                             color: color,
+                            bgCss: _catBgCss(cat),
                             isIncome: isIncome,
                             amount: amount,
                             totalOfType: totalOfType,
@@ -4387,7 +4399,7 @@
                 const catIconHtml = cat.iconoImagen
                     ? `<img src="${cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;">`
                     : `${_catIconHTML(cat,22)}`;
-                if (origenWrap) { origenWrap.style.background = cat.iconoImagen ? 'transparent' : cat.color; origenWrap.style.overflow = 'hidden'; origenWrap.style.border = 'none'; origenWrap.innerHTML = catIconHtml; }
+                if (origenWrap) { origenWrap.style.background = cat.iconoImagen ? 'transparent' : _catBgCss(cat); origenWrap.style.overflow = 'hidden'; origenWrap.style.border = 'none'; origenWrap.innerHTML = catIconHtml; }
                 if (origenNombreEl) { origenNombreEl.textContent = cat.name; origenNombreEl.style.color = '#e2e8f0'; }
             } else {
                 if (origenWrap) { origenWrap.style.background = 'rgba(30,41,59,0.7)'; origenWrap.style.border = '1px solid rgba(255,255,255,0.07)'; origenWrap.innerHTML = '<span class="material-symbols-rounded" id="eop-cuenta-origen-icon" style="font-size:22px;color:#475569;">category</span>'; }
@@ -4435,7 +4447,7 @@
                 const catIconHtml = cat.iconoImagen
                     ? `<img src="${cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;">`
                     : `${_catIconHTML(cat,22)}`;
-                if (destinoWrap) { destinoWrap.style.background = cat.iconoImagen ? 'transparent' : cat.color; destinoWrap.style.overflow = 'hidden'; destinoWrap.style.border = 'none'; destinoWrap.innerHTML = catIconHtml; }
+                if (destinoWrap) { destinoWrap.style.background = cat.iconoImagen ? 'transparent' : _catBgCss(cat); destinoWrap.style.overflow = 'hidden'; destinoWrap.style.border = 'none'; destinoWrap.innerHTML = catIconHtml; }
                 if (destinoNombreEl) { destinoNombreEl.textContent = cat.name; destinoNombreEl.style.color = cat.color; }
             } else {
                 if (destinoWrap) { destinoWrap.style.background = 'rgba(30,41,59,0.7)'; destinoWrap.style.border = '1px solid rgba(255,255,255,0.07)'; destinoWrap.innerHTML = '<span class="material-symbols-rounded" id="eop-destino-icon" style="font-size:22px;color:#475569;">category</span>'; }
@@ -4618,7 +4630,7 @@
             const btn = document.createElement('button');
             const sel = cat.id === selectedId;
             btn.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:13px;border:2px solid ${sel ? cat.color : 'transparent'};background:${sel ? cat.color+'22' : 'rgba(15,23,42,0.5)'};cursor:pointer;transition:all 0.15s;`;
-            btn.innerHTML = `<div style="width:38px;height:38px;border-radius:11px;background:${cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,19)}</div><div style="color:${sel ? '#f1f5f9' : '#cbd5e1'};font-size:10px;font-weight:700;text-align:center;line-height:1.2;">${cat.name}</div>`;
+            btn.innerHTML = `<div style="width:38px;height:38px;border-radius:11px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,19)}</div><div style="color:${sel ? '#f1f5f9' : '#cbd5e1'};font-size:10px;font-weight:700;text-align:center;line-height:1.2;">${cat.name}</div>`;
             btn.onclick = () => {
                 const changed = window._eopCatId !== cat.id;
                 window._eopCatId = cat.id;
@@ -4955,14 +4967,14 @@
                 window._progSubtag = null;
                 document.querySelectorAll('#' + gridId + ' .modal-cat-btn-item').forEach(b => b.classList.remove('selected'));
                 btn.classList.add('selected');
-                document.getElementById('prog-cat-thumb').innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
+                document.getElementById('prog-cat-thumb').innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
                 const nEl = document.getElementById('prog-cat-nombre');
                 if (nEl) { nEl.textContent = cat.name; nEl.style.color = cat.color; }
                 document.getElementById('prog-cat-dropdown').style.display = 'none';
                 document.getElementById('prog-cat-chevron').style.transform = '';
                 _renderProgSubtags(cat, 'prog-subtag-section', 'prog-subtag-grid', '_progSubtag');
             };
-            btn.innerHTML = `<div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : cat.color};border:none;">${_catIconHTML(cat,22)}</div><div class="modal-cat-label">${cat.name}</div>`;
+            btn.innerHTML = `<div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};border:none;">${_catIconHTML(cat,22)}</div><div class="modal-cat-label">${cat.name}</div>`;
             grid.appendChild(btn);
         });
     }
@@ -5014,7 +5026,7 @@
         const eThumb = document.getElementById('eprog-cat-thumb');
         const eNombre = document.getElementById('eprog-cat-nombre');
         if (cat) {
-            if (eThumb) eThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
+            if (eThumb) eThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
             if (eNombre) { eNombre.textContent = cat.name; eNombre.style.color = cat.color; }
         } else {
             if (eThumb) eThumb.innerHTML = '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">category</span>';
@@ -5067,13 +5079,13 @@
                 btn.classList.add('selected');
                 const eThumb = document.getElementById('eprog-cat-thumb');
                 const eNombre = document.getElementById('eprog-cat-nombre');
-                if (eThumb) eThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : cat.color};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
+                if (eThumb) eThumb.innerHTML = `<div style="width:38px;height:38px;border-radius:10px;background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};display:flex;align-items:center;justify-content:center;overflow:hidden;">${_catIconHTML(cat,20)}</div>`;
                 if (eNombre) { eNombre.textContent = cat.name; eNombre.style.color = cat.color; }
                 document.getElementById('eprog-cat-dropdown').style.display = 'none';
                 document.getElementById('eprog-cat-chevron').style.transform = '';
                 _renderProgSubtags(cat, 'eprog-subtag-section', 'eprog-subtag-grid', '_editProgSubtag');
             };
-            btn.innerHTML = `<div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : cat.color};border:none;">${_catIconHTML(cat,22)}</div><div class="modal-cat-label">${cat.name}</div>`;
+            btn.innerHTML = `<div class="modal-cat-icon-sq" style="background:${cat.iconoImagen ? 'transparent' : _catBgCss(cat)};border:none;">${_catIconHTML(cat,22)}</div><div class="modal-cat-label">${cat.name}</div>`;
             grid.appendChild(btn);
         });
     }
