@@ -65,7 +65,7 @@ function _editRenderCatDropdown(target) {
         const catObjKey = target === 'habito' ? '_editHabitoCatObj' : '_editTareaCatObj';
         if (window[catObjKey]) selCat = _editCatObjectToFake(window[catObjKey]);
     }
-    const bgColor = selCat ? selCat.color : '#334155';
+    const bgColor = selCat ? _catBgCss(selCat) : '#334155';
     const icon    = selCat ? selCat.icon  : 'category';
     const nombre  = selCat ? selCat.name  : 'Sin categoría';
     const selTag  = window[etqKey] || null;
@@ -81,7 +81,7 @@ function _editRenderCatDropdown(target) {
         const iconH = (typeof _catIconHTML === 'function') ? _catIconHTML(c, 22)
             : `<span class="material-symbols-rounded" style="color:${c.iconColor||'white'};font-size:22px;">${c.icon||'category'}</span>`;
         return `<button onclick="_editSelCat('${target}','${c.id}')" class="modal-cat-btn-item${isSel ? ' selected' : ''}">
-            <div class="modal-cat-icon-sq" style="background:${c.iconoImagen ? 'transparent' : c.color};border:none;">${iconH}</div>
+            <div class="modal-cat-icon-sq" style="background:${c.iconoImagen ? 'transparent' : _catBgCss(c)};border:none;">${iconH}</div>
             <div class="modal-cat-label">${c.name}</div>
         </button>`;
     }).join('');
@@ -186,7 +186,7 @@ function _editResolveCatId(categoria) {
 }
 function _editCatObjectToFake(categoria) {
     if (!categoria) return null;
-    return { id: '__fake__', color: categoria.color || '#334155', icon: categoria.icono || 'category', name: categoria.nombre || 'Sin categoría', tags: [] };
+    return { id: '__fake__', color: categoria.color || '#334155', bgGradient: categoria.bgGradient || null, iconColor: categoria.iconColor || null, svgData: categoria.svgData || null, icon: categoria.icono || 'category', name: categoria.nombre || 'Sin categoría', tags: [] };
 }
 
 function _editRemoveRecordatorio(target, i) {
