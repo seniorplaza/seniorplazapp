@@ -1729,7 +1729,7 @@
             }
             _svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(svgData) : svgData.vb);
             _svgEl.setAttribute('width', window._catSvgAncho ? _catSvgAncho(svgData,30) : '30');
-            _svgEl.setAttribute('height','30');
+            _svgEl.setAttribute('height', window._catSvgAlto ? _catSvgAlto(svgData,30) : '30');
             _svgEl.style.cssText = 'color:'+color+';fill:currentColor;flex-shrink:0;';
             _svgEl.innerHTML = svgData.svg;
         } else {
@@ -1753,7 +1753,7 @@
         if (!cat) return '';
         size = size || 20;
         if (cat.iconoImagen) return `<img src="${cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`;
-        if (cat.svgData) return `<svg viewBox="${window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(cat.svgData,size) : size}" height="${size}" style="color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
+        if (cat.svgData) return `<svg viewBox="${window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(cat.svgData,size) : size}" height="${window._catSvgAlto ? _catSvgAlto(cat.svgData,size) : size}" style="color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'};flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg>`;
         return `<span class="material-symbols-rounded" style="font-size:${size}px;color:${cat.iconColor||'#ffffff'};font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;">${cat.icon||'category'}</span>`;
     }
     function _setCatIcon(containerEl, cat, size, spanEl) {
@@ -1764,7 +1764,7 @@
             containerEl.style.overflow = 'hidden';
             containerEl.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,size) : size) + '" height="' + size + '" style="color:' + color + ';fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            containerEl.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,size) : size) + '" height="' + (window._catSvgAlto ? _catSvgAlto(cat.svgData,size) : size) + '" style="color:' + color + ';fill:' + color + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
             containerEl.querySelectorAll('.__svg_icon').forEach(function(el){ el.remove(); });
             var targetSpan = (spanEl && containerEl.contains(spanEl)) ? spanEl : containerEl.querySelector('span.material-symbols-rounded');
@@ -1791,7 +1791,7 @@
             iconBg.innerHTML = '<img src="' + cat.iconoImagen + '" style="width:100%;height:100%;object-fit:cover;">';
         } else if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
             iconBg.style.background = _catBgCss(cat);
-            iconBg.innerHTML = '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,22) : 22) + '" height="22" style="color:' + iconColor + ';fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+            iconBg.innerHTML = '<svg viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,22) : 22) + '" height="' + (window._catSvgAlto ? _catSvgAlto(cat.svgData,22) : 22) + '" style="color:' + iconColor + ';fill:' + iconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
         } else {
             iconBg.style.background = _catBgCss(cat);
             iconBg.innerHTML = '<span id="modalAddGastoIcono" class="material-symbols-rounded" style="font-size:22px;color:' + iconColor + ';">' + (cat.icon || 'category') + '</span>';
@@ -1846,7 +1846,7 @@
                 const svgEl = document.createElementNS('http://www.w3.org/2000/svg','svg');
                 svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb);
                 svgEl.setAttribute('width', window._catSvgAncho ? _catSvgAncho(cat.svgData,30) : '30');
-                svgEl.setAttribute('height', '30');
+                svgEl.setAttribute('height', window._catSvgAlto ? _catSvgAlto(cat.svgData,30) : '30');
                 svgEl.style.cssText = `color:${cat.iconColor||'#ffffff'};fill:${cat.iconColor||'#ffffff'}; display:block; flex-shrink:0; pointer-events:none;`;
                 svgEl.innerHTML = cat.svgData.svg;
                 iconBox.appendChild(svgEl);
@@ -2303,7 +2303,7 @@
         var _editIconBg = document.getElementById('editar-cat-icono-bg');
         if (_editIconBg) {
             if (cat.svgData && cat.svgData.vb && cat.svgData.svg) {
-                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,26) : 26) + '" height="26" style="color:' + previewIconColor + ';fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
+                _editIconBg.innerHTML = '<svg class="__svg_icon" viewBox="' + (window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb) + '" width="' + (window._catSvgAncho ? _catSvgAncho(cat.svgData,26) : 26) + '" height="' + (window._catSvgAlto ? _catSvgAlto(cat.svgData,26) : 26) + '" style="color:' + previewIconColor + ';fill:' + previewIconColor + ';flex-shrink:0;display:block;" xmlns="http://www.w3.org/2000/svg">' + cat.svgData.svg + '</svg>';
             } else {
                 _editIconBg.innerHTML = '<span class="material-symbols-rounded" id="editar-cat-icono-preview" style="font-size:26px;color:' + previewIconColor + ';">' + (cat.icon || 'category') + '</span>';
             }
@@ -4122,7 +4122,7 @@
                 const iconBackground = e.cat.iconoImagen ? 'transparent !important' : _catBgCss(e.cat);
                 const iconContent = e.cat.iconoImagen
                     ? `<img src="${e.cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`
-                    : (e.cat?.svgData ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(e.cat.svgData) : e.cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(e.cat.svgData,26) : 26}" height="26" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
+                    : (e.cat?.svgData ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(e.cat.svgData) : e.cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(e.cat.svgData,26) : 26}" height="${window._catSvgAlto ? _catSvgAlto(e.cat.svgData,26) : 26}" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
                 const catOps = ops.filter(o => o.categoryId === e.cat.id && o.type === e.type)
                     .sort((a,b) => new Date(b.date)-new Date(a.date));
                 const etiquetas = [...new Set(catOps.flatMap(o => o.etiquetas||[]))];
