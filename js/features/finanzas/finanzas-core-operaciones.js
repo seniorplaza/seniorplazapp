@@ -5092,14 +5092,25 @@
         const unidadTxt = r.cada === 1
             ? (r.unidad === 'dias' ? 'cada día' : r.unidad === 'semanas' ? 'cada semana' : 'cada mes')
             : 'cada ' + r.cada + ' ' + r.unidad;
-        let resumen;
-        if (fechas.length === 0) resumen = 'La fecha final es anterior al primer pago';
-        else {
+        const resumenEl = document.getElementById('prog-rep-resumen');
+        if (!resumenEl) return;
+        if (fechas.length === 0) {
+            resumenEl.textContent = 'La fecha final es anterior al primer pago';
+        } else {
             const ult = new Date(fechas[fechas.length - 1] + 'T00:00:00');
-            resumen = fechas.length + (fechas.length === 1 ? ' pago' : ' pagos') + ' · ' + unidadTxt +
-                ' · último el ' + ult.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+            const importeEl = document.getElementById('prog-importe');
+            const importeRaw = importeEl ? importeEl.value : '';
+            const importe = typeof parseMoneyInput === 'function'
+                ? parseMoneyInput(importeRaw)
+                : parseFloat(String(importeRaw).replace(/\./g,'').replace(',','.')) || 0;
+            const total = importe * fechas.length;
+            const esIngreso = window._progTipo === 'INCOME';
+            const signo = esIngreso ? '+' : '-';
+            const colorTotal = esIngreso ? '#6ee7b7' : '#fca5a5';
+            resumenEl.innerHTML = fechas.length + (fechas.length === 1 ? ' pago' : ' pagos') + ' · ' + unidadTxt +
+                ' · último el ' + ult.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) +
+                ' · total <span style="color:' + colorTotal + ';">' + signo + fmtFinanza(total) + '</span>';
         }
-        setTxt('prog-rep-resumen', resumen);
     }
     function setProgRepeticion(activa) {
         _cerrarProgCalPanel();
@@ -5167,6 +5178,7 @@
         document.getElementById('prog-cat-nombre').style.color = '#e2e8f0';
         document.getElementById('prog-cat-thumb').innerHTML = '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">category</span>';
         _renderProgCatGrid(tipo);
+        _progRepRender();
     }
 
     function toggleProgCatDropdown() {
