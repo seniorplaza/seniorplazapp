@@ -414,10 +414,10 @@
                     <div style="color:#94a3b8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px;">Editar importe</div>
                     <div style="color:#f1f5f9;font-size:15px;font-weight:800;margin-bottom:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label || '—'}</div>
                     <div style="background:#1e293b;border:1px solid rgba(59,130,246,0.25);border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:8px;margin-bottom:12px;position:relative;">
-                        <input id="_modalCantidadInput" type="text" inputmode="decimal" value="${valorActual}"
+                        <input id="_modalCantidadInput" class="importe-grande" type="text" inputmode="decimal" value="${valorActual}"
                             style="flex:1;background:transparent;border:none;outline:none;color:#f1f5f9;font-size:28px !important;font-weight:900;font-family:Manrope,sans-serif;text-align:center;min-width:0;padding-right:28px;width:100%;box-sizing:border-box;"
                             oninput="fmtMoneyInput(this)">
-                        <span style="color:#3b82f6;font-size:28px;font-weight:900;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
+                        <span class="importe-grande-euro" style="color:#3b82f6;flex-shrink:0;position:absolute;right:16px;">€</span>
                     </div>
                     <input id="_modalCantidadNota" type="text" placeholder="Nota (opcional)…"
                         style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#94a3b8;font-size:13px;font-family:Manrope,sans-serif;outline:none;margin-bottom:20px;">

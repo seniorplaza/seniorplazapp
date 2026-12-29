@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261210-cache1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-importe-programados1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5357,7 +5357,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261228-saldos-edicion1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-importe-programados1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5666,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261228-saldos-edicion1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-importe-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5830,10 +5830,10 @@
                     transition:border-color 0.15s;position:relative;"
                         onfocusin="this.style.borderColor='rgba(59,130,246,0.6)'"
                         onfocusout="this.style.borderColor='rgba(59,130,246,0.25)'">
-                        <input type="text" id="modalGastoImporte" inputmode="decimal" placeholder="0,00"
+                        <input type="text" id="modalGastoImporte" class="importe-grande importe-grande-pc" inputmode="decimal" placeholder="0,00"
                             style="background:transparent;border:none;outline:none;color:#f1f5f9;font-size:26px;font-weight:700;font-family:Manrope,sans-serif;text-align:center;width:100%;min-width:0;box-sizing:border-box;cursor:text;padding-right:28px;"
                             oninput="fmtMoneyInput && fmtMoneyInput(this)">
-                        <span id="modalGastoEuroSymbol"
+                        <span id="modalGastoEuroSymbol" class="importe-grande-euro importe-grande-euro-pc"
                             style="color:#f87171;font-size:26px;font-weight:700;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
                     </div>
                 </div>
@@ -5871,7 +5871,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261210-cache1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-importe-programados1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -5949,10 +5949,10 @@
                     transition:border-color 0.15s;position:relative;"
                     onfocusin="this.style.borderColor='rgba(59,130,246,0.6)'"
                     onfocusout="this.style.borderColor='rgba(59,130,246,0.25)'">
-                    <input type="text" id="eop-importe" inputmode="decimal"
+                    <input type="text" id="eop-importe" class="importe-grande importe-grande-pc" inputmode="decimal"
                         style="background:transparent;border:none;outline:none;color:#f1f5f9;font-size:18px;font-weight:700;font-family:Manrope,sans-serif;text-align:center;width:100%;min-width:0;box-sizing:border-box;cursor:text;padding-right:24px;"
                         onclick="this.select()">
-                    <span id="eop-importe-euro"
+                    <span id="eop-importe-euro" class="importe-grande-euro importe-grande-euro-pc"
                         style="color:#3b82f6;font-size:28px;font-weight:900;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
                 </div>
             </div>
@@ -6309,11 +6309,11 @@
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Importe</label>
                     <div
                         style="background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 16px;position:relative;">
-                        <input type="text" id="prog-importe" inputmode="decimal" placeholder="0,00"
+                        <input type="text" id="prog-importe" class="importe-grande" inputmode="decimal" placeholder="0,00"
                             style="background:transparent;border:none;outline:none;color:#f1f5f9;font-size:26px;font-weight:700;font-family:Manrope,sans-serif;text-align:center;width:100%;min-width:0;box-sizing:border-box;padding-right:28px;"
                             oninput="fmtMoneyInput && fmtMoneyInput(this)">
                         <span
-                            style="color:#94a3b8;font-size:26px;font-weight:700;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
+                            class="importe-grande-euro" style="color:#94a3b8;flex-shrink:0;position:absolute;right:16px;">€</span>
                     </div>
                 </div>
 
@@ -6370,6 +6370,51 @@
                         </div>
                         <div id="prog-cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;"
                             ontouchstart="_progCalSwipeStart(event)" ontouchend="_progCalSwipeEnd(event)"></div>
+                    </div>
+                </div>
+
+                <!-- Repetir -->
+                <div style="margin-bottom:16px;">
+                    <label
+                        style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Repetir</label>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <button id="prog-rep-una" onclick="setProgRepeticion(false)"
+                            style="padding:10px;border-radius:12px;border:2px solid rgba(100,116,139,0.5);background:rgba(100,116,139,0.15);color:#e2e8f0;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;">Una vez</button>
+                        <button id="prog-rep-repetir" onclick="setProgRepeticion(true)"
+                            style="padding:10px;border-radius:12px;border:2px solid rgba(100,116,139,0.2);background:transparent;color:#64748b;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;">Repetir</button>
+                    </div>
+                    <div id="prog-rep-panel" style="display:none;margin-top:10px;background:rgba(15,23,42,0.6);border:1px solid rgba(100,116,139,0.2);border-radius:14px;padding:13px 16px;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;">Cada</span>
+                            <button onclick="_progRepCada(-1)" aria-label="Menos"
+                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">−</button>
+                            <span id="prog-rep-cada-val" style="color:#f1f5f9;font-size:15px;font-weight:800;min-width:22px;text-align:center;">1</span>
+                            <button onclick="_progRepCada(1)" aria-label="Más"
+                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">+</button>
+                            <button id="prog-rep-u-dias" onclick="_progRepUnidad('dias')" class="modal-frec-btn">días</button>
+                            <button id="prog-rep-u-semanas" onclick="_progRepUnidad('semanas')" class="modal-frec-btn">semanas</button>
+                            <button id="prog-rep-u-meses" onclick="_progRepUnidad('meses')" class="modal-frec-btn">meses</button>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+                            <button id="prog-rep-modo-numero" onclick="_progRepModo('numero')"
+                                style="padding:9px;border-radius:11px;border:2px solid rgba(100,116,139,0.5);background:rgba(100,116,139,0.15);color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;">Nº de pagos</button>
+                            <button id="prog-rep-modo-hasta" onclick="_progRepModo('hasta')"
+                                style="padding:9px;border-radius:11px;border:2px solid rgba(100,116,139,0.2);background:transparent;color:#64748b;font-size:12px;font-weight:700;cursor:pointer;">Hasta fecha</button>
+                        </div>
+                        <div id="prog-rep-numero-row" style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;flex:1;">Número de pagos</span>
+                            <button onclick="_progRepNumero(-1)" aria-label="Menos pagos"
+                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">−</button>
+                            <span id="prog-rep-numero-val" style="color:#f1f5f9;font-size:15px;font-weight:800;min-width:26px;text-align:center;">12</span>
+                            <button onclick="_progRepNumero(1)" aria-label="Más pagos"
+                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">+</button>
+                        </div>
+                        <div id="prog-rep-hasta-row" style="display:none;align-items:center;gap:8px;margin-top:12px;">
+                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;flex:1;">Último pago hasta</span>
+                            <input type="date" id="prog-rep-hasta" onchange="_progRepHastaChange(this.value)"
+                                style="background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:10px;color:#f1f5f9;font-size:13px;font-weight:700;padding:8px 10px;outline:none;font-family:inherit;color-scheme:dark;">
+                        </div>
+                        <div id="prog-rep-resumen" style="color:#94a3b8;font-size:12px;font-weight:700;margin-top:12px;text-align:center;"></div>
                     </div>
                 </div>
 
@@ -6473,11 +6518,11 @@
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Importe</label>
                     <div
                         style="background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:12px;display:flex;align-items:center;gap:6px;padding:11px 16px;position:relative;">
-                        <input type="text" id="eprog-importe" inputmode="decimal" placeholder="0,00"
+                        <input type="text" id="eprog-importe" class="importe-grande" inputmode="decimal" placeholder="0,00"
                             style="background:transparent;border:none;outline:none;color:#f1f5f9;font-size:26px;font-weight:700;font-family:Manrope,sans-serif;text-align:center;width:100%;min-width:0;box-sizing:border-box;padding-right:28px;"
                             oninput="fmtMoneyInput && fmtMoneyInput(this)">
                         <span
-                            style="color:#94a3b8;font-size:26px;font-weight:700;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
+                            class="importe-grande-euro" style="color:#94a3b8;flex-shrink:0;position:absolute;right:16px;">€</span>
                     </div>
                 </div>
 
@@ -6557,6 +6602,11 @@
                         <span class="material-symbols-rounded" style="font-size:16px;">save</span>Guardar
                     </button>
                 </div>
+                <button id="eprog-eliminar-serie" onclick="eliminarRestoSerieProgramado()"
+                    style="display:none;width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1.5px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.08);color:#f87171;font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:6px;transition:all 0.15s;">
+                    <span class="material-symbols-rounded" style="font-size:16px;">delete_sweep</span><span id="eprog-eliminar-serie-txt">Eliminar resto de la serie</span>
+                </button>
+
             </div>
         </div>
     </div>

@@ -1274,12 +1274,12 @@
                     transition:border-color 0.15s;position:relative;"
                     onfocusin="this.style.borderColor='rgba(59,130,246,0.6)'"
                     onfocusout="this.style.borderColor='rgba(59,130,246,0.25)'">
-                    <input id="traspasoImporte" type="text" inputmode="decimal" placeholder="0,00"
+                    <input id="traspasoImporte" class="importe-grande" type="text" inputmode="decimal" placeholder="0,00"
                         style="background:transparent;border:none;outline:none;
                         color:#f1f5f9;font-size:26px;font-weight:700;text-align:center;font-family:Manrope,sans-serif;
                         width:100%;min-width:0;box-sizing:border-box;padding-right:28px;"
                         oninput="fmtTraspasoImporte(this);actualizarResumenTraspaso()">
-                    <span class="traspaso-euro-symbol" style="color:#3b82f6;font-size:26px;font-weight:700;flex-shrink:0;line-height:1;position:absolute;right:16px;">€</span>
+                    <span class="traspaso-euro-symbol importe-grande-euro" style="color:#3b82f6;flex-shrink:0;position:absolute;right:16px;">€</span>
                 </div>
             </div>
 
@@ -4931,6 +4931,96 @@
     window._editProgTipo = 'EXPENSE';
     window._editProgCatId = null;
     window._editProgSubtag = null;
+    window._progRep = { activa: false, cada: 1, unidad: 'meses', modo: 'numero', numero: 12, hasta: '' };
+
+    // Fechas de una serie: mensual con día ancla y clamp (31 ene -> 28 feb -> 31 mar), local, tope 60.
+    function _progFechasSerie(fechaIso, cada, unidad, numero, hastaIso) {
+        const base = new Date(fechaIso + 'T00:00:00');
+        if (isNaN(base)) return [];
+        cada = Math.max(1, Math.min(60, parseInt(cada, 10) || 1));
+        const tope = hastaIso ? 60 : Math.max(1, Math.min(60, parseInt(numero, 10) || 1));
+        const fechas = [];
+        for (let i = 0; i < tope; i++) {
+            let d;
+            if (unidad === 'meses') {
+                const mesDestino = new Date(base.getFullYear(), base.getMonth() + i * cada, 1);
+                const ultimoDia = new Date(mesDestino.getFullYear(), mesDestino.getMonth() + 1, 0).getDate();
+                d = new Date(mesDestino.getFullYear(), mesDestino.getMonth(), Math.min(base.getDate(), ultimoDia));
+            } else {
+                d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i * cada * (unidad === 'semanas' ? 7 : 1));
+            }
+            const iso = _fechaLocalISO(d);
+            if (hastaIso && iso > hastaIso) break;
+            fechas.push(iso);
+        }
+        return fechas;
+    }
+    function _progRepFechasActuales() {
+        const r = window._progRep;
+        const fecha = document.getElementById('prog-fecha').value;
+        if (!fecha) return [];
+        return _progFechasSerie(fecha, r.cada, r.unidad, r.numero, r.modo === 'hasta' ? r.hasta : '');
+    }
+    function _progRepRender() {
+        const r = window._progRep;
+        const chip = (id, activo) => {
+            const b = document.getElementById(id); if (!b) return;
+            b.style.border = activo ? '2px solid rgba(100,116,139,0.5)' : '2px solid rgba(100,116,139,0.2)';
+            b.style.background = activo ? 'rgba(100,116,139,0.15)' : 'transparent';
+            b.style.color = activo ? '#e2e8f0' : '#64748b';
+        };
+        chip('prog-rep-una', !r.activa);
+        chip('prog-rep-repetir', r.activa);
+        const panel = document.getElementById('prog-rep-panel');
+        if (panel) panel.style.display = r.activa ? 'block' : 'none';
+        if (!r.activa) return;
+        const setTxt = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+        setTxt('prog-rep-cada-val', r.cada);
+        setTxt('prog-rep-numero-val', r.numero);
+        ['dias', 'semanas', 'meses'].forEach(u => {
+            const b = document.getElementById('prog-rep-u-' + u);
+            if (b) b.classList.toggle('modal-frec-active', r.unidad === u);
+        });
+        chip('prog-rep-modo-numero', r.modo === 'numero');
+        chip('prog-rep-modo-hasta', r.modo === 'hasta');
+        const filaNum = document.getElementById('prog-rep-numero-row');
+        const filaHasta = document.getElementById('prog-rep-hasta-row');
+        if (filaNum) filaNum.style.display = r.modo === 'numero' ? 'flex' : 'none';
+        if (filaHasta) filaHasta.style.display = r.modo === 'hasta' ? 'flex' : 'none';
+        const hastaIn = document.getElementById('prog-rep-hasta');
+        if (hastaIn && r.hasta && hastaIn.value !== r.hasta) hastaIn.value = r.hasta;
+        const fechas = _progRepFechasActuales();
+        const unidadTxt = r.cada === 1
+            ? (r.unidad === 'dias' ? 'cada día' : r.unidad === 'semanas' ? 'cada semana' : 'cada mes')
+            : 'cada ' + r.cada + ' ' + r.unidad;
+        let resumen;
+        if (fechas.length === 0) resumen = 'La fecha final es anterior al primer pago';
+        else {
+            const ult = new Date(fechas[fechas.length - 1] + 'T00:00:00');
+            resumen = fechas.length + (fechas.length === 1 ? ' pago' : ' pagos') + ' · ' + unidadTxt +
+                ' · último el ' + ult.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+        setTxt('prog-rep-resumen', resumen);
+    }
+    function setProgRepeticion(activa) {
+        window._progRep.activa = !!activa;
+        if (activa && !window._progRep.hasta) {
+            const fecha = document.getElementById('prog-fecha').value;
+            if (fecha) window._progRep.hasta = _progFechasSerie(fecha, 1, 'meses', 12, '')[11] || fecha;
+        }
+        _progRepRender();
+    }
+    function _progRepCada(delta) {
+        window._progRep.cada = Math.max(1, Math.min(60, window._progRep.cada + delta));
+        _progRepRender();
+    }
+    function _progRepUnidad(u) { window._progRep.unidad = u; _progRepRender(); }
+    function _progRepModo(m) { window._progRep.modo = m; _progRepRender(); }
+    function _progRepNumero(delta) {
+        window._progRep.numero = Math.max(1, Math.min(60, window._progRep.numero + delta));
+        _progRepRender();
+    }
+    function _progRepHastaChange(v) { window._progRep.hasta = v || ''; _progRepRender(); }
 
     function abrirModalProgramado() {
         if (!window.finanzasData.programados) window.finanzasData.programados = [];
@@ -4952,6 +5042,8 @@
         document.getElementById('prog-cat-thumb').innerHTML = '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">category</span>';
         document.getElementById('prog-cat-dropdown').style.display = 'none';
         document.getElementById('prog-cat-chevron').style.transform = '';
+        window._progRep = { activa: false, cada: 1, unidad: 'meses', modo: 'numero', numero: 12, hasta: '' };
+        _progRepRender();
         setProgramadoTipo('EXPENSE');
         _renderProgCatGrid('EXPENSE');
         document.getElementById('modalProgramado').style.display = 'flex';
@@ -5024,22 +5116,31 @@
         const catId = window._progCatId;
         const cat = catId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === catId) : null;
         if (!window.finanzasData.programados) window.finanzasData.programados = [];
-        window.finanzasData.programados.push({
-            id: 'prog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-            type: tipo,
-            categoryId: catId || null,
-            note: cat ? cat.name : (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'),
-            comment: nota,
-            amount: importe,
-            scheduledDate: fecha,
-            ...(window._progSubtag ? { subtag: window._progSubtag } : {}),
-            createdAt: new Date().toISOString()
+        const fechas = window._progRep.activa ? _progRepFechasActuales() : [fecha];
+        if (fechas.length === 0) {
+            _mostrarToast && _mostrarToast('error', '#ef4444', 'La fecha final es anterior al primer pago');
+            return;
+        }
+        const serieId = fechas.length > 1 ? 'serie_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) : null;
+        fechas.forEach((f, i) => {
+            window.finanzasData.programados.push({
+                id: 'prog_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 7),
+                type: tipo,
+                categoryId: catId || null,
+                note: cat ? cat.name : (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'),
+                comment: nota,
+                amount: importe,
+                scheduledDate: f,
+                ...(serieId ? { serieId: serieId } : {}),
+                ...(window._progSubtag ? { subtag: window._progSubtag } : {}),
+                createdAt: new Date().toISOString()
+            });
         });
         guardarFinanzasData();
         guardarDatos && guardarDatos();
         cerrarModalProgramado();
         renderHistorialOperaciones();
-        _mostrarToast && _mostrarToast('schedule_send', '#94a3b8', 'Pago programado');
+        _mostrarToast && _mostrarToast('schedule_send', '#94a3b8', fechas.length > 1 ? fechas.length + ' pagos programados' : 'Pago programado');
     }
 
     function abrirModalEditarProgramado(id) {
@@ -5070,6 +5171,13 @@
         document.getElementById('eprog-cat-chevron').style.transform = '';
         _renderEProgCatGrid(p.type || 'EXPENSE', p.categoryId);
         _renderProgSubtags(cat, 'eprog-subtag-section', 'eprog-subtag-grid', '_editProgSubtag');
+        const btnSerie = document.getElementById('eprog-eliminar-serie');
+        if (btnSerie) {
+            const resto = p.serieId ? (window.finanzasData.programados || []).filter(x => x.serieId === p.serieId && x.scheduledDate >= p.scheduledDate).length : 0;
+            btnSerie.style.display = resto > 1 ? 'flex' : 'none';
+            const txtSerie = document.getElementById('eprog-eliminar-serie-txt');
+            if (txtSerie) txtSerie.textContent = 'Eliminar resto de la serie (' + resto + ')';
+        }
         document.getElementById('modalEditarProgramado').style.display = 'flex';
         _prepararModalFinanzasScrollable('modalEditarProgramado');
     }
@@ -5155,6 +5263,18 @@
         cerrarModalEditarProgramado();
         renderHistorialOperaciones();
         _mostrarToast && _mostrarToast('delete', '#ef4444', 'Programado eliminado');
+    }
+    function eliminarRestoSerieProgramado() {
+        const p = (window.finanzasData.programados || []).find(x => x.id === window._editProgId);
+        if (!p || !p.serieId) return;
+        const antes = window.finanzasData.programados.length;
+        window.finanzasData.programados = window.finanzasData.programados.filter(x => !(x.serieId === p.serieId && x.scheduledDate >= p.scheduledDate));
+        const borrados = antes - window.finanzasData.programados.length;
+        guardarFinanzasData();
+        guardarDatos && guardarDatos();
+        cerrarModalEditarProgramado();
+        renderHistorialOperaciones();
+        _mostrarToast && _mostrarToast('delete', '#ef4444', borrados + ' programados eliminados');
     }
     function _ejecutarProgramadosVencidos() {
         if (!window.finanzasData || !Array.isArray(window.finanzasData.programados)) return;
@@ -5298,6 +5418,7 @@
         document.getElementById('prog-fecha').value = isoVal;
         const disp = document.getElementById('prog-fecha-disp');
         if (disp) disp.textContent = _progCalFmtDate(isoVal);
+        _progRepRender();
     }
     function _progCalNav(dir) {
         window._progCalFecha = new Date(window._progCalFecha.getFullYear(), window._progCalFecha.getMonth() + dir, 1);
