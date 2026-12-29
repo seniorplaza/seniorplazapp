@@ -5054,6 +5054,82 @@
         }
         return fechas;
     }
+
+    // Ancla mensual: el día manda y se recorta a fin de mes (31 -> 28 feb -> 31 mar), sin derramarse al mes siguiente.
+    function _progMesIndice(iso) {
+        return parseInt(iso.slice(0, 4), 10) * 12 + (parseInt(iso.slice(5, 7), 10) - 1);
+    }
+    function _progFechaAnclaMensual(indiceMes, diaAncla) {
+        const anio = Math.floor(indiceMes / 12);
+        const mes = indiceMes - anio * 12;
+        const ultimoDia = new Date(anio, mes + 1, 0).getDate();
+        const pad = n => String(n).padStart(2, '0');
+        return anio + '-' + pad(mes + 1) + '-' + pad(Math.min(diaAncla, ultimoDia));
+    }
+    // Paso en meses de una serie (1, 2...), 0 si no es mensual. Reconoce también la serie
+    // derramada por el antiguo desplazamiento por días (mes duplicado + mes vacío).
+    function _progSerieCadenciaMeses(items) {
+        if (!items || items.length < 2) return 0;
+        const conMeta = items.find(x => x.serieUnidad);
+        if (conMeta) return conMeta.serieUnidad === 'meses' ? Math.max(1, parseInt(conMeta.serieCada, 10) || 1) : 0;
+        const ordenados = items.slice().sort((a, b) => a.scheduledDate < b.scheduledDate ? -1 : 1);
+        const diffs = [];
+        for (let i = 1; i < ordenados.length; i++) {
+            const dias = Math.round((new Date(ordenados[i].scheduledDate + 'T00:00:00') - new Date(ordenados[i - 1].scheduledDate + 'T00:00:00')) / 86400000);
+            if (dias < 25) return 0;
+            diffs.push(_progMesIndice(ordenados[i].scheduledDate) - _progMesIndice(ordenados[i - 1].scheduledDate));
+        }
+        if (diffs.every(d => d >= 1 && d === diffs[0])) return diffs[0];
+        if (diffs.includes(0) && diffs.includes(2)) return 1;
+        return 0;
+    }
+    // Reasigna meses consecutivos con el día ancla de la fecha nueva: nunca suma días.
+    function _progReanclarMensual(items, posAbierto, fechaNueva, pasoMeses) {
+        const ancla = parseInt(fechaNueva.slice(8, 10), 10);
+        const mesBase = _progMesIndice(fechaNueva) - posAbierto * pasoMeses;
+        const mapa = {};
+        items.forEach((x, i) => { mapa[x.id] = _progFechaAnclaMensual(mesBase + i * pasoMeses, ancla); });
+        return mapa;
+    }
+    // Plan de reparación de una serie mensual derramada (feb vacío, mar duplicado...):
+    // meses consecutivos con su ancla, conservando ids, importes y número de pagos.
+    function _progPlanReparacionSerie(items) {
+        if (!items || items.length < 3) return null;
+        const ordenados = items.slice().sort((a, b) => a.scheduledDate < b.scheduledDate ? -1 : 1);
+        const paso = _progSerieCadenciaMeses(ordenados);
+        if (!paso) return null;
+        const diffs = [];
+        for (let i = 1; i < ordenados.length; i++) diffs.push(_progMesIndice(ordenados[i].scheduledDate) - _progMesIndice(ordenados[i - 1].scheduledDate));
+        if (!diffs.some(d => d !== paso)) return null;
+        const span = _progMesIndice(ordenados[ordenados.length - 1].scheduledDate) - _progMesIndice(ordenados[0].scheduledDate);
+        if (Math.abs(span - (ordenados.length - 1) * paso) > paso) return null;
+        const conAncla = ordenados.find(x => x.serieDiaAncla);
+        const ancla = conAncla ? parseInt(conAncla.serieDiaAncla, 10) : Math.max(...ordenados.map(x => parseInt(x.scheduledDate.slice(8, 10), 10)));
+        let mejor = null;
+        [0, -paso].forEach(despl => {
+            const inicio = _progMesIndice(ordenados[0].scheduledDate) + despl;
+            const cambios = ordenados.map((x, i) => ({
+                item: x, antes: x.scheduledDate,
+                despues: _progFechaAnclaMensual(inicio + i * paso, ancla), paso: paso, ancla: ancla
+            })).filter(c => c.antes !== c.despues);
+            const desplazamiento = cambios.reduce((sum, c) =>
+                sum + Math.abs(Math.round((new Date(c.despues + 'T00:00:00') - new Date(c.antes + 'T00:00:00')) / 86400000)), 0);
+            if (!mejor || cambios.length < mejor.cambios.length ||
+                (cambios.length === mejor.cambios.length && desplazamiento < mejor.desplazamiento)) {
+                mejor = { cambios: cambios, desplazamiento: desplazamiento };
+            }
+        });
+        if (!mejor || !mejor.cambios.length) return null;
+        return { items: ordenados, paso: paso, ancla: ancla, cambios: mejor.cambios };
+    }
+    function _progSeriesDanadas() {
+        const grupos = {};
+        (window.finanzasData.programados || []).forEach(x => {
+            if (!x.serieId) return;
+            (grupos[x.serieId] = grupos[x.serieId] || []).push(x);
+        });
+        return Object.values(grupos).map(g => _progPlanReparacionSerie(g)).filter(Boolean);
+    }
     function _progRepFechasActuales() {
         const r = window._progRep;
         const fecha = document.getElementById('prog-fecha').value;
@@ -5269,7 +5345,7 @@
                 comment: nota,
                 amount: importe,
                 scheduledDate: f,
-                ...(serieId ? { serieId: serieId } : {}),
+                ...(serieId ? { serieId: serieId, serieCada: window._progRep.cada, serieUnidad: window._progRep.unidad, serieDiaAncla: parseInt(fecha.slice(8, 10), 10) } : {}),
                 ...(window._progSubtag ? { subtag: window._progSubtag } : {}),
                 createdAt: new Date().toISOString()
             });
@@ -5414,7 +5490,10 @@
                 (items.length > 1 ? ' → ' + _progFechaCorta(items[items.length - 1].scheduledDate) : '');
         }
         const hint = document.getElementById('eprog-fecha-hint');
-        if (hint) hint.style.display = esSerie && alcance !== 'este' ? 'block' : 'none';
+        if (hint) {
+            hint.style.display = esSerie && alcance !== 'este' ? 'block' : 'none';
+            hint.textContent = _progSerieCadenciaMeses(serie) ? 'Las demás fechas mantienen el mismo día del mes' : 'Las demás fechas se mueven los mismos días';
+        }
     }
     function setEditProgramadoAlcance(alcance) {
         window._editProgAlcance = ['este', 'desde', 'toda'].includes(alcance) ? alcance : 'este';
@@ -5426,14 +5505,14 @@
         const pad = n => String(n).padStart(2, '0');
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     }
-    function _eprogToastDeshacerEditar(anteriores) {
+    function _eprogToastDeshacerEditar(anteriores, texto) {
         document.getElementById('prog-toast-deshacer')?.remove();
         const t = document.createElement('div');
         t.id = 'prog-toast-deshacer';
         const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
         t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);max-width:calc(100vw - 32px);box-sizing:border-box;`;
         const txt = document.createElement('span');
-        txt.textContent = anteriores.length + ' programados actualizados';
+        txt.textContent = texto || (anteriores.length + ' programados actualizados');
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = 'Deshacer';
         b.style.cssText = 'border:0;background:transparent;color:#60a5fa;font-size:14px;font-weight:800;cursor:pointer;padding:6px 4px;';
@@ -5451,6 +5530,40 @@
         t.appendChild(txt); t.appendChild(b);
         document.body.appendChild(t);
         setTimeout(() => t.remove(), 6000);
+    }
+
+    function _progConfirmarRepararSeries() {
+        const planes = _progSeriesDanadas();
+        if (!planes.length) return;
+        const cambios = planes.reduce((acc, plan) => acc.concat(plan.cambios), []);
+        document.getElementById('prog-confirmar-reparar')?.remove();
+        const ejemplos = cambios.slice(0, 6).map(c => _progFechaCorta(c.antes) + ' → ' + _progFechaCorta(c.despues)).join('<br>');
+        const ov = document.createElement('div');
+        ov.id = 'prog-confirmar-reparar';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        ov.innerHTML = `<div style="width:min(420px,100%);background:#0f172a;border:1px solid rgba(100,116,139,0.45);border-radius:18px;padding:20px;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+            <div style="display:flex;align-items:center;gap:10px;color:#f1f5f9;font-size:17px;font-weight:800;"><span class="material-symbols-rounded" style="color:#fbbf24;font-size:24px;">build</span>Reparar series programadas</div>
+            <p style="color:#cbd5e1;font-size:14px;line-height:1.55;margin:14px 0 0;">${planes.length} ${planes.length === 1 ? 'serie tiene' : 'series tienen'} meses duplicados y meses vacíos. Se recolocan ${cambios.length} ${cambios.length === 1 ? 'fecha' : 'fechas'} en su mes, con el mismo día del mes recortado a fin de mes:<br>${ejemplos}${cambios.length > 6 ? '<br>…' : ''}</p>
+            <p style="color:#94a3b8;font-size:13px;line-height:1.5;margin:10px 0 0;">No se borra ni se crea ningún pago: mismos importes y mismo número de pagos. No afecta a los ya ejecutados ni a saldos.</p>
+            <div style="display:flex;gap:10px;margin-top:20px;">
+                <button type="button" data-prog-cancelar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(100,116,139,0.5);background:transparent;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer;">Cancelar</button>
+                <button type="button" data-prog-reparar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(245,158,11,0.7);background:rgba(245,158,11,0.18);color:#fcd34d;font-size:14px;font-weight:800;cursor:pointer;">Reparar</button>
+            </div></div>`;
+        ov.querySelector('[data-prog-cancelar]').onclick = () => ov.remove();
+        ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+        ov.querySelector('[data-prog-reparar]').onclick = () => {
+            ov.remove();
+            const anteriores = cambios.map(c => JSON.parse(JSON.stringify(c.item)));
+            planes.forEach(plan => plan.items.forEach(x => {
+                x.serieUnidad = 'meses'; x.serieCada = plan.paso; x.serieDiaAncla = plan.ancla;
+            }));
+            cambios.forEach(c => { c.item.scheduledDate = c.despues; });
+            guardarFinanzasData();
+            if (typeof guardarDatos === 'function') guardarDatos();
+            renderHistorialOperaciones();
+            _eprogToastDeshacerEditar(anteriores, cambios.length + (cambios.length === 1 ? ' fecha reparada' : ' fechas reparadas'));
+        };
+        document.body.appendChild(ov);
     }
     function guardarEditarProgramado() {
         const p = (window.finanzasData.programados || []).find(x => x.id === window._editProgId);
@@ -5481,6 +5594,12 @@
         };
         const alcance = window._editProgAlcance || 'este';
         const items = _eprogSerieItems(p, alcance);
+        const pasoMeses = items.length > 1 ? _progSerieCadenciaMeses(_eprogSerieItems(p, 'toda')) : 0;
+        let fechasNuevas = null;
+        if (cambios.fecha && items.length > 1 && pasoMeses) {
+            const posAbierto = Math.max(0, items.findIndex(x => x.id === p.id));
+            fechasNuevas = _progReanclarMensual(items, posAbierto, fecha, pasoMeses);
+        }
         const aplicar = () => {
             const anteriores = items.map(x => JSON.parse(JSON.stringify(x)));
             items.forEach(x => {
@@ -5494,7 +5613,15 @@
                 if (cambios.etiqueta) { if (subtag) x.subtag = subtag; else delete x.subtag; }
                 if (cambios.importe) x.amount = importe;
                 if (cambios.nota) x.comment = nota;
-                if (cambios.fecha) x.scheduledDate = _eprogFechaMasDias(x.scheduledDate, deltaDias);
+                if (cambios.fecha) {
+                    if (fechasNuevas) {
+                        x.scheduledDate = fechasNuevas[x.id];
+                        x.serieUnidad = 'meses'; x.serieCada = pasoMeses;
+                        x.serieDiaAncla = parseInt(fecha.slice(8, 10), 10);
+                    } else {
+                        x.scheduledDate = _eprogFechaMasDias(x.scheduledDate, deltaDias);
+                    }
+                }
             });
             guardarFinanzasData();
             if (typeof guardarDatos === 'function') guardarDatos();
@@ -5512,7 +5639,7 @@
             return sum + a * (t === 'INCOME' ? 1 : -1);
         }, 0);
         const totalTxt = v => (v > 0 ? '+' : v < 0 ? '-' : '') + fmtFinanza(Math.abs(v));
-        const fechas = items.map(x => x.scheduledDate).sort();
+        const fechas = items.map(x => fechasNuevas ? fechasNuevas[x.id] : (cambios.fecha ? _eprogFechaMasDias(x.scheduledDate, deltaDias) : x.scheduledDate)).sort();
         const lineas = [];
         if (cambios.importe) lineas.push('Importe: ' + fmtFinanza(Number(orig.amount) || 0) + ' → ' + fmtFinanza(importe));
         if (cambios.tipo) lineas.push('Tipo: ' + ((orig.type === 'INCOME') ? 'Ingreso' : 'Gasto') + ' → ' + (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'));
@@ -5522,7 +5649,7 @@
         }
         if (cambios.etiqueta) lineas.push('Etiqueta: ' + (orig.subtag || 'Ninguna') + ' → ' + (subtag || 'Ninguna'));
         if (cambios.nota) lineas.push('Nota: ' + (nota || '(sin nota)'));
-        if (cambios.fecha) lineas.push('Fechas: se mueven ' + (deltaDias > 0 ? '+' : '') + deltaDias + (Math.abs(deltaDias) === 1 ? ' día' : ' días'));
+        if (cambios.fecha) lineas.push(fechasNuevas ? 'Fechas: día ' + parseInt(fecha.slice(8, 10), 10) + ' de cada mes, recortado a fin de mes (28/29/30/31)' : 'Fechas: se mueven ' + (deltaDias > 0 ? '+' : '') + deltaDias + (Math.abs(deltaDias) === 1 ? ' día' : ' días'));
         document.getElementById('prog-confirmar-editar')?.remove();
         const ov = document.createElement('div');
         ov.id = 'prog-confirmar-editar';
@@ -5568,18 +5695,33 @@
         const idsValidos = new Set(todos.map(p => p.id));
         window._progSeleccion.ids.forEach(id => { if (!idsValidos.has(id)) window._progSeleccion.ids.delete(id); });
         const filtroProg = !!(window._filtroOp && window._filtroOp.tipos && window._filtroOp.tipos.has('PROGRAMADO'));
-        if (!window._progSeleccion.activa && !(filtroProg && visibles.length)) {
+        const danadas = window._progSeleccion.activa ? [] : _progSeriesDanadas();
+        if (!window._progSeleccion.activa && !(filtroProg && visibles.length) && !danadas.length) {
             bar.style.display = 'none'; bar.innerHTML = ''; return;
         }
         bar.style.display = 'block';
         const btnCss = 'height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(100,116,139,0.45);background:rgba(15,23,42,0.72);color:#e2e8f0;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;';
         if (!window._progSeleccion.activa) {
             bar.innerHTML = '';
-            const b = document.createElement('button');
-            b.type = 'button'; b.style.cssText = btnCss;
-            b.innerHTML = '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;">check_box</span>Seleccionar';
-            b.onclick = () => _progSelEntrar(null);
-            bar.appendChild(b);
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+            if (danadas.length) {
+                const nCambios = danadas.reduce((sum, plan) => sum + plan.cambios.length, 0);
+                const br = document.createElement('button');
+                br.type = 'button';
+                br.style.cssText = btnCss.replace('rgba(100,116,139,0.45)', 'rgba(245,158,11,0.65)').replace('color:#e2e8f0', 'color:#fcd34d');
+                br.innerHTML = '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;">build</span>Reparar series (' + nCambios + ' fechas)';
+                br.onclick = () => _progConfirmarRepararSeries();
+                wrap.appendChild(br);
+            }
+            if (filtroProg && visibles.length) {
+                const b = document.createElement('button');
+                b.type = 'button'; b.style.cssText = btnCss;
+                b.innerHTML = '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;">check_box</span>Seleccionar';
+                b.onclick = () => _progSelEntrar(null);
+                wrap.appendChild(b);
+            }
+            bar.appendChild(wrap);
             return;
         }
         const sel = todos.filter(p => window._progSeleccion.ids.has(p.id));
