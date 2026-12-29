@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-calendarios-cabecera-fija1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-tareas-apk-botones1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -3139,7 +3139,18 @@
                     <script defer src="js/features/agenda/tareas-intervalo-swipe.js?v=20261210-cache1"></script>
                     <script defer src="js/features/agenda/tareas-intervalo-label-init.js?v=20261210-cache1"></script>
                     <!-- SWITCH TAREAS + BOTÓN AÑADIR -->
-                    <div style="display:flex;align-items:center;gap:8px;width:100%;">
+                    <style>
+                    /* Solo APK (clase tareas-es-apk, Capacitor nativo): triple selector
+                       a fila completa y debajo, a la izquierda como en Operaciones,
+                       primero + y despues icono de filtros, ambos 34x34 solo icono.
+                       En web PC y movil no cambia nada. */
+                    #tareas-switch-row.tareas-es-apk{flex-wrap:wrap;}
+                    #tareas-switch-row.tareas-es-apk #tareas-switch{flex:1 1 100%;order:1;min-width:0;}
+                    #tareas-switch-row.tareas-es-apk #btn-add-tareas{order:2;width:34px!important;height:34px!important;}
+                    #tareas-switch-row.tareas-es-apk #btn-filtro-tareas{order:3;width:34px;height:34px!important;padding:0!important;}
+                    #tareas-switch-row.tareas-es-apk .filtro-tareas-texto{display:none;}
+                    </style>
+                    <div id="tareas-switch-row" style="display:flex;align-items:center;gap:8px;width:100%;">
                         <div id="tareas-switch"
                             style="display:flex;align-items:center;background:rgba(15,23,42,0.5);border:1px solid rgba(51,65,85,0.5);border-radius:12px;padding:3px;gap:3px;flex:1;">
                             <button onclick="cambiarVistaTareas('tarea')" id="tab-tareas-tarea"
@@ -3154,19 +3165,20 @@
                         </div>
                         <button onclick="abrirModalFiltroTareas()" id="btn-filtro-tareas"
                             class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                            style="height:36px;padding:0 14px;gap:5px;display:flex;align-items:center;position:relative;flex-shrink:0;" title="Filtrar">
+                            style="height:36px;padding:0 14px;gap:5px;display:flex;align-items:center;position:relative;flex-shrink:0;" title="Filtrar" aria-label="Filtrar">
                             <span class="material-symbols-rounded" style="font-size:16px;line-height:1;flex-shrink:0;">tune</span>
-                            <span style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;line-height:1;">Filtrar</span>
+                            <span class="filtro-tareas-texto" style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;line-height:1;">Filtrar</span>
                             <span id="filtro-tareas-badge"
                                 style="display:none;position:absolute;top:-4px;right:-4px;width:8px;height:8px;border-radius:50%;background:#4ade80;pointer-events:none;animation:filtro-pulse 2.5s ease-in-out infinite;"></span>
                         </button>
-                        <button onclick="abrirNuevaEntradaTareasActiva()"
+                        <button onclick="abrirNuevaEntradaTareasActiva()" id="btn-add-tareas"
                             class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                            style="height:36px;width:36px;flex-shrink:0;" title="Añadir">
+                            style="height:36px;width:36px;flex-shrink:0;" title="Añadir" aria-label="Añadir">
                             <span class="material-symbols-rounded"
                                 style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
                         </button>
                     </div>
+                    <script>(function(){function aplicar(){try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){var r=document.getElementById('tareas-switch-row');if(r)r.classList.add('tareas-es-apk');}}catch(e){}}aplicar();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',aplicar);})();</script>
                     <div id="tareasContenido"></div>
                 </div>
             </section>
@@ -5366,7 +5378,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-calendarios-cabecera-fija1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-tareas-apk-botones1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5675,7 +5687,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-tareas-apk-botones1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5880,7 +5892,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-calendarios-cabecera-fija1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-tareas-apk-botones1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -7281,7 +7293,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-tareas-apk-botones1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7669,7 +7681,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261229-tareas-apk-botones1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7847,7 +7859,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-tareas-apk-botones1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
@@ -7989,7 +8001,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261229-tareas-apk-botones1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
@@ -8150,7 +8162,7 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261229-calendarios-cabecera-fija1"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261229-tareas-apk-botones1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
