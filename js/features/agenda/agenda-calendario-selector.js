@@ -20,13 +20,20 @@ function abrirCalendarioAct(targetId) {
     if (!document.getElementById('modalCalAct')) {
         const el = document.createElement('div');
         el.id = 'modalCalAct';
-        el.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);';
-        el.innerHTML = '<div id="modalCalActInner" style="background:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:28px;width:100%;max-width:360px;padding:24px;box-sizing:border-box;margin:16px;"></div>';
+        el.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;align-items:flex-start;justify-content:center;background:rgba(0,0,0,0.7);overflow-y:auto;padding:clamp(16px,8vh,72px) 16px 16px;box-sizing:border-box;';
+        el.innerHTML = '<div id="modalCalActInner" style="background:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:28px;width:100%;max-width:360px;padding:24px;box-sizing:border-box;margin:0;"></div>';
         document.body.appendChild(el);
         el.addEventListener('click', e => { if (e.target === el) el.style.display = 'none'; });
     }
+    const modalCal = document.getElementById('modalCalAct');
+    modalCal.style.alignItems = 'flex-start';
+    modalCal.style.overflowY = 'auto';
+    modalCal.style.padding = 'clamp(16px,8vh,72px) 16px 16px';
+    modalCal.style.boxSizing = 'border-box';
+    const innerCal = document.getElementById('modalCalActInner');
+    if (innerCal) innerCal.style.margin = '0';
     _calActRender();
-    document.getElementById('modalCalAct').style.display = 'flex';
+    modalCal.style.display = 'flex';
 }
 
 function _calActRender() {
@@ -57,11 +64,11 @@ function _calActRender() {
     inner.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
             <button onclick="_calActMes(-1)" ${window._calActVistaAnos ? 'disabled' : ''} style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:${window._calActVistaAnos ? 'default' : 'pointer'};opacity:${window._calActVistaAnos ? '0.3' : '1'};display:flex;align-items:center;justify-content:center;">
-                <span class="material-symbols-rounded" style="font-size:18px;">chevron_left</span>
+                <span class="material-symbols-rounded" style="font-size:20px;line-height:0;display:block;">chevron_left</span>
             </button>
             <button type="button" onclick="_calActToggleAnos()" aria-label="Elegir año" style="background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;color:white;font-size:16px;font-weight:800;font-family:inherit;">${meses[m]} ${y}<span class="material-symbols-rounded" style="font-size:18px;color:#64748b;transition:transform 0.15s;${window._calActVistaAnos ? 'transform:rotate(180deg);' : ''}">expand_more</span></button>
             <button onclick="_calActMes(1)" ${window._calActVistaAnos ? 'disabled' : ''} style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:${window._calActVistaAnos ? 'default' : 'pointer'};opacity:${window._calActVistaAnos ? '0.3' : '1'};display:flex;align-items:center;justify-content:center;">
-                <span class="material-symbols-rounded" style="font-size:18px;">chevron_right</span>
+                <span class="material-symbols-rounded" style="font-size:20px;line-height:0;display:block;">chevron_right</span>
             </button>
         </div>
         ${window._calActVistaAnos ? '<div id="calActAnos" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>' : `
@@ -82,7 +89,7 @@ function _calActRender() {
                 const esVista = ano === y;
                 html += `<button type="button" onclick="_calActSelAno(${ano})" style="height:40px;border-radius:10px;border:none;cursor:pointer;font-size:13px;font-weight:${esVista?'800':'600'};background:${esVista?'#3b82f6':'rgba(255,255,255,0.03)'};color:${esVista?'#fff':'#cbd5e1'};">${ano}</button>`;
             }
-            cont.style.maxHeight = '252px'; cont.style.overflowY = 'auto'; cont.style.paddingRight = '2px';
+            cont.style.height = '252px'; cont.style.maxHeight = '252px'; cont.style.overflowY = 'auto'; cont.style.paddingRight = '2px';
             cont.innerHTML = html;
             cont.scrollTop = Math.max(0, Math.floor((Math.min(2060, Math.max(1990, y)) - 1990) / 4) * 46 - 103);
         }
