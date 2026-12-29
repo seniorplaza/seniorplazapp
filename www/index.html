@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-programados-total1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-filtro-programados1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -2593,6 +2593,7 @@
                         <input type="hidden" id="op-fecha-hasta">
                     </div>
 
+                    <div id="prog-seleccion-bar" style="display:none;margin-top:12px;"></div>
                     <!-- HISTORIAL -->
                     <div id="op-historial" style="display:flex;flex-direction:column;gap:6px;min-height:80px;margin-top:12px;">
                         <div
@@ -5357,7 +5358,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-programados-total1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-filtro-programados1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5667,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-programados-total1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-filtro-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5871,7 +5872,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-programados-total1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-filtro-programados1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -7131,6 +7132,19 @@
                                     class="material-symbols-rounded"
                                     style="font-size:14px;color:white;line-height:1;">check</span></span>
                         </button>
+                        <button id="ftipo-PROGRAMADO" onclick="toggleFiltroTipo('PROGRAMADO')" class="filtro-op-row">
+                            <div
+                                style="width:28px;height:28px;border-radius:8px;background:#334155;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <span class="material-symbols-rounded"
+                                    style="font-size:17px;color:white;line-height:1;display:flex;">schedule_send</span>
+                            </div>
+                            <span
+                                style="flex:1;text-align:left;color:white;font-size:14px;font-weight:600;">Programados</span>
+                            <span class="filtro-check"
+                                style="width:20px;height:20px;border-radius:50%;background:#3b82f6;flex-shrink:0;align-items:center;justify-content:center;"><span
+                                    class="material-symbols-rounded"
+                                    style="font-size:14px;color:white;line-height:1;">check</span></span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -7176,7 +7190,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261228-saldos-edicion1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-filtro-programados1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7742,7 +7756,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-programados-total1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-filtro-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
