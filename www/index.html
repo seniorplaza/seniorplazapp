@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-calendario-programados1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-selector-ano1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5357,7 +5357,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-calendario-programados1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-selector-ano1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5666,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-calendario-programados1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-selector-ano1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5871,7 +5871,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-calendario-programados1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-selector-ano1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6054,10 +6054,10 @@
                                 class="material-symbols-rounded" style="font-size:18px;">close</span></button>
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                        <button onclick="_calNav(-1)"
+                        <button id="cal-prev" onclick="_calNav(-1)"
                             style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">‹</button>
-                        <span id="cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;"></span>
-                        <button onclick="_calNav(1)"
+                        <button type="button" id="cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
+                        <button id="cal-next" onclick="_calNav(1)"
                             style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">›</button>
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
@@ -6348,7 +6348,7 @@
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                             <button id="prog-cal-prev" onclick="_progCalNav(-1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">‹</button>
-                            <span id="prog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;"></span>
+                            <button type="button" id="prog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
                             <button id="prog-cal-next" onclick="_progCalNav(1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">›</button>
                         </div>
@@ -6562,10 +6562,10 @@
                                     class="material-symbols-rounded" style="font-size:18px;">close</span></button>
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                            <button onclick="_eprogCalNav(-1)"
+                            <button id="eprog-cal-prev" onclick="_eprogCalNav(-1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">‹</button>
-                            <span id="eprog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;"></span>
-                            <button onclick="_eprogCalNav(1)"
+                            <button type="button" id="eprog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
+                            <button id="eprog-cal-next" onclick="_eprogCalNav(1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">›</button>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
@@ -7749,7 +7749,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261210-cache1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-selector-ano1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE

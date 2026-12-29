@@ -3,8 +3,10 @@
 window._calTargetField = null;
 window._calYear = null;
 window._calMonth = null;
+window._calActVistaAnos = false;
 
 function abrirCalendarioAct(targetId) {
+    window._calActVistaAnos = false;
     window._calTargetField = targetId;
     const hidden = document.getElementById(targetId);
     const val = hidden ? hidden.value : '';
@@ -54,24 +56,50 @@ function _calActRender() {
 
     inner.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-            <button onclick="_calActMes(-1)" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+            <button onclick="_calActMes(-1)" ${window._calActVistaAnos ? 'disabled' : ''} style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:${window._calActVistaAnos ? 'default' : 'pointer'};opacity:${window._calActVistaAnos ? '0.3' : '1'};display:flex;align-items:center;justify-content:center;">
                 <span class="material-symbols-rounded" style="font-size:18px;">chevron_left</span>
             </button>
-            <span style="color:white;font-size:16px;font-weight:800;">${meses[m]} ${y}</span>
-            <button onclick="_calActMes(1)" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+            <button type="button" onclick="_calActToggleAnos()" aria-label="Elegir año" style="background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;color:white;font-size:16px;font-weight:800;font-family:inherit;">${meses[m]} ${y}<span class="material-symbols-rounded" style="font-size:18px;color:#64748b;transition:transform 0.15s;${window._calActVistaAnos ? 'transform:rotate(180deg);' : ''}">expand_more</span></button>
+            <button onclick="_calActMes(1)" ${window._calActVistaAnos ? 'disabled' : ''} style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:${window._calActVistaAnos ? 'default' : 'pointer'};opacity:${window._calActVistaAnos ? '0.3' : '1'};display:flex;align-items:center;justify-content:center;">
                 <span class="material-symbols-rounded" style="font-size:18px;">chevron_right</span>
             </button>
         </div>
+        ${window._calActVistaAnos ? '<div id="calActAnos" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>' : `
         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;">
             ${dias.map(d => `<div style="text-align:center;color:#475569;font-size:10px;font-weight:800;text-transform:uppercase;padding:4px 0;">${d}</div>`).join('')}
         </div>
         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
             ${celdas}
-        </div>
+        </div>`}
         <button onclick="document.getElementById('modalCalAct').style.display='none'" style="width:100%;margin-top:20px;padding:13px;border-radius:14px;background:rgba(59,130,246,0.15);border:1.5px solid rgba(59,130,246,0.4);color:#93c5fd;font-size:14px;font-weight:800;cursor:pointer;">Cerrar</button>`;
+    if (window._calActVistaAnos) {
+        const cont = document.getElementById('calActAnos');
+        if (cont && typeof _calRenderAnos === 'function') {
+            _calRenderAnos(cont, y, null, ano => { window._calYear = ano; window._calActVistaAnos = false; _calActRender(); });
+        } else if (cont) {
+            let html = '';
+            for (let ano = 1990; ano <= 2060; ano++) {
+                const esVista = ano === y;
+                html += `<button type="button" onclick="_calActSelAno(${ano})" style="height:40px;border-radius:10px;border:none;cursor:pointer;font-size:13px;font-weight:${esVista?'800':'600'};background:${esVista?'#3b82f6':'rgba(255,255,255,0.03)'};color:${esVista?'#fff':'#cbd5e1'};">${ano}</button>`;
+            }
+            cont.style.maxHeight = '252px'; cont.style.overflowY = 'auto'; cont.style.paddingRight = '2px';
+            cont.innerHTML = html;
+            cont.scrollTop = Math.max(0, Math.floor((Math.min(2060, Math.max(1990, y)) - 1990) / 4) * 46 - 103);
+        }
+    }
 }
 
+function _calActToggleAnos() {
+    window._calActVistaAnos = !window._calActVistaAnos;
+    _calActRender();
+}
+function _calActSelAno(ano) {
+    window._calYear = ano;
+    window._calActVistaAnos = false;
+    _calActRender();
+}
 function _calActMes(delta) {
+    if (window._calActVistaAnos) return;
     window._calMonth += delta;
     if (window._calMonth > 11) { window._calMonth = 0; window._calYear++; }
     if (window._calMonth < 0) { window._calMonth = 11; window._calYear--; }
