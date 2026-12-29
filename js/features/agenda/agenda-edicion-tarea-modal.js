@@ -336,6 +336,11 @@ function guardarEditarTarea() {
     const item = arr.find(x => x.id === id);
     if (!item) return;
 
+    if (tipo === 'tareaRecurrente' && window._editTareaFrecSel === 'dias_semana' && !(window._editTareaDiasSel || []).length) {
+        if (typeof _mostrarToast === 'function') _mostrarToast('warning', '#f59e0b', 'Marca al menos un día de la semana');
+        return;
+    }
+
     var _nombreVal = document.getElementById('editTareaNombre').value.trim();
     if (item.esRecordatorio && !_nombreVal) {
         var _nombreInput = document.getElementById('editTareaNombre');
