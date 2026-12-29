@@ -3830,6 +3830,18 @@
                     };
                     const pSigno = pIsIncome ? '+' : '-';
                     const pSignColor = pIsIncome ? '#6ee7b7' : '#fca5a5';
+                    // Tag de la cuenta como en operaciones; la fila
+                    // programada ya va atenuada (opacity 0.65), así que el
+                    // tag queda apagado con el mismo tono que la tarjeta.
+                    const _pCuentaNombre = _progCuentaNombre(op);
+                    const _pCuentaBadge = _pCuentaNombre !== 'Sin cuenta'
+                        ? `<span style="color:#94a3b8;font-size:10px;font-weight:700;background:rgba(71,85,105,0.2);border:1.5px solid rgba(71,85,105,0.4);border-radius:6px;padding:2px 7px;white-space:nowrap;">${_pCuentaNombre}</span>`
+                        : '';
+                    const _pImporte = `<div style="color:#475569;font-size:15px;font-weight:800;flex-shrink:0;">${pSigno}${fmtFinanza(op.amount)}</div>`;
+                    const _pDerecha = !_pCuentaBadge ? _pImporte
+                        : window.innerWidth < 768
+                            ? `<div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px;flex-shrink:0;">${_pImporte}${_pCuentaBadge}</div>`
+                            : `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${_pCuentaBadge}${_pImporte}</div>`;
                     pRow.innerHTML = `
                         <div style="display:flex;align-items:center;gap:12px;width:100%;">
                             ${_selActiva ? `<span aria-hidden="true" style="width:24px;height:24px;box-sizing:border-box;border-radius:7px;border:2px solid #ffffff;background:${_selMarcado ? '#ffffff' : 'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${_selMarcado ? '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;color:#0f172a;font-weight:900;">check</span>' : ''}</span>` : ''}
@@ -3843,11 +3855,11 @@
                                 </div>
                                 <div style="color:#475569;font-size:11px;margin-top:2px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                                     <span class="material-symbols-rounded" style="font-size:14px;position:relative;top:0.5px;">schedule</span>
-                                    Programado · ${new Date(op.scheduledDate + 'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})} · ${_progCuentaNombre(op)}
+                                    Programado · ${new Date(op.scheduledDate + 'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})}${_pCuentaBadge ? '' : ' · Sin cuenta'}
                                     ${op.comment ? ` · <span style="font-style:italic;">${op.comment}</span>` : ''}
                                 </div>
                             </div>
-                            <div style="color:#475569;font-size:15px;font-weight:800;flex-shrink:0;">${pSigno}${fmtFinanza(op.amount)}</div>
+                            ${_pDerecha}
                         </div>
                     `;
                     _frag.appendChild(pRow);
@@ -4676,7 +4688,7 @@
         if (sub) sub.textContent = etiqueta;
         if (nombre) {
             nombre.textContent = cuenta ? cuenta.nombre : (esEdit ? 'Sin cuenta' : 'Seleccionar cuenta');
-            nombre.style.color = cuenta ? '#e2e8f0' : '#fbbf24';
+            nombre.style.color = cuenta ? '#e2e8f0' : '#94a3b8';
         }
         if (thumb) thumb.innerHTML = cuenta && typeof _thumbHTML === 'function'
             ? _thumbHTML(cuenta.thumb, 38)
