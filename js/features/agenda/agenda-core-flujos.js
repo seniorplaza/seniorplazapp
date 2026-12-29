@@ -2228,6 +2228,184 @@ function _actInfoRecurrente(item, ocurrencia) {
     return frec + ' · Próxima: ' + cuando;
 }
 
+
+// ── Filtro de Tareas y recordatorios (solo vista, en memoria) ───────
+// Se aplica encima del intervalo y de la pestaña activa. Con «Todo el
+// tiempo» busca en todo el histórico: tareas completadas, recurrentes
+// terminadas y recordatorios vencidos incluidos.
+window._filtroTareas = window._filtroTareas || { buscar: '', estados: null, categorias: null, frecuencias: null, conHora: false };
+function _filtroTareasNorm(txt) {
+    return String(txt == null ? '' : txt).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function _filtroTareasActivo() {
+    const f = window._filtroTareas;
+    return !!(f.buscar || f.estados || f.categorias || f.frecuencias || f.conHora);
+}
+function _filtroTareasCatKey(item) {
+    if (item.categoriaId) return 'id:' + item.categoriaId;
+    const nombre = item.categoria && item.categoria.nombre;
+    return nombre ? 'nombre:' + nombre : '__sin_categoria__';
+}
+function _filtroTareasEstado(item, vista) {
+    const hoyIso = _localDateStr(new Date());
+    if (vista === 'recurrente') return _actProximaOcurrencia(item) ? 'con_proxima' : 'sin_proxima';
+    if (vista === 'recordatorio') {
+        const objetivo = typeof _agendaGetReminderTargetAt === 'function' ? _agendaGetReminderTargetAt(item) : null;
+        if (objetivo) return objetivo.getTime() < Date.now() ? 'vencido' : 'pendiente';
+        const fecha = item.fecha || (item.creadoEn || '').slice(0, 10);
+        return fecha && fecha < hoyIso ? 'vencido' : 'pendiente';
+    }
+    if (item.estado === 'completada' || item.completada) return 'completada';
+    const fecha = item.fecha || hoyIso;
+    return fecha < hoyIso ? 'vencida' : 'pendiente';
+}
+function _filtroTareasConHora(item) {
+    return !!((item.recordatorios && item.recordatorios.length) || item.hora || item.timerTargetAt);
+}
+function _aplicarFiltroTareas(items, vista) {
+    const f = window._filtroTareas;
+    if (!_filtroTareasActivo()) return items;
+    const buscar = _filtroTareasNorm(f.buscar);
+    return items.filter(item => {
+        if (buscar) {
+            const texto = _filtroTareasNorm([
+                item.nombre, item.nota, item.desc, item.etiqueta,
+                item.categoria && item.categoria.nombre,
+                ...(item.subitems || []).map(si => si && si.texto)
+            ].filter(Boolean).join(' '));
+            if (!texto.includes(buscar)) return false;
+        }
+        if (f.estados && !f.estados.has(_filtroTareasEstado(item, vista))) return false;
+        if (f.categorias && !f.categorias.has(_filtroTareasCatKey(item))) return false;
+        if (vista === 'recurrente' && f.frecuencias && !f.frecuencias.has(item.frecuencia || 'todos_dias')) return false;
+        if (f.conHora && !_filtroTareasConHora(item)) return false;
+        return true;
+    });
+}
+function _actualizarBadgeFiltroTareas() {
+    const badge = document.getElementById('filtro-tareas-badge');
+    if (badge) badge.style.display = _filtroTareasActivo() ? 'block' : 'none';
+}
+function _filtroTareasEsc(txt) {
+    return String(txt == null ? '' : txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function _filtroTareasFila(icono, color, label, activo, onclick) {
+    return `<button onclick="${onclick}" class="filtro-op-row${activo ? ' activo' : ''}">
+        <span class="material-symbols-rounded" style="font-size:20px;color:${color};flex-shrink:0;">${icono}</span>
+        <span style="flex:1;text-align:left;color:white;font-size:14px;font-weight:600;">${_filtroTareasEsc(label)}</span>
+        <span class="filtro-check" style="width:20px;height:20px;border-radius:50%;background:#3b82f6;flex-shrink:0;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:14px;color:white;line-height:1;">check</span></span>
+    </button>`;
+}
+function _filtroTareasAcordeon(icono, titulo, badge, cuerpo, abierto) {
+    return `<div class="filtro-accordion${abierto ? ' abierto' : ''}">
+        <button class="filtro-accordion-header" onclick="toggleFiltroAccordion(this)">
+            <span class="material-symbols-rounded" style="font-size:20px;color:#60a5fa;">${icono}</span>
+            <span style="flex:1;color:white;font-size:14px;font-weight:700;">${titulo}</span>
+            ${badge ? `<span class="filtro-accordion-badge">${badge}</span>` : ''}
+            <span class="filtro-arrow material-symbols-rounded" style="font-size:20px;color:#475569;transition:transform 0.25s;">expand_more</span>
+        </button>
+        <div class="filtro-accordion-body" style="display:${abierto ? 'block' : 'none'};">
+            <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">${cuerpo}</div>
+        </div>
+    </div>`;
+}
+window.toggleFiltroTareasSet = function (campo, valor) {
+    const f = window._filtroTareas;
+    if (!f[campo]) f[campo] = new Set();
+    if (f[campo].has(valor)) { f[campo].delete(valor); if (!f[campo].size) f[campo] = null; }
+    else f[campo].add(valor);
+    _renderFiltroTareasModal();
+    _actualizarBadgeFiltroTareas();
+};
+window.toggleFiltroTareasConHora = function () {
+    window._filtroTareas.conHora = !window._filtroTareas.conHora;
+    _renderFiltroTareasModal();
+    _actualizarBadgeFiltroTareas();
+};
+function _renderFiltroTareasModal() {
+    const cont = document.getElementById('filtro-tareas-cuerpo');
+    if (!cont) return;
+    const vista = window._vistaTareasActiva || 'tarea';
+    const f = window._filtroTareas;
+    const tituloEl = document.getElementById('filtro-tareas-titulo');
+    if (tituloEl) tituloEl.textContent = vista === 'recurrente' ? 'Filtrar recurrentes' : vista === 'recordatorio' ? 'Filtrar recordatorios' : 'Filtrar tareas';
+    const itemsVista = vista === 'recurrente'
+        ? ((window.agendaData && window.agendaData.tareasRecurrentes) || [])
+        : ((window.agendaData && window.agendaData.tareas) || []).filter(t => vista === 'recordatorio' ? t.esRecordatorio : !t.esRecordatorio);
+    const estadosDef = vista === 'recurrente'
+        ? [['con_proxima', 'event_repeat', '#60a5fa', 'Con próxima fecha'], ['sin_proxima', 'event_busy', '#94a3b8', 'Sin próxima fecha o terminadas']]
+        : vista === 'recordatorio'
+            ? [['pendiente', 'notifications_active', '#22d3ee', 'Pendientes'], ['vencido', 'notifications_off', '#ef4444', 'Vencidos']]
+            : [['pendiente', 'schedule', '#f59e0b', 'Pendientes'], ['completada', 'task_alt', '#10b981', 'Completadas'], ['vencida', 'event_busy', '#ef4444', 'Vencidas']];
+    const catsMap = new Map();
+    itemsVista.forEach(item => {
+        const key = _filtroTareasCatKey(item);
+        if (!catsMap.has(key)) {
+            const full = item.categoriaId ? (window.finanzasData?.categorias || []).find(c => c.id === item.categoriaId) : null;
+            catsMap.set(key, {
+                label: (full && full.name) || (item.categoria && item.categoria.nombre) || 'Sin categoría',
+                icono: (full && full.icon) || (item.categoria && item.categoria.icono) || 'category',
+                color: (full && full.color) || (item.categoria && item.categoria.color) || '#94a3b8'
+            });
+        }
+    });
+    const frecDef = [
+        ['todos_dias', 'calendar_today', 'Todos los días'], ['dias_semana', 'view_week', 'Días de la semana'],
+        ['dias_mes', 'event_note', 'Días del mes'], ['dias_anio', 'calendar_month', 'Días del año'],
+        ['veces_periodo', 'replay', 'Algunas veces por período'], ['cada_x_dias', 'sync', 'Cada X días']
+    ];
+    let html = '';
+    html += _filtroTareasAcordeon('search', 'Buscar', f.buscar ? 1 : 0,
+        `<input id="filtro-tareas-buscar-input" type="text" placeholder="Nombre, nota o subitem…" value="${_filtroTareasEsc(f.buscar)}"
+            oninput="window._filtroTareas.buscar = this.value; _actualizarBadgeFiltroTareas();"
+            style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.7);border:1px solid rgba(51,65,85,0.5);border-radius:12px;padding:12px 14px;color:white;font-size:14px;outline:none;">`, true);
+    html += _filtroTareasAcordeon('checklist', 'Estado', f.estados ? f.estados.size : 0,
+        estadosDef.map(([v, icono, color, label]) => _filtroTareasFila(icono, color, label, !!(f.estados && f.estados.has(v)), `toggleFiltroTareasSet('estados','${v}')`)).join(''), !!f.estados);
+    html += _filtroTareasAcordeon('category', 'Categoría', f.categorias ? f.categorias.size : 0,
+        catsMap.size ? [...catsMap.entries()].map(([key, c]) => _filtroTareasFila(c.icono, c.color, c.label, !!(f.categorias && f.categorias.has(key)), `toggleFiltroTareasSet('categorias',${JSON.stringify(key).replace(/"/g, '&quot;')})`)).join('')
+            : '<div style="color:#475569;font-size:12px;padding:8px 4px;">Sin categorías en esta pestaña</div>', !!f.categorias);
+    if (vista === 'recurrente') {
+        html += _filtroTareasAcordeon('event_repeat', 'Frecuencia', f.frecuencias ? f.frecuencias.size : 0,
+            frecDef.map(([v, icono, label]) => _filtroTareasFila(icono, '#60a5fa', label, !!(f.frecuencias && f.frecuencias.has(v)), `toggleFiltroTareasSet('frecuencias','${v}')`)).join(''), !!f.frecuencias);
+    }
+    html += _filtroTareasAcordeon('schedule', 'Hora y aviso', f.conHora ? 1 : 0,
+        _filtroTareasFila('notifications_active', '#22d3ee', 'Solo con hora o aviso', !!f.conHora, 'toggleFiltroTareasConHora()'), !!f.conHora);
+    cont.innerHTML = html;
+}
+window.abrirModalFiltroTareas = function () {
+    _renderFiltroTareasModal();
+    const overlay = document.getElementById('modal-filtro-tareas-overlay');
+    const panel = document.getElementById('modal-filtro-tareas-panel');
+    if (!overlay || !panel) return;
+    panel.style.maxHeight = Math.floor(window.innerHeight * 0.88) + 'px';
+    overlay.style.display = 'block';
+    panel.style.display = 'block';
+    requestAnimationFrame(() => {
+        panel.style.transform = 'translate(-50%,-50%)';
+        panel.style.opacity = '1';
+        overlay.style.opacity = '1';
+    });
+};
+window.cerrarModalFiltroTareas = function () {
+    const panel = document.getElementById('modal-filtro-tareas-panel');
+    const overlay = document.getElementById('modal-filtro-tareas-overlay');
+    if (!panel || !overlay) return;
+    panel.style.transform = 'translate(-50%,-60%)';
+    panel.style.opacity = '0';
+    overlay.style.opacity = '0';
+    setTimeout(() => { panel.style.display = 'none'; overlay.style.display = 'none'; }, 320);
+};
+window.aplicarFiltroTareas = function () {
+    cerrarModalFiltroTareas();
+    _actualizarBadgeFiltroTareas();
+    renderTareasSection();
+};
+window.restablecerFiltroTareas = function () {
+    window._filtroTareas = { buscar: '', estados: null, categorias: null, frecuencias: null, conHora: false };
+    try { cerrarModalFiltroTareas(); } finally { _actualizarBadgeFiltroTareas(); }
+    requestAnimationFrame(() => { try { renderTareasSection(); } catch (e) { console.warn('renderTareasSection', e); } });
+};
+
 function _renderTareasSectionReal() {
     const container = document.getElementById('tareasContenido');
     if (!container) return;
@@ -2272,36 +2450,62 @@ function _renderTareasSectionReal() {
         const f = t.fecha || hoyIso;
         return (!desdeIso || f >= desdeIso) && (!hastaIso || f <= hastaIso);
     });
-    const tareas = tareasFiltradas.filter(t => !t.esRecordatorio);
-    const recordatorios = todasTareas.filter(t => t.esRecordatorio);
+    const tareasSinFiltro = tareasFiltradas.filter(t => !t.esRecordatorio);
+    // Recordatorios: tambien respetan el intervalo (antes salian todos).
+    // Sin fecha de objetivo se ubican por su fecha de creacion.
+    const recordatoriosSinFiltro = todasTareas.filter(t => {
+        if (!t.esRecordatorio) return false;
+        if (filtro === 'todo' || !desdeIso) return true;
+        const f = t.fecha || (t.creadoEn || '').slice(0, 10) || hoyIso;
+        return f >= desdeIso && f <= hastaIso;
+    });
+    const tareas = _aplicarFiltroTareas(tareasSinFiltro, 'tarea');
+    const recordatorios = _aplicarFiltroTareas(recordatoriosSinFiltro, 'recordatorio');
+    const recurrentesFiltradas = _aplicarFiltroTareas(recurrentes, 'recurrente');
+    const recurrentesConOcurrenciaFiltradas = recurrentesConOcurrencia.filter(x => recurrentesFiltradas.includes(x.t));
     const vistaActiva = window._vistaTareasActiva || 'tarea';
     const mostrarRecurrentes = vistaActiva === 'recurrente';
     const mostrarTareas = vistaActiva === 'tarea';
     const mostrarRecordatorios = vistaActiva === 'recordatorio';
 
-    if (mostrarRecurrentes && recurrentes.length === 0) {
-        container.innerHTML = `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes en este periodo</p></div>`;
+    _actualizarBadgeFiltroTareas();
+    const _vacioFiltro = (icono) => `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">${icono}</span><p style="color:#475569;font-size:14px;margin:0 0 16px 0;">Nada con este filtro</p><button onclick="restablecerFiltroTareas()" style="padding:10px 22px;border-radius:20px;border:1px solid rgba(59,130,246,0.5);background:rgba(59,130,246,0.12);color:#60a5fa;font-size:13px;font-weight:700;cursor:pointer;">Restablecer</button></div>`;
+    if (mostrarRecurrentes && recurrentesFiltradas.length === 0) {
+        container.innerHTML = _filtroTareasActivo() ? _vacioFiltro('event_repeat')
+            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes en este periodo</p></div>`;
         return;
     }
     if (mostrarTareas && tareas.length === 0) {
-        container.innerHTML = `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">task_alt</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas en este periodo</p></div>`;
+        container.innerHTML = _filtroTareasActivo() ? _vacioFiltro('task_alt')
+            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">task_alt</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas en este periodo</p></div>`;
         return;
     }
     if (mostrarRecordatorios && recordatorios.length === 0) {
-        container.innerHTML = `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">notifications_active</span><p style="color:#475569;font-size:14px;margin:0;">No hay recordatorios en este periodo</p></div>`;
+        container.innerHTML = _filtroTareasActivo() ? _vacioFiltro('notifications_active')
+            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">notifications_active</span><p style="color:#475569;font-size:14px;margin:0;">No hay recordatorios en este periodo</p></div>`;
         return;
     }
     if (!mostrarRecurrentes && !mostrarTareas && !mostrarRecordatorios) { container.innerHTML = ''; return; }
 
     let html = '';
     let tareasListFlat = []; // para contar total y asignar prioridad
-    if (mostrarRecurrentes && recurrentes.length > 0) {
+    if (mostrarRecurrentes && recurrentesFiltradas.length > 0) {
         const etiquetaIntervalo = labelEl ? (labelEl.textContent || '').trim() : '';
         const fechaUpper = (etiquetaIntervalo || hoy.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })).toUpperCase();
         html += `<div class="op-date-header" style="margin-bottom:12px;">${fechaUpper}</div>`;
-        const total = recurrentes.length;
-        html += recurrentesConOcurrencia.map((x, idx) => _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, _actInfoRecurrente(x.t, x.ocurrencia))).join('');
-        tareasListFlat = recurrentes;
+        const total = recurrentesFiltradas.length;
+        html += recurrentesConOcurrenciaFiltradas.map((x, idx) => {
+            // Fecha visible tambien en historico: desde cuando existe la serie.
+            let info = _actInfoRecurrente(x.t, x.ocurrencia);
+            if (x.t.fechaInicio) {
+                const ini = new Date(x.t.fechaInicio + 'T00:00:00');
+                if (!isNaN(ini)) info += ' · Desde ' + ini.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
+            }
+            // Color del chip de hora segun la proxima ocurrencia real, no hoy.
+            const proxima = (x.ocurrencia && x.ocurrencia >= hoy) ? x.ocurrencia : _actProximaOcurrencia(x.t);
+            return _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
+        }).join('');
+        tareasListFlat = recurrentesFiltradas;
     }
     if (mostrarTareas && tareas.length > 0) {
         const ordenadas = [...tareas].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
@@ -2318,9 +2522,15 @@ function _renderTareasSectionReal() {
         tareasListFlat = tareas;
     }
     if (mostrarRecordatorios && recordatorios.length > 0) {
-        const ordenados = [...recordatorios].sort((a, b) => (a.creadoEn || '').localeCompare(b.creadoEn || ''));
-        const grupoTotal = ordenados.length;
-        html += ordenados.map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, grupoTotal)).join('');
+        const fechaDe = t => t.fecha || (t.creadoEn || '').slice(0, 10) || hoyIso;
+        const ordenados = [...recordatorios].sort((a, b) => fechaDe(a).localeCompare(fechaDe(b)) || (a.hora || '').localeCompare(b.hora || ''));
+        const grupos = {};
+        ordenados.forEach(t => { const f = fechaDe(t); if (!grupos[f]) grupos[f] = []; grupos[f].push(t); });
+        Object.keys(grupos).sort().forEach((fecha, fi) => {
+            const isPast = fecha < hoyIso;
+            html += `<div class="op-date-header" style="margin:${fi > 0 ? '20px' : '0'} 0 12px;color:${isPast ? '#475569' : '#f1f5f9'}">${_formatFechaTareaHeader(fecha)}</div>`;
+            html += grupos[fecha].map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, grupos[fecha].length)).join('');
+        });
         tareasListFlat = recordatorios;
     }
     container.innerHTML = html;
@@ -2357,11 +2567,14 @@ function _renderTareasSectionReal() {
             const domIds = Array.from(cont.children)
                 .filter(c => c.dataset.dragId)
                 .map(c => c.dataset.dragId);
-            const newArr = domIds.map(id => items.find(x => x.id === id)).filter(Boolean);
+            const visiblesOrdenados = domIds.map(id => items.find(x => x.id === id)).filter(Boolean);
             const visiblesIds = new Set(domIds);
-            const noVisibles = items.filter(x => !visiblesIds.has(x.id));
-            if (newArr.length > 0) {
-                window.agendaData[listKey] = [...newArr, ...noVisibles];
+            // Los no visibles (intervalo/filtro) conservan su posicion:
+            // solo se reordenan los huecos de los visibles.
+            let vi = 0;
+            const newArr = items.map(x => visiblesIds.has(x.id) ? visiblesOrdenados[vi++] : x);
+            if (visiblesOrdenados.length > 0) {
+                window.agendaData[listKey] = newArr;
                 guardarAgendaData();
             }
             setTimeout(() => renderTareasSection(), 0);
@@ -2803,7 +3016,7 @@ function _getPrioridadFlag(prioridad, total) {
     return `<span class="material-symbols-rounded" style="font-size:13px;color:${flagColor};flex-shrink:0;line-height:1;">flag</span>`;
 }
 
-function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInfo) {
+function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInfo, fechaChip) {
     const esRecordatorio = tipo === 'tarea' && !!item.esRecordatorio;
     const colores = { habito: '#10b981', tareaRecurrente: '#60a5fa', tarea: esRecordatorio ? '#22d3ee' : '#f59e0b' };
     const labels = { habito: 'Hábito', tareaRecurrente: 'Tarea Recurrente', tarea: esRecordatorio ? 'Recordatorio' : 'Tarea' };
@@ -2849,14 +3062,18 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
     const timerBadge = (esRecordatorio && reminderTargetAt)
         ? `<span style="color:white;font-size:10px;font-weight:700;background:${reminderTargetAt.getTime() > Date.now() ? '#0891b2' : '#ef4444'};border:1.5px solid ${reminderTargetAt.getTime() > Date.now() ? 'rgba(103,232,249,0.5)' : 'rgba(255,255,255,0.4)'};border-radius:6px;padding:2px 7px;white-space:nowrap;flex-shrink:0;">${_agendaFormatReminderTimer(reminderTargetAt)}</span>`
         : '';
+    // Urgencia del chip segun el dia al que pertenece la hora: en
+    // recurrentes es la proxima ocurrencia (manana = azul, no rojo aunque
+    // hoy ya haya pasado esa hora); rojo solo hoy ya pasada o vencida.
+    const fechaChipStr = fechaChip ? _localDateStr(fechaChip) : targetDateStr;
     const horasBadges = _recs.map(r => {
         const [hh, mm] = r.split(':').map(Number);
         let bg, border;
-        if (esFechaFutura) {
+        if (fechaChipStr > hoy) {
             bg = '#1e3a5f'; border = 'rgba(96,165,250,0.4)';
         } else if (completado) {
             bg = 'rgba(100,116,139,0.3)'; border = 'rgba(100,116,139,0.4)';
-        } else if (targetDateStr < hoy) {
+        } else if (fechaChipStr < hoy) {
             bg = '#ef4444'; border = 'rgba(255,255,255,0.4)';
         } else {
             const ahora = new Date();
