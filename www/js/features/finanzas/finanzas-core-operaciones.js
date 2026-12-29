@@ -19,6 +19,7 @@
         grid.innerHTML = '';
         grid.style.gridTemplateColumns = 'repeat(4,1fr)';
         grid.style.gap = '6px';
+        grid.style.height = '252px';
         grid.style.maxHeight = '252px';
         grid.style.overflowY = 'auto';
         grid.style.paddingRight = '2px';
@@ -45,6 +46,7 @@
     function _calRestaurarGridDias(grid) {
         grid.style.gridTemplateColumns = 'repeat(7,1fr)';
         grid.style.gap = '2px';
+        grid.style.height = '';
         grid.style.maxHeight = '';
         grid.style.overflowY = '';
         grid.style.paddingRight = '';
@@ -4968,21 +4970,8 @@
             if (h) h.value = String(d.getHours()).padStart(2,'0');
             if (m) m.value = String(d.getMinutes()).padStart(2,'0');
             _calRender();
-            requestAnimationFrame(() => {
-                const btn = document.querySelector('[onclick="toggleCalendarPanel()"]');
-                if (!btn) return;
-                const rect = btn.getBoundingClientRect();
-                const panelW = 290;
-                let left = rect.left + rect.width / 2 - panelW / 2;
-                left = Math.max(8, Math.min(left, window.innerWidth - panelW - 8));
-                const top = rect.top - panel.offsetHeight - 8;
-                panel.style.position = 'fixed';
-                panel.style.left = left + 'px';
-                panel.style.top = Math.max(8, top) + 'px';
-                panel.style.bottom = 'auto';
-                panel.style.transform = 'none';
-                panel.style.zIndex = '99999';
-            });
+            panel.style.zIndex = '99999';
+            _positionCalPanel('eop-calendar-panel', document.querySelector('[onclick="toggleCalendarPanel()"]'), 'cal-grid');
         }
     }
 
@@ -6115,27 +6104,50 @@
         }
     }
 
-    function _positionCalPanel(panelId, btnId) {
+    // Altura maxima del panel: mes de 6 filas o vista de anos, lo que
+    // sea mas alto. Se calcula una sola vez al abrir para anclar por
+    // arriba (top) y que la cabecera no se mueva al navegar meses:
+    // el panel crece hacia abajo, sin hueco reservado visible.
+    function _calPanelAlturaMaxima(panel, gridId) {
+        const grid = gridId ? document.getElementById(gridId) : null;
+        const actual = panel.offsetHeight || 0;
+        if (!grid) return actual;
+        const cabeceraDias = grid.previousElementSibling;
+        const altoCabeceraDias = cabeceraDias && cabeceraDias.style.display !== 'none'
+            ? (cabeceraDias.offsetHeight || 0) + 4 : 24;
+        const esAnos = (grid.style.gridTemplateColumns || '').indexOf('repeat(4') === 0;
+        if (esAnos) return actual;
+        const filas = Math.max(1, Math.ceil((grid.children ? grid.children.length : 0) / 7));
+        const altoFila = ((grid.offsetHeight || 0) + 2) / filas;
+        const conSeisFilas = actual + Math.max(0, 6 - filas) * altoFila;
+        const conAnos = actual - (grid.offsetHeight || 0) - altoCabeceraDias + 252;
+        return Math.max(actual, conSeisFilas, conAnos);
+    }
+    function _positionCalPanel(panelId, btnRef, gridId) {
         const panel = document.getElementById(panelId);
-        const btn = document.getElementById(btnId);
+        const btn = typeof btnRef === 'string' ? document.getElementById(btnRef) : btnRef;
         if (!panel || !btn) return;
         const rect = btn.getBoundingClientRect();
         const panelW = 290;
         let left = rect.left + rect.width / 2 - panelW / 2;
         left = Math.max(8, Math.min(left, window.innerWidth - panelW - 8));
-        const spaceAbove = rect.top - 16;
-        const spaceBelow = window.innerHeight - rect.bottom - 16;
         panel.style.width = panelW + 'px';
         panel.style.left = left + 'px';
         panel.style.position = 'fixed';
         panel.style.transform = 'none';
-        if (spaceAbove >= 340 || spaceAbove >= spaceBelow) {
-            panel.style.top = 'auto';
-            panel.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
+        panel.style.bottom = 'auto';
+        panel.style.maxHeight = Math.max(200, window.innerHeight - 16) + 'px';
+        panel.style.overflowY = 'auto';
+        const alturaMax = _calPanelAlturaMaxima(panel, gridId);
+        let top;
+        if (rect.bottom + 8 + alturaMax <= window.innerHeight - 8) {
+            top = rect.bottom + 8;
+        } else if (rect.top - 8 - alturaMax >= 8) {
+            top = rect.top - 8 - alturaMax;
         } else {
-            panel.style.bottom = 'auto';
-            panel.style.top = (rect.bottom + 8) + 'px';
+            top = Math.max(8, window.innerHeight - alturaMax - 8);
         }
+        panel.style.top = top + 'px';
     }
     window._progCalFecha = new Date();
     window._progCalDestino = 'fecha';
@@ -6177,8 +6189,8 @@
         const d = cfg.sel ? new Date(cfg.sel + 'T00:00:00') : new Date();
         window._progCalFecha = new Date(d.getFullYear(), d.getMonth(), 1);
         panel.style.display = 'block';
-        _positionCalPanel('prog-cal-panel', cfg.btnId);
         _progCalBuild();
+        _positionCalPanel('prog-cal-panel', cfg.btnId, 'prog-cal-grid');
     }
     function toggleProgCalPanel() { _abrirProgCalPanel('fecha'); }
     function toggleProgHastaCalPanel() { _abrirProgCalPanel('hasta'); }
@@ -6239,8 +6251,8 @@
         window._eprogCalFecha = new Date(d.getFullYear(), d.getMonth(), 1);
         window._eprogCalVistaAnos = false;
         panel.style.display = 'block';
-        _positionCalPanel('eprog-cal-panel', 'eprog-fecha-btn');
         _buildCalPanel('eprog', 'eprog-cal-panel', 'eprog-cal-grid', 'eprog-cal-mes-label', curVal, _eprogCalSelect, { prevBtnId: 'eprog-cal-prev', nextBtnId: 'eprog-cal-next' });
+        _positionCalPanel('eprog-cal-panel', 'eprog-fecha-btn', 'eprog-cal-grid');
     }
     function _eprogCalSelect(isoVal) {
         document.getElementById('eprog-fecha').value = isoVal;
