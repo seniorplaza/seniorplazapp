@@ -3716,28 +3716,33 @@
         var ops = filtrarOperacionesPorPeriodo(_allOps, window._opFiltro, 'op-fecha-desde', 'op-fecha-hasta');
         // Aplicar filtros adicionales de _filtroOp si están activos.
         // Los programados pasan por el mismo intervalo y por los filtros
-        // extra que les aplican (no tienen cuenta asignada).
+        // extra, incluida la cuenta asignada (los antiguos sin cuenta
+        // quedan fuera si se filtra por una cuenta concreta).
         var _f = window._filtroOp;
-        const _filtrarExtra = (items, conCuentas) => {
+        const _filtrarExtra = (items, esProgramado) => {
             if (!_f) return items;
             let out = items;
-            if (conCuentas && _f.cuentas !== null) out = out.filter(op => _f.cuentas.has(op.accountId) || _f.cuentas.has(op.toAccountId) || _f.cuentas.has(op.fromAccountId));
+            if (_f.cuentas !== null) out = out.filter(op => _f.cuentas.has(op.accountId) || _f.cuentas.has(op.toAccountId) || _f.cuentas.has(op.fromAccountId));
             if (_f.categorias !== null) out = out.filter(op => _f.categorias.has(op.categoryId));
-            if (_f.tipos !== null) out = out.filter(op => conCuentas
-                ? _f.tipos.has(op.type)
-                : (_f.tipos.has('PROGRAMADO') || _f.tipos.has(op.type)));
+            if (_f.tipos !== null) out = out.filter(op => esProgramado
+                ? (_f.tipos.has('PROGRAMADO') || _f.tipos.has(op.type))
+                : _f.tipos.has(op.type));
             if (_f.etiquetas !== null) out = out.filter(op => op.subtag && _f.etiquetas.has(op.subtag));
             if (_f.nota && _f.nota.length > 0) out = out.filter(op => (op.comment && op.comment.toLowerCase().includes(_f.nota)) || (op.note && op.note.toLowerCase().includes(_f.nota)));
             return out;
         };
-        ops = _filtrarExtra(ops, true);
+        ops = _filtrarExtra(ops, false);
         const programados = _filtrarExtra(filtrarOperacionesPorPeriodo(
-            (window.finanzasData.programados || []).map(p => ({
-                ...p, _isProgramado: true,
-                date: p.scheduledDate + 'T12:00:00.000Z'
-            })),
+            (window.finanzasData.programados || []).map(p => {
+                const cuentaIdx = _progCuentaIndice(p);
+                return {
+                    ...p, _isProgramado: true,
+                    accountId: cuentaIdx >= 0 ? cuentaIdx : null,
+                    date: p.scheduledDate + 'T12:00:00.000Z'
+                };
+            }),
             window._opFiltro, 'op-fecha-desde', 'op-fecha-hasta', true
-        ), false).sort((a,b) => new Date(a.date)-new Date(b.date));
+        ), true).sort((a,b) => new Date(a.date)-new Date(b.date));
         const allItems = [...ops, ...programados].sort((a,b) => new Date(b.date)-new Date(a.date));
         window._progVisibles = programados;
         if (typeof _renderProgSeleccionBar === 'function') _renderProgSeleccionBar(programados);
@@ -3838,7 +3843,7 @@
                                 </div>
                                 <div style="color:#475569;font-size:11px;margin-top:2px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                                     <span class="material-symbols-rounded" style="font-size:14px;position:relative;top:0.5px;">schedule</span>
-                                    Programado · ${new Date(op.scheduledDate + 'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})}
+                                    Programado · ${new Date(op.scheduledDate + 'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})} · ${_progCuentaNombre(op)}
                                     ${op.comment ? ` · <span style="font-style:italic;">${op.comment}</span>` : ''}
                                 </div>
                             </div>
@@ -4640,17 +4645,58 @@
         window._eopDestinoIdx = tmp;
         actualizarDisplayCuentas();
     }
+
+    function _progCuentaIndice(p, cuentas) {
+        cuentas = cuentas || (typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : []);
+        if (!p) return -1;
+        var nombre = p.accountName || p.fromAccountName || '';
+        if (nombre) return cuentas.findIndex(function (c) { return c.nombre === nombre; });
+        var n = Number(p.accountId);
+        return (p.accountId != null && isFinite(n) && n >= 0 && n < cuentas.length) ? n : -1;
+    }
+    function _progCuentaNombre(p) {
+        var cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        var i = _progCuentaIndice(p, cuentas);
+        return i >= 0 ? cuentas[i].nombre : 'Sin cuenta';
+    }
+    function _renderProgCuenta(prefix) {
+        var esEdit = prefix === 'eprog';
+        var idx = esEdit ? window._editProgCuentaIdx : window._progCuentaIdx;
+        var tipo = esEdit ? window._editProgTipo : window._progTipo;
+        var etiqueta = tipo === 'INCOME' ? 'A cuenta' : 'De cuenta';
+        var cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        var cuenta = (idx != null && cuentas[idx]) ? cuentas[idx] : null;
+        if (!cuenta) idx = null;
+        if (esEdit) window._editProgCuentaIdx = idx; else window._progCuentaIdx = idx;
+        var label = document.getElementById(prefix + '-cuenta-label');
+        var sub = document.getElementById(prefix + '-cuenta-sublabel');
+        var nombre = document.getElementById(prefix + '-cuenta-nombre');
+        var thumb = document.getElementById(prefix + '-cuenta-thumb');
+        if (label) label.textContent = etiqueta;
+        if (sub) sub.textContent = etiqueta;
+        if (nombre) {
+            nombre.textContent = cuenta ? cuenta.nombre : (esEdit ? 'Sin cuenta' : 'Seleccionar cuenta');
+            nombre.style.color = cuenta ? '#e2e8f0' : '#fbbf24';
+        }
+        if (thumb) thumb.innerHTML = cuenta && typeof _thumbHTML === 'function'
+            ? _thumbHTML(cuenta.thumb, 38)
+            : '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">account_balance</span>';
+    }
     function abrirSelectorCuenta(tipo) {
         window._eopSelectorTipo = tipo;
         const cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
         const titulo = document.getElementById('selector-cuenta-titulo');
-        if (titulo) titulo.textContent = 'Selecciona cuenta';
+        if (titulo) titulo.textContent = tipo === 'prog' || tipo === 'eprog'
+            ? ((tipo === 'eprog' ? window._editProgTipo : window._progTipo) === 'INCOME' ? 'A cuenta' : 'De cuenta')
+            : 'Selecciona cuenta';
+        const ninguna = document.getElementById('selector-cuenta-ninguna');
+        if (ninguna) ninguna.style.display = tipo === 'prog' ? 'none' : '';
         const lista = document.getElementById('selector-cuenta-lista');
         if (!lista) return;
         lista.innerHTML = '';
         cuentas.forEach((c, i) => {
             const btn = document.createElement('button');
-            const isSelected = (window._eopSelectorTipo === 'destino' ? window._eopDestinoIdx : window._eopOrigenIdx) === i;
+            const isSelected = (window._eopSelectorTipo === 'prog' ? window._progCuentaIdx : window._eopSelectorTipo === 'eprog' ? window._editProgCuentaIdx : window._eopSelectorTipo === 'destino' ? window._eopDestinoIdx : window._eopOrigenIdx) === i;
             btn.style.cssText = `width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:13px;border:1px solid ${isSelected?'#3b82f6':'rgba(71,85,105,0.2)'};background:${isSelected?'rgba(59,130,246,0.12)':'rgba(15,23,42,0.5)'};cursor:pointer;text-align:left;box-sizing:border-box;`;
             const thumbEl = typeof _thumbHTML === 'function' ? _thumbHTML(c.thumb, 38) : '';
             btn.innerHTML = `<div style="width:38px;height:38px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${thumbEl}</div><div style="flex:1;min-width:0;"><div style="color:#f1f5f9;font-size:14px;font-weight:700;">${c.nombre}</div><div style="color:#64748b;font-size:11px;">${fmtFinanza(c.valor)}</div></div>${isSelected?'<span class="material-symbols-rounded" style="color:#3b82f6;font-size:18px;">check_circle</span>':''}`;
@@ -4661,6 +4707,13 @@
     }
 
     function seleccionarCuentaModal(idx) {
+        if (window._eopSelectorTipo === 'prog' || window._eopSelectorTipo === 'eprog') {
+            if (window._eopSelectorTipo === 'prog') window._progCuentaIdx = idx;
+            else window._editProgCuentaIdx = idx;
+            document.getElementById('modalSelectorCuenta').style.display = 'none';
+            _renderProgCuenta(window._eopSelectorTipo);
+            return;
+        }
         if (window._eopSelectorTipo === 'destino') {
             if (idx === window._eopOrigenIdx) {
                 window._eopOrigenIdx = window._eopDestinoIdx;
@@ -5238,6 +5291,7 @@
     function abrirModalProgramado() {
         if (!window.finanzasData.programados) window.finanzasData.programados = [];
         window._progTipo = 'EXPENSE';
+        window._progCuentaIdx = null;
         window._progCatId = null;
         window._progSubtag = null;
         const progSubSec = document.getElementById('prog-subtag-section');
@@ -5258,6 +5312,7 @@
         window._progRep = { activa: false, cada: 1, unidad: 'meses', modo: 'numero', numero: 12, hasta: '' };
         _progRepRender();
         setProgramadoTipo('EXPENSE');
+        _renderProgCuenta('prog');
         _renderProgCatGrid('EXPENSE');
         document.getElementById('modalProgramado').style.display = 'flex';
         _prepararModalFinanzasScrollable('modalProgramado');
@@ -5281,6 +5336,7 @@
         document.getElementById('prog-cat-thumb').innerHTML = '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">category</span>';
         _renderProgCatGrid(tipo);
         _progRepRender();
+        _renderProgCuenta('prog');
     }
 
     function toggleProgCatDropdown() {
@@ -5327,6 +5383,14 @@
         if (!fecha) { toggleProgCalPanel(); return; }
         const nota = document.getElementById('prog-nota').value.trim();
         const tipo = window._progTipo || 'EXPENSE';
+        const cuentasProg = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        const cuentaIdx = window._progCuentaIdx;
+        if (cuentaIdx == null || !cuentasProg[cuentaIdx]) {
+            _mostrarToast && _mostrarToast('error', '#ef4444', tipo === 'INCOME' ? 'Elige a qué cuenta va el ingreso' : 'Elige de qué cuenta sale el gasto');
+            abrirSelectorCuenta('prog');
+            return;
+        }
+        const cuentaNombre = cuentasProg[cuentaIdx].nombre;
         const catId = window._progCatId;
         const cat = catId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === catId) : null;
         if (!window.finanzasData.programados) window.finanzasData.programados = [];
@@ -5340,6 +5404,9 @@
             window.finanzasData.programados.push({
                 id: 'prog_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 7),
                 type: tipo,
+                accountId: cuentaIdx,
+                accountName: cuentaNombre,
+                fromAccountName: cuentaNombre,
                 categoryId: catId || null,
                 note: cat ? cat.name : (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'),
                 comment: nota,
@@ -5363,6 +5430,8 @@
         window._editProgId = id;
         window._editProgTipo = p.type || 'EXPENSE';
         window._editProgCatId = p.categoryId || null;
+        const _cuentaIdxEdit = _progCuentaIndice(p);
+        window._editProgCuentaIdx = _cuentaIdxEdit >= 0 ? _cuentaIdxEdit : null;
         window._editProgSubtag = p.subtag || null;
         window._editProgAlcance = 'este';
         window._editProgOriginal = JSON.parse(JSON.stringify(p));
@@ -5394,6 +5463,7 @@
             const txtSerie = document.getElementById('eprog-eliminar-serie-txt');
             if (txtSerie) txtSerie.textContent = 'Eliminar resto de la serie (' + resto + ')';
         }
+        _renderProgCuenta('eprog');
         _eprogRenderAlcance();
         document.getElementById('modalEditarProgramado').style.display = 'flex';
         _prepararModalFinanzasScrollable('modalEditarProgramado');
@@ -5422,6 +5492,7 @@
         if (btnE) { btnE.style.border = eExp ? '2px solid rgba(239,68,68,0.7)' : '2px solid rgba(100,116,139,0.2)'; btnE.style.background = eExp ? 'rgba(239,68,68,0.15)' : 'transparent'; btnE.style.color = eExp ? '#f87171' : '#64748b'; }
         if (btnI) { btnI.style.border = !eExp ? '2px solid rgba(16,185,129,0.7)' : '2px solid rgba(100,116,139,0.2)'; btnI.style.background = !eExp ? 'rgba(16,185,129,0.15)' : 'transparent'; btnI.style.color = !eExp ? '#34d399' : '#64748b'; }
         _renderEProgCatGrid(tipo, window._editProgCatId);
+        _renderProgCuenta('eprog');
     }
 
     function toggleEProgCatDropdown() {
@@ -5583,6 +5654,11 @@
         const nota = document.getElementById('eprog-nota').value.trim();
         const subtag = window._editProgSubtag || null;
         const orig = window._editProgOriginal || p;
+        const cuentasEdit = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
+        const cuentaIdx = (window._editProgCuentaIdx != null && cuentasEdit[window._editProgCuentaIdx]) ? window._editProgCuentaIdx : null;
+        const cuentaNombre = cuentaIdx != null ? cuentasEdit[cuentaIdx].nombre : null;
+        const origCuentaIdx = _progCuentaIndice(orig, cuentasEdit);
+        const origCuentaNombre = origCuentaIdx >= 0 ? cuentasEdit[origCuentaIdx].nombre : (orig.accountName || orig.fromAccountName || null);
         const deltaDias = Math.round((new Date(fecha + 'T00:00:00') - new Date((orig.scheduledDate || fecha) + 'T00:00:00')) / 86400000);
         const cambios = {
             tipo: tipo !== (orig.type || 'EXPENSE'),
@@ -5590,6 +5666,7 @@
             etiqueta: subtag !== (orig.subtag || null),
             importe: Math.round(importe * 100) !== Math.round((Number(orig.amount) || 0) * 100),
             nota: nota !== (orig.comment || ''),
+            cuenta: cuentaNombre !== origCuentaNombre,
             fecha: deltaDias !== 0
         };
         const alcance = window._editProgAlcance || 'este';
@@ -5611,6 +5688,17 @@
                     x.note = tipo === 'INCOME' ? 'Ingreso' : 'Gasto';
                 }
                 if (cambios.etiqueta) { if (subtag) x.subtag = subtag; else delete x.subtag; }
+                if (cambios.cuenta) {
+                    if (cuentaIdx != null) {
+                        x.accountId = cuentaIdx;
+                        x.accountName = cuentaNombre;
+                        x.fromAccountName = cuentaNombre;
+                    } else {
+                        x.accountId = null;
+                        delete x.accountName;
+                        delete x.fromAccountName;
+                    }
+                }
                 if (cambios.importe) x.amount = importe;
                 if (cambios.nota) x.comment = nota;
                 if (cambios.fecha) {
@@ -5649,6 +5737,7 @@
         }
         if (cambios.etiqueta) lineas.push('Etiqueta: ' + (orig.subtag || 'Ninguna') + ' → ' + (subtag || 'Ninguna'));
         if (cambios.nota) lineas.push('Nota: ' + (nota || '(sin nota)'));
+        if (cambios.cuenta) lineas.push('Cuenta: ' + (origCuentaNombre || 'Sin cuenta') + ' → ' + (cuentaNombre || 'Sin cuenta'));
         if (cambios.fecha) lineas.push(fechasNuevas ? 'Fechas: día ' + parseInt(fecha.slice(8, 10), 10) + ' de cada mes, recortado a fin de mes (28/29/30/31)' : 'Fechas: se mueven ' + (deltaDias > 0 ? '+' : '') + deltaDias + (Math.abs(deltaDias) === 1 ? ' día' : ' días'));
         document.getElementById('prog-confirmar-editar')?.remove();
         const ov = document.createElement('div');
@@ -5657,7 +5746,7 @@
         ov.innerHTML = `<div style="width:min(420px,100%);background:#0f172a;border:1px solid rgba(100,116,139,0.45);border-radius:18px;padding:20px;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
             <div style="display:flex;align-items:center;gap:10px;color:#f1f5f9;font-size:17px;font-weight:800;"><span class="material-symbols-rounded" style="color:#60a5fa;font-size:24px;">edit</span>Aplicar a ${items.length} pagos programados</div>
             <p style="color:#cbd5e1;font-size:14px;line-height:1.55;margin:14px 0 0;">${lineas.join('<br>')}<br>Total: <strong style="color:${totalAntes > 0 ? '#34d399' : totalAntes < 0 ? '#f87171' : '#94a3b8'};">${totalTxt(totalAntes)}</strong> → <strong style="color:${totalDespues > 0 ? '#34d399' : totalDespues < 0 ? '#f87171' : '#94a3b8'};">${totalTxt(totalDespues)}</strong><br>${_progFechaCorta(fechas[0])} → ${_progFechaCorta(fechas[fechas.length - 1])}</p>
-            <p style="color:#94a3b8;font-size:13px;line-height:1.5;margin:10px 0 0;">No afecta a los ya ejecutados ni a saldos.</p>
+            <p style="color:#94a3b8;font-size:13px;line-height:1.5;margin:10px 0 0;">No afecta a los ya ejecutados. El saldo se moverá solo al llegar cada fecha.</p>
             <div style="display:flex;gap:10px;margin-top:20px;">
                 <button type="button" data-prog-cancelar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(100,116,139,0.5);background:transparent;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer;">Cancelar</button>
                 <button type="button" data-prog-aplicar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(59,130,246,0.7);background:rgba(59,130,246,0.2);color:#93c5fd;font-size:14px;font-weight:800;cursor:pointer;">Aplicar a ${items.length}</button>
@@ -5866,10 +5955,21 @@
             const d = new Date(p.scheduledDate + 'T00:00:00'); return d <= hoy;
         });
         if (vencidos.length === 0) return;
+        if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
+        // Primero fuera de programados: si aplicar el saldo dispara un
+        // guardado por el evento input, nunca se guarda un estado con
+        // la operación creada y el programado aún presente.
+        const idsVencidos = new Set(vencidos.map(p => p.id));
+        window.finanzasData.programados = window.finanzasData.programados.filter(p => !idsVencidos.has(p.id));
+        let ejecutados = 0;
         vencidos.forEach(p => {
+            const opId = 'op_prog_' + p.id;
+            const yaExiste = window.finanzasData.operaciones.some(o => o.id === opId || o.fromScheduled === p.id);
+            if (yaExiste) return;
+            const cuentaIdx = _progCuentaIndice(p);
             const op = {
-                id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
-                accountId: null,
+                id: opId,
+                accountId: cuentaIdx >= 0 ? cuentaIdx : null,
                 categoryId: p.categoryId || null,
                 amount: p.amount,
                 type: p.type,
@@ -5879,15 +5979,17 @@
                 createdAt: new Date().toISOString(),
                 fromScheduled: p.id
             };
-            if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
+            if (p.subtag) op.subtag = p.subtag;
+            _sellarNombresOp(op);
             window.finanzasData.operaciones.push(op);
-        });
-        window.finanzasData.programados = window.finanzasData.programados.filter(p => {
-            const d = new Date(p.scheduledDate + 'T00:00:00'); return d > hoy;
+            // El saldo se mueve solo ahora, al llegar el día, una vez.
+            // Sin cuenta (series antiguas) no se inventa ningún cargo.
+            _aplicarEfectosOperacion(op, 1);
+            ejecutados++;
         });
         guardarFinanzasData();
         guardarDatos && guardarDatos();
-        if (vencidos.length > 0) _mostrarToast && _mostrarToast('check_circle', '#10b981', vencidos.length === 1 ? '1 pago ejecutado' : vencidos.length + ' pagos ejecutados');
+        if (ejecutados > 0) _mostrarToast && _mostrarToast('check_circle', '#10b981', ejecutados === 1 ? '1 pago ejecutado' : ejecutados + ' pagos ejecutados');
     }
     function _renderProgSubtags(cat, sectionId, gridId, subtagVar) {
         const section = document.getElementById(sectionId);
