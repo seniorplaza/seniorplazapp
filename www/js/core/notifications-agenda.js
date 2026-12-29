@@ -312,6 +312,37 @@
             }
         });
 
+        // Pagos programados: un aviso por pago a las 00:00 del día de
+        // ejecución (David, 2026-12-29), solo los de la ventana de 30
+        // días; la ventana se renueva al abrir/cambiar de día/sincronizar.
+        // Tipo propio sin temporizador: el contador nativo ni lo mira.
+        var limiteProg = new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS_AHEAD);
+        ((window.finanzasData && window.finanzasData.programados) || []).forEach(function (p) {
+            if (!p || !p.scheduledDate) return;
+            var dt = new Date(p.scheduledDate + 'T00:00:00');
+            if (isNaN(dt.getTime()) || dt <= now || dt > limiteProg) return;
+            var esIngreso = p.type === 'INCOME';
+            var importe = Math.abs(Number(p.amount) || 0)
+                .toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            var cuenta = p.accountName || p.fromAccountName || 'Sin cuenta';
+            notifs.push({
+                id:        _hashId('programado_' + p.id),
+                titulo:    esIngreso ? 'Ingreso programado ejecutado' : 'Pago programado ejecutado',
+                cuerpo:    (p.note || (esIngreso ? 'Ingreso' : 'Gasto')) + ' · '
+                           + (esIngreso ? '+' : '-') + importe + ' € · ' + cuenta,
+                colorHex:  esIngreso ? '#10b981' : '#ef4444',
+                itemId:    p.id,
+                tipo:      'programado',
+                channelId: 'programados',
+                iconName:  'schedule_send',
+                svgVb: '', svgContent: '', iconBitmapDataUrl: '',
+                fotoUrl: '', fotoBase64: '',
+                horaOriginal: '00:00',
+                puntual: true,
+                timestamp: dt.getTime()
+            });
+        });
+
         return notifs;
     }
 
@@ -386,7 +417,7 @@
         var completo = !!_getAndroid();
         var hoy = _hoyStr();
         var ahora = Date.now();
-        var puntuales = [];
+        var puntuales = [hoy];
         (data.tareas || []).forEach(function (t) {
             if (!t || t.completada) return;
             var target = _parseReminderTimerTarget(t);
@@ -401,6 +432,18 @@
                 _descripcionTarea(t), t.fecha || '', t.hora || '',
                 (t.recordatorios || []).join(','), t.timerTargetAt || '');
             _firmaVisual(t, completo, puntuales);
+        });
+        // Programados próximos: fecha/importe/tipo/cuenta/categoría/nota
+        // en la firma; editar, borrar o deshacer reprograma el lote.
+        var limiteFirma = new Date();
+        limiteFirma.setDate(limiteFirma.getDate() + DAYS_AHEAD);
+        var limiteFirmaStr = _dateToStr(limiteFirma);
+        ((window.finanzasData && window.finanzasData.programados) || []).forEach(function (p) {
+            if (!p || !p.scheduledDate || p.scheduledDate <= hoy || p.scheduledDate > limiteFirmaStr) return;
+            puntuales.push('prog', p.id || '', p.scheduledDate, p.type || '',
+                p.amount == null ? '' : String(p.amount),
+                p.accountName || p.fromAccountName || '',
+                p.categoryId || '', p.note || '', p.comment || '', p.subtag || '');
         });
         var recurrentes = [hoy];
         var items = (data.habitos || []).concat(data.tareasRecurrentes || []);
@@ -452,11 +495,18 @@
         }
         if (!_canalOk) {
             try {
-                if (ln.createChannel) await ln.createChannel({
-                    id: 'agenda', name: 'Tareas y recordatorios',
-                    description: 'Avisos de tareas, habitos y recordatorios',
-                    importance: 5, visibility: 1, vibration: true
-                });
+                if (ln.createChannel) {
+                    await ln.createChannel({
+                        id: 'agenda', name: 'Tareas y recordatorios',
+                        description: 'Avisos de tareas, habitos y recordatorios',
+                        importance: 5, visibility: 1, vibration: true
+                    });
+                    await ln.createChannel({
+                        id: 'programados', name: 'Pagos programados',
+                        description: 'Aviso al ejecutarse un pago programado',
+                        importance: 5, visibility: 1, vibration: true
+                    });
+                }
                 _canalOk = true;
             } catch (e) {}
         }
@@ -547,7 +597,7 @@
                     id: n.id,
                     title: n.titulo,
                     body: n.cuerpo,
-                    channelId: 'agenda',
+                    channelId: n.channelId || 'agenda',
                     schedule: { at: new Date(n.timestamp), allowWhileIdle: true },
                     extra: { tipo: n.tipo, itemId: n.itemId }
                 };
@@ -861,6 +911,12 @@
     document.addEventListener('seniorplazapp:sesion-cerrada', function () {
         window._cancelarNotificacionesSesion();
     });
+
+    var _origGuardarFinanzas = window.guardarFinanzasData;
+    window.guardarFinanzasData = function () {
+        if (typeof _origGuardarFinanzas === 'function') _origGuardarFinanzas.apply(this, arguments);
+        programarNotificacionesAgenda();
+    };
 
     var _origGuardar = window.guardarAgendaData;
     window.guardarAgendaData = function () {
