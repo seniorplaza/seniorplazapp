@@ -6,6 +6,49 @@
         return _fechaLocalISO(d) + 'T' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
     }
 
+
+    // Selector de ano de los calendarios: tocar "Mes Ano" abre rejilla de anos
+    function _calEtiquetaMesAnos(el, texto, vistaAnos, onToggle) {
+        if (!el) return;
+        el.innerHTML = texto + '<span class="material-symbols-rounded" style="font-size:16px;color:#64748b;transition:transform 0.15s;' + (vistaAnos ? 'transform:rotate(180deg);' : '') + '">expand_more</span>';
+        el.style.cursor = 'pointer';
+        el.setAttribute('aria-label', 'Elegir año');
+        el.onclick = function(e) { e.stopPropagation(); onToggle(); };
+    }
+    function _calRenderAnos(grid, anoVista, opts, onYear) {
+        grid.innerHTML = '';
+        grid.style.gridTemplateColumns = 'repeat(4,1fr)';
+        grid.style.gap = '6px';
+        grid.style.maxHeight = '252px';
+        grid.style.overflowY = 'auto';
+        grid.style.paddingRight = '2px';
+        const anoHoy = new Date().getFullYear();
+        const minAno = opts && opts.minIso ? parseInt(opts.minIso.slice(0,4),10) : null;
+        const maxAno = opts && opts.maxIso ? parseInt(opts.maxIso.slice(0,4),10) : null;
+        for (let ano = 1990; ano <= 2060; ano++) {
+            const fuera = (minAno !== null && ano < minAno) || (maxAno !== null && ano > maxAno);
+            const esVista = ano === anoVista;
+            const esHoy = ano === anoHoy;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = ano;
+            btn.disabled = fuera;
+            if (fuera) btn.setAttribute('aria-disabled','true');
+            btn.style.cssText = `height:40px;border-radius:10px;border:none;cursor:${fuera?'default':'pointer'};font-size:13px;font-weight:${esVista||esHoy?'800':'600'};background:${esVista&&!fuera?'#3b82f6':esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'};color:${esVista&&!fuera?'#fff':esHoy?'#94a3b8':'#cbd5e1'};opacity:${fuera?'0.28':'1'};outline:${esHoy&&!esVista?'1px solid rgba(148,163,184,0.3)':'none'};transition:all 0.1s;`;
+            btn.onclick = () => { if (!fuera) onYear(ano); };
+            grid.appendChild(btn);
+        }
+        const fila = Math.floor((Math.min(2060, Math.max(1990, anoVista)) - 1990) / 4);
+        grid.scrollTop = Math.max(0, fila * 46 - 103);
+    }
+    function _calRestaurarGridDias(grid) {
+        grid.style.gridTemplateColumns = 'repeat(7,1fr)';
+        grid.style.gap = '2px';
+        grid.style.maxHeight = '';
+        grid.style.overflowY = '';
+        grid.style.paddingRight = '';
+    }
+
     function _undoActualizarBtn() {
         if (typeof _undoActualizarBtnSnapshots === 'function') _undoActualizarBtnSnapshots();
     }
@@ -4725,9 +4768,17 @@
     function _calRender() {
         const f = window._calFecha;
         const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-        document.getElementById('cal-mes-label').textContent = meses[f.getMonth()] + ' ' + f.getFullYear();
+        const vistaAnos = !!window._calVistaAnos;
+        _calEtiquetaMesAnos(document.getElementById('cal-mes-label'), meses[f.getMonth()] + ' ' + f.getFullYear(), vistaAnos, () => { window._calVistaAnos = !window._calVistaAnos; _calRender(); });
+        ['cal-prev','cal-next'].forEach(id => { const b = document.getElementById(id); if (b) { b.disabled = vistaAnos; b.style.opacity = vistaAnos ? '0.3' : ''; b.style.cursor = vistaAnos ? 'default' : 'pointer'; } });
         const grid = document.getElementById('cal-grid');
         if (!grid) return;
+        if (grid.previousElementSibling) grid.previousElementSibling.style.display = vistaAnos ? 'none' : 'grid';
+        if (vistaAnos) {
+            _calRenderAnos(grid, f.getFullYear(), null, ano => { window._calFecha = new Date(ano, f.getMonth(), 1); window._calVistaAnos = false; _calRender(); });
+            return;
+        }
+        _calRestaurarGridDias(grid);
         grid.innerHTML = '';
         const hoy = new Date();
         const selDay = window._calSelDay;
@@ -4763,10 +4814,12 @@
     function _calSwipeStart(e) { e.stopPropagation(); _calSwipeX = e.touches[0].clientX; }
     function _calSwipeEnd(e) {
         e.stopPropagation();
+        if (window._calVistaAnos) return;
         var dx = e.changedTouches[0].clientX - _calSwipeX;
         if (Math.abs(dx) > 40) _calNav(dx < 0 ? 1 : -1);
     }
     function _calNav(dir) {
+        if (window._calVistaAnos) return;
         window._calFecha = new Date(window._calFecha.getFullYear(), window._calFecha.getMonth() + dir, 1);
         _calRender();
     }
@@ -4798,6 +4851,7 @@
             const hidden = document.getElementById('eop-fecha');
             const d = hidden && hidden.value ? new Date(hidden.value) : new Date();
             window._calFecha = new Date(d.getFullYear(), d.getMonth(), 1);
+            window._calVistaAnos = false;
             window._calSelDay = d;
             const h = document.getElementById('cal-hora');
             const m = document.getElementById('cal-min');
@@ -5378,26 +5432,39 @@
     function _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect, opts) {
         const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         const f = window['_' + prefix + 'CalFecha'] || new Date();
-        const mesLabel = document.getElementById(mesLabelId);
-        if (mesLabel) mesLabel.textContent = meses[f.getMonth()] + ' ' + f.getFullYear();
+        const vistaAnos = !!window['_' + prefix + 'CalVistaAnos'];
+        _calEtiquetaMesAnos(document.getElementById(mesLabelId), meses[f.getMonth()] + ' ' + f.getFullYear(), vistaAnos, () => { window['_' + prefix + 'CalVistaAnos'] = !window['_' + prefix + 'CalVistaAnos']; _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect, opts); });
         if (opts && (opts.prevBtnId || opts.nextBtnId)) {
             const mesActual = f.getFullYear() * 12 + f.getMonth();
             const mesDe = iso => { const d = new Date(iso + 'T00:00:00'); return d.getFullYear() * 12 + d.getMonth(); };
             const prevBtn = opts.prevBtnId ? document.getElementById(opts.prevBtnId) : null;
             const nextBtn = opts.nextBtnId ? document.getElementById(opts.nextBtnId) : null;
             if (prevBtn) {
-                prevBtn.disabled = !!(opts.minIso && mesActual <= mesDe(opts.minIso));
+                prevBtn.disabled = vistaAnos || !!(opts.minIso && mesActual <= mesDe(opts.minIso));
                 prevBtn.style.opacity = prevBtn.disabled ? '0.3' : '';
                 prevBtn.style.cursor = prevBtn.disabled ? 'default' : 'pointer';
             }
             if (nextBtn) {
-                nextBtn.disabled = !!(opts.maxIso && mesActual >= mesDe(opts.maxIso));
+                nextBtn.disabled = vistaAnos || !!(opts.maxIso && mesActual >= mesDe(opts.maxIso));
                 nextBtn.style.opacity = nextBtn.disabled ? '0.3' : '';
                 nextBtn.style.cursor = nextBtn.disabled ? 'default' : 'pointer';
             }
         }
         const grid = document.getElementById(gridId);
         if (!grid) return;
+        if (grid.previousElementSibling) grid.previousElementSibling.style.display = vistaAnos ? 'none' : 'grid';
+        if (vistaAnos) {
+            _calRenderAnos(grid, f.getFullYear(), opts, ano => {
+                let mes = f.getMonth();
+                if (opts && opts.minIso && ano === parseInt(opts.minIso.slice(0,4),10)) mes = Math.max(mes, parseInt(opts.minIso.slice(5,7),10) - 1);
+                if (opts && opts.maxIso && ano === parseInt(opts.maxIso.slice(0,4),10)) mes = Math.min(mes, parseInt(opts.maxIso.slice(5,7),10) - 1);
+                window['_' + prefix + 'CalFecha'] = new Date(ano, mes, 1);
+                window['_' + prefix + 'CalVistaAnos'] = false;
+                _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect, opts);
+            });
+            return;
+        }
+        _calRestaurarGridDias(grid);
         grid.innerHTML = '';
         const hoy = new Date(); hoy.setHours(0,0,0,0);
         const primerDia = new Date(f.getFullYear(), f.getMonth(), 1);
@@ -5482,6 +5549,7 @@
         const isOpen = panel.style.display !== 'none';
         if (isOpen && window._progCalDestino === destino) { panel.style.display = 'none'; return; }
         window._progCalDestino = destino;
+        window._progCalVistaAnos = false;
         if (destino === 'hasta') _progRepRender();
         const cfg = _progCalConfig();
         const d = cfg.sel ? new Date(cfg.sel + 'T00:00:00') : new Date();
@@ -5503,6 +5571,7 @@
         _progRepRender();
     }
     function _progCalNav(dir) {
+        if (window._progCalVistaAnos) return;
         const destinoMes = new Date(window._progCalFecha.getFullYear(), window._progCalFecha.getMonth() + dir, 1);
         if (window._progCalDestino === 'hasta') {
             const limites = _progRepLimitesHasta();
@@ -5517,7 +5586,7 @@
     }
     var _progCalSwipeX = 0;
     function _progCalSwipeStart(e) { e.stopPropagation(); _progCalSwipeX = e.touches[0].clientX; }
-    function _progCalSwipeEnd(e) { e.stopPropagation(); var dx = e.changedTouches[0].clientX - _progCalSwipeX; if (Math.abs(dx) > 40) _progCalNav(dx < 0 ? 1 : -1); }
+    function _progCalSwipeEnd(e) { e.stopPropagation(); if (window._progCalVistaAnos) return; var dx = e.changedTouches[0].clientX - _progCalSwipeX; if (Math.abs(dx) > 40) _progCalNav(dx < 0 ? 1 : -1); }
     window._eprogCalFecha = new Date();
     function toggleEProgCalPanel() {
         const panel = document.getElementById('eprog-cal-panel');
@@ -5527,9 +5596,10 @@
         const curVal = document.getElementById('eprog-fecha').value;
         const d = curVal ? new Date(curVal + 'T00:00:00') : new Date();
         window._eprogCalFecha = new Date(d.getFullYear(), d.getMonth(), 1);
+        window._eprogCalVistaAnos = false;
         panel.style.display = 'block';
         _positionCalPanel('eprog-cal-panel', 'eprog-fecha-btn');
-        _buildCalPanel('eprog', 'eprog-cal-panel', 'eprog-cal-grid', 'eprog-cal-mes-label', curVal, _eprogCalSelect);
+        _buildCalPanel('eprog', 'eprog-cal-panel', 'eprog-cal-grid', 'eprog-cal-mes-label', curVal, _eprogCalSelect, { prevBtnId: 'eprog-cal-prev', nextBtnId: 'eprog-cal-next' });
     }
     function _eprogCalSelect(isoVal) {
         document.getElementById('eprog-fecha').value = isoVal;
@@ -5537,13 +5607,14 @@
         if (disp) disp.textContent = _progCalFmtDate(isoVal);
     }
     function _eprogCalNav(dir) {
+        if (window._eprogCalVistaAnos) return;
         window._eprogCalFecha = new Date(window._eprogCalFecha.getFullYear(), window._eprogCalFecha.getMonth() + dir, 1);
         const curVal = document.getElementById('eprog-fecha').value;
-        _buildCalPanel('eprog', 'eprog-cal-panel', 'eprog-cal-grid', 'eprog-cal-mes-label', curVal, _eprogCalSelect);
+        _buildCalPanel('eprog', 'eprog-cal-panel', 'eprog-cal-grid', 'eprog-cal-mes-label', curVal, _eprogCalSelect, { prevBtnId: 'eprog-cal-prev', nextBtnId: 'eprog-cal-next' });
     }
     var _eprogCalSwipeX = 0;
     function _eprogCalSwipeStart(e) { e.stopPropagation(); _eprogCalSwipeX = e.touches[0].clientX; }
-    function _eprogCalSwipeEnd(e) { e.stopPropagation(); var dx = e.changedTouches[0].clientX - _eprogCalSwipeX; if (Math.abs(dx) > 40) _eprogCalNav(dx < 0 ? 1 : -1); }
+    function _eprogCalSwipeEnd(e) { e.stopPropagation(); if (window._eprogCalVistaAnos) return; var dx = e.changedTouches[0].clientX - _eprogCalSwipeX; if (Math.abs(dx) > 40) _eprogCalNav(dx < 0 ? 1 : -1); }
     document.addEventListener('click', function(e) {
         ['prog-cal-panel','eprog-cal-panel'].forEach(id => {
             const panel = document.getElementById(id);
