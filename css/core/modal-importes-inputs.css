@@ -44,3 +44,58 @@
     }
     .modal-cat-label { color:#cbd5e1;font-size:10px;font-weight:700;text-align:center;line-height:1.2;word-break:break-word;overflow-wrap:break-word;width:100%; }
     
+    /* Repetir (Pago programado): segmentados iguales, sin caja, activo azul único.
+       Todo control a 13px/700 y radio 12; alturas 44 (principal) y 40 (resto). */
+    .prog-rep-seg { display:grid; gap:8px; }
+    .prog-rep-seg-2 { grid-template-columns:1fr 1fr; }
+    .prog-rep-seg-3 { grid-template-columns:1fr 1fr 1fr; margin-top:12px; }
+    .prog-rep-btn {
+        height:44px; padding:0; margin:0; box-sizing:border-box;
+        display:flex; align-items:center; justify-content:center;
+        border-radius:12px; border:2px solid rgba(100,116,139,0.2);
+        background:transparent; color:#64748b;
+        font-size:13px; font-weight:700; line-height:1; font-family:inherit;
+        cursor:pointer; transition:all 0.15s;
+    }
+    .prog-rep-btn-40 { height:40px; }
+    .prog-rep-btn:hover { border-color:rgba(59,130,246,0.4); color:#93c5fd; }
+    .prog-rep-active {
+        background:linear-gradient(135deg,rgba(59,130,246,0.2),rgba(37,99,235,0.3)) !important;
+        color:#60a5fa !important; border-color:#3b82f6 !important;
+    }
+    .prog-rep-row { display:flex; align-items:center; gap:12px; margin-top:12px; }
+    .prog-rep-label { color:#e2e8f0; font-size:13px; font-weight:700; line-height:1; flex:1; }
+    .prog-rep-stepper {
+        display:grid; grid-template-columns:36px 32px 36px; width:104px; height:40px;
+        box-sizing:border-box; border-radius:12px; overflow:hidden; flex-shrink:0;
+        background:rgba(100,116,139,0.12); border:1px solid rgba(100,116,139,0.3);
+    }
+    .prog-rep-step {
+        display:flex; align-items:center; justify-content:center;
+        padding:0; margin:0; background:transparent; border:none;
+        color:#e2e8f0; cursor:pointer; line-height:0;
+    }
+    .prog-rep-step:hover { background:rgba(59,130,246,0.12); color:#93c5fd; }
+    .prog-rep-step .material-symbols-rounded {
+        display:block; font-size:20px; line-height:1; width:20px; height:20px;
+        text-align:center; pointer-events:none;
+    }
+    .prog-rep-val {
+        display:flex; align-items:center; justify-content:center;
+        color:#f1f5f9; font-size:13px; font-weight:700; line-height:1; text-align:center;
+        border-left:1px solid rgba(100,116,139,0.25); border-right:1px solid rgba(100,116,139,0.25);
+    }
+    .prog-rep-fecha {
+        display:flex; align-items:center; justify-content:center; gap:8px;
+        min-width:150px; height:40px; padding:0 12px; margin:0; box-sizing:border-box;
+        background:#1e293b; border:1px solid rgba(100,116,139,0.3); border-radius:12px;
+        color:#f1f5f9; font-size:13px; font-weight:700; line-height:1; font-family:inherit;
+        cursor:pointer; transition:border-color 0.15s; flex-shrink:0;
+    }
+    .prog-rep-fecha:hover { border-color:rgba(100,116,139,0.6); }
+    .prog-rep-fecha .material-symbols-rounded { display:block; font-size:16px; line-height:1; color:#94a3b8; flex-shrink:0; }
+    .prog-rep-resumen {
+        color:#94a3b8; font-size:13px; font-weight:700; line-height:1.35;
+        margin-top:12px; padding-top:12px; text-align:center;
+        border-top:1px solid rgba(100,116,139,0.18);
+    }

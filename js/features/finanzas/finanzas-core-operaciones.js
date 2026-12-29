@@ -5044,9 +5044,8 @@
         const r = window._progRep;
         const chip = (id, activo) => {
             const b = document.getElementById(id); if (!b) return;
-            b.style.border = activo ? '2px solid rgba(100,116,139,0.5)' : '2px solid rgba(100,116,139,0.2)';
-            b.style.background = activo ? 'rgba(100,116,139,0.15)' : 'transparent';
-            b.style.color = activo ? '#e2e8f0' : '#64748b';
+            b.classList.toggle('prog-rep-active', !!activo);
+            b.setAttribute('aria-pressed', activo ? 'true' : 'false');
         };
         chip('prog-rep-una', !r.activa);
         chip('prog-rep-repetir', r.activa);
@@ -5059,7 +5058,7 @@
         setTxt('prog-rep-numero-val', r.numero);
         ['dias', 'semanas', 'meses'].forEach(u => {
             const b = document.getElementById('prog-rep-u-' + u);
-            if (b) b.classList.toggle('modal-frec-active', r.unidad === u);
+            if (b) { b.classList.toggle('prog-rep-active', r.unidad === u); b.setAttribute('aria-pressed', r.unidad === u ? 'true' : 'false'); }
         });
         chip('prog-rep-modo-numero', r.modo === 'numero');
         chip('prog-rep-modo-hasta', r.modo === 'hasta');
