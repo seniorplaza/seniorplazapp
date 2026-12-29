@@ -1187,11 +1187,26 @@ function actPasoSiguiente() {
         _mostrarToast && _mostrarToast('warning', '#f59e0b', 'Elige una frecuencia');
         return;
     }
+    if (nombrePaso === 'frecuencia' && !_actValidarDiasFrecuencia(window._actState.datos)) return;
 
     if (paso < pasos.length - 1) {
         window._actState.paso++;
         _actRenderPaso();
     }
+}
+
+// Ninguna actividad nace invisible: dias_semana/dias_mes exigen al menos un dia marcado.
+function _actValidarDiasFrecuencia(datos) {
+    if (!datos) return true;
+    if (datos.frecuencia === 'dias_semana' && !(datos.diasSemana || []).length) {
+        _mostrarToast && _mostrarToast('warning', '#f59e0b', 'Marca al menos un día de la semana');
+        return false;
+    }
+    if (datos.frecuencia === 'dias_mes' && !(datos.diasMes || []).length) {
+        _mostrarToast && _mostrarToast('warning', '#f59e0b', 'Marca al menos un día del mes');
+        return false;
+    }
+    return true;
 }
 
 function actPasoAnterior() {
@@ -1236,6 +1251,8 @@ function actFinalizar() {
         if (el) { el.focus(); el.style.borderColor = '#ef4444'; setTimeout(() => el.style.borderColor = 'rgba(59,130,246,0.25)', 1500); }
         return;
     }
+
+    if (!_actValidarDiasFrecuencia(datos)) return;
 
     const base = {
         id: tipo + '_' + Date.now(),
@@ -1341,7 +1358,11 @@ function _getFrecuenciaLabel(habito) {
         return (habito.diasSemana || []).map(d => dias[d]).join(', ');
     }
     if (f === 'cada_x_dias') return `Cada ${habito.cadaXDias || 2} días`;
-    if (f === 'dias_mes') return `${(habito.diasMes || []).length}x mes`;
+    if (f === 'dias_mes') {
+        const diasMes = [...(habito.diasMes || [])].sort((a, b) => a - b);
+        if (!diasMes.length) return 'Días del mes';
+        return (diasMes.length === 1 ? 'Día ' : 'Días ') + diasMes.join(', ') + ' del mes';
+    }
     if (f === 'veces_periodo') {
         const per = habito.vecesPeriodoPer || 'semana';
         const perLabel = per === 'dia' ? 'día' : per === 'anio' ? 'año' : per;
@@ -2164,6 +2185,49 @@ function _formatFechaTareaHeader(iso) {
     return fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+
+// Primera ocurrencia de una recurrente dentro de [desde, hasta] (fechas locales), o null.
+function _actPrimeraOcurrenciaEnRango(item, desde, hasta) {
+    const d = new Date(desde); d.setHours(0, 0, 0, 0);
+    const fin = new Date(hasta); fin.setHours(0, 0, 0, 0);
+    let guard = 0;
+    while (d <= fin && guard++ < 400) {
+        if (_actAplicaHoy(item, d)) return new Date(d);
+        d.setDate(d.getDate() + 1);
+    }
+    return null;
+}
+
+// Proxima ocurrencia desde hoy (para «Todo el tiempo»); null si no hay ninguna en ~2 anos
+// (serie terminada o creada sin dias marcados antes de la validacion).
+function _actProximaOcurrencia(item) {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const limite = new Date(hoy); limite.setDate(limite.getDate() + 800);
+    if (item.fechaFin) {
+        const fin = new Date(item.fechaFin + 'T00:00:00');
+        if (!isNaN(fin) && fin < limite) limite.setTime(fin.getTime());
+    }
+    const d = new Date(hoy);
+    let guard = 0;
+    while (d <= limite && guard++ < 810) {
+        if (_actAplicaHoy(item, d)) return new Date(d);
+        d.setDate(d.getDate() + 1);
+    }
+    return null;
+}
+
+function _actInfoRecurrente(item, ocurrencia) {
+    const frec = _getFrecuenciaLabel(item);
+    if (!ocurrencia) return frec + ' · Sin próxima fecha';
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const manana = new Date(hoy); manana.setDate(hoy.getDate() + 1);
+    let cuando;
+    if (_localDateStr(ocurrencia) === _localDateStr(hoy)) cuando = 'hoy';
+    else if (_localDateStr(ocurrencia) === _localDateStr(manana)) cuando = 'mañana';
+    else cuando = ocurrencia.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
+    return frec + ' · Próxima: ' + cuando;
+}
+
 function _renderTareasSectionReal() {
     const container = document.getElementById('tareasContenido');
     if (!container) return;
@@ -2171,27 +2235,38 @@ function _renderTareasSectionReal() {
     const filtro = labelEl ? (labelEl.dataset.filtro || 'mes') : 'mes';
     const offset = labelEl ? (parseInt(labelEl.dataset.offset) || 0) : 0;
     const now = new Date();
-    let desdeIso = null, hastaIso = null;
+    let desdeIso = null, hastaIso = null, desdeFecha = null, hastaFecha = null;
     if (filtro === 'mes') {
-        const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-        desdeIso = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
-        hastaIso = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
+        desdeFecha = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        hastaFecha = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
     } else if (filtro === 'semana') {
-        const lun = new Date(now); lun.setDate(now.getDate() - ((now.getDay() + 6) % 7) + offset * 7); lun.setHours(0, 0, 0, 0);
-        const dom = new Date(lun); dom.setDate(lun.getDate() + 6);
-        desdeIso = lun.toISOString().split('T')[0];
-        hastaIso = dom.toISOString().split('T')[0];
+        desdeFecha = new Date(now); desdeFecha.setDate(now.getDate() - ((now.getDay() + 6) % 7) + offset * 7); desdeFecha.setHours(0, 0, 0, 0);
+        hastaFecha = new Date(desdeFecha); hastaFecha.setDate(desdeFecha.getDate() + 6);
     } else if (filtro === 'dia') {
-        const d = new Date(now); d.setDate(now.getDate() + offset);
-        desdeIso = hastaIso = d.toISOString().split('T')[0];
+        desdeFecha = new Date(now); desdeFecha.setDate(now.getDate() + offset); desdeFecha.setHours(0, 0, 0, 0);
+        hastaFecha = new Date(desdeFecha);
     } else if (filtro === 'ano') {
         const year = now.getFullYear() + offset;
-        desdeIso = `${year}-01-01`; hastaIso = `${year}-12-31`;
+        desdeFecha = new Date(year, 0, 1); hastaFecha = new Date(year, 11, 31);
     }
+    if (desdeFecha) { desdeIso = _localDateStr(desdeFecha); hastaIso = _localDateStr(hastaFecha); }
 
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-    const hoyIso = hoy.toISOString().split('T')[0];
-    const recurrentes = (window.agendaData && window.agendaData.tareasRecurrentes) ? window.agendaData.tareasRecurrentes.filter(t => _actAplicaHoy(t, hoy)) : [];
+    const hoyIso = _localDateStr(hoy);
+    // Recurrentes: las que tengan alguna ocurrencia en el intervalo elegido
+    // (antes ignoraban el intervalo y solo salian las de hoy). En «Todo el
+    // tiempo» salen todas, tambien las antiguas sin dias marcados, para poder
+    // editarlas o borrarlas. Cada una lleva su primera ocurrencia del periodo
+    // (o la proxima desde hoy) para mostrar frecuencia y proxima fecha.
+    const recurrentesConOcurrencia = ((window.agendaData && window.agendaData.tareasRecurrentes) || [])
+        .map(t => {
+            const ocurrencia = filtro === 'todo' || !desdeFecha
+                ? _actProximaOcurrencia(t)
+                : _actPrimeraOcurrenciaEnRango(t, desdeFecha, hastaFecha);
+            return { t, ocurrencia };
+        })
+        .filter(x => filtro === 'todo' || !desdeFecha || x.ocurrencia);
+    const recurrentes = recurrentesConOcurrencia.map(x => x.t);
     const todasTareas = (window.agendaData && window.agendaData.tareas) || [];
     const tareasFiltradas = filtro === 'todo' ? todasTareas : todasTareas.filter(t => {
         const f = t.fecha || hoyIso;
@@ -2205,7 +2280,7 @@ function _renderTareasSectionReal() {
     const mostrarRecordatorios = vistaActiva === 'recordatorio';
 
     if (mostrarRecurrentes && recurrentes.length === 0) {
-        container.innerHTML = `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes para hoy</p></div>`;
+        container.innerHTML = `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes en este periodo</p></div>`;
         return;
     }
     if (mostrarTareas && tareas.length === 0) {
@@ -2221,11 +2296,11 @@ function _renderTareasSectionReal() {
     let html = '';
     let tareasListFlat = []; // para contar total y asignar prioridad
     if (mostrarRecurrentes && recurrentes.length > 0) {
-        const fechaStr = hoy.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        const fechaUpper = fechaStr.charAt(0).toUpperCase() + fechaStr.slice(1).toUpperCase();
+        const etiquetaIntervalo = labelEl ? (labelEl.textContent || '').trim() : '';
+        const fechaUpper = (etiquetaIntervalo || hoy.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })).toUpperCase();
         html += `<div class="op-date-header" style="margin-bottom:12px;">${fechaUpper}</div>`;
         const total = recurrentes.length;
-        html += recurrentes.map((t, idx) => _renderDiarioItem(t, 'tareaRecurrente', null, idx, total)).join('');
+        html += recurrentesConOcurrencia.map((x, idx) => _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, _actInfoRecurrente(x.t, x.ocurrencia))).join('');
         tareasListFlat = recurrentes;
     }
     if (mostrarTareas && tareas.length > 0) {
@@ -2728,7 +2803,7 @@ function _getPrioridadFlag(prioridad, total) {
     return `<span class="material-symbols-rounded" style="font-size:13px;color:${flagColor};flex-shrink:0;line-height:1;">flag</span>`;
 }
 
-function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems) {
+function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInfo) {
     const esRecordatorio = tipo === 'tarea' && !!item.esRecordatorio;
     const colores = { habito: '#10b981', tareaRecurrente: '#60a5fa', tarea: esRecordatorio ? '#22d3ee' : '#f59e0b' };
     const labels = { habito: 'Hábito', tareaRecurrente: 'Tarea Recurrente', tarea: esRecordatorio ? 'Recordatorio' : 'Tarea' };
@@ -2835,6 +2910,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems) {
                             ${item.etiqueta ? `<span style="flex-shrink:0;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;white-space:nowrap;background:${catColor}22;color:${catColor};border:1px solid ${catColor}55;">${item.etiqueta}</span>` : ''}
                         </div>
                         ${itemDesc && !esRecordatorio ? `<div style="color:#64748b;font-size:11px;font-style:italic;margin-top:2px;word-break:break-word;white-space:pre-wrap;">${itemDesc}</div>` : ''}
+                        ${extraInfo ? `<div style="color:#60a5fa;font-size:11px;font-weight:600;margin-top:2px;">${extraInfo}</div>` : ''}
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                         ${flagBadge}
@@ -2847,6 +2923,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems) {
             </div>
             <div class="diario-item-mobile" style="flex:1;min-width:0;display:none;flex-direction:column;gap:0;" onclick="event.stopPropagation();_diarioToggleDesc('${uid}', event)" ontouchend="event.stopPropagation();_diarioToggleDesc('${uid}', event)">
                 <span style="color:${completado ? '#475569' : '#f1f5f9'};font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:${completado ? 'line-through' : 'none'};cursor:pointer;-webkit-tap-highlight-color:transparent;">${item.nombre}</span>
+                ${extraInfo ? `<span style="color:#60a5fa;font-size:11px;font-weight:600;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${extraInfo}</span>` : ''}
                 ${(reminderBadges || item.etiqueta) ? `<div style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin-top:2px;">${reminderBadges}${item.etiqueta ? `<span style="flex-shrink:0;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;white-space:nowrap;background:${catColor}22;color:${catColor};border:1px solid ${catColor}55;">${item.etiqueta}</span>` : ''}</div>` : ''}
             </div>
             <div class="diario-item-mobile" style="display:none;align-items:center;gap:6px;flex-shrink:0;">
