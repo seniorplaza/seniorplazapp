@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-importe-programados1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-calendario-programados1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5357,7 +5357,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-importe-programados1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-calendario-programados1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5666,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-importe-programados1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-calendario-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5871,7 +5871,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-importe-programados1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-calendario-programados1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6337,7 +6337,7 @@
                     <div id="prog-cal-panel"
                         style="display:none;position:fixed;z-index:99999;width:290px;background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(100,116,139,0.35);border-radius:20px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.8);">
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-                            <div
+                            <div id="prog-cal-titulo"
                                 style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">
                                 Fecha de ejecución</div>
                             <button onclick="document.getElementById('prog-cal-panel').style.display='none'"
@@ -6346,10 +6346,10 @@
                                     class="material-symbols-rounded" style="font-size:18px;">close</span></button>
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                            <button onclick="_progCalNav(-1)"
+                            <button id="prog-cal-prev" onclick="_progCalNav(-1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">‹</button>
                             <span id="prog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;"></span>
-                            <button onclick="_progCalNav(1)"
+                            <button id="prog-cal-next" onclick="_progCalNav(1)"
                                 style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;">›</button>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
@@ -6411,8 +6411,16 @@
                         </div>
                         <div id="prog-rep-hasta-row" style="display:none;align-items:center;gap:8px;margin-top:12px;">
                             <span style="color:#e2e8f0;font-size:13px;font-weight:700;flex:1;">Último pago hasta</span>
-                            <input type="date" id="prog-rep-hasta" onchange="_progRepHastaChange(this.value)"
-                                style="background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:10px;color:#f1f5f9;font-size:13px;font-weight:700;padding:8px 10px;outline:none;font-family:inherit;color-scheme:dark;">
+                            <button id="prog-rep-hasta-btn" onclick="toggleProgHastaCalPanel()"
+                                style="display:flex;align-items:center;justify-content:center;gap:8px;min-width:150px;background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:10px;padding:8px 10px;cursor:pointer;transition:border-color 0.15s;"
+                                onmouseover="this.style.borderColor='rgba(100,116,139,0.6)'"
+                                onmouseout="this.style.borderColor='rgba(100,116,139,0.3)'">
+                                <span class="material-symbols-rounded"
+                                    style="font-size:16px;color:#94a3b8;flex-shrink:0;">calendar_month</span>
+                                <span id="prog-rep-hasta-disp"
+                                    style="color:#f1f5f9;font-size:13px;font-weight:700;text-align:center;">Seleccionar fecha</span>
+                            </button>
+                            <input type="hidden" id="prog-rep-hasta">
                         </div>
                         <div id="prog-rep-resumen" style="color:#94a3b8;font-size:12px;font-weight:700;margin-top:12px;text-align:center;"></div>
                     </div>

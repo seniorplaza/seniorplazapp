@@ -4961,6 +4961,31 @@
         if (!fecha) return [];
         return _progFechasSerie(fecha, r.cada, r.unidad, r.numero, r.modo === 'hasta' ? r.hasta : '');
     }
+    function _progRepLimitesHasta() {
+        const r = window._progRep;
+        const fechaEl = document.getElementById('prog-fecha');
+        const fecha = fechaEl ? fechaEl.value : '';
+        if (!fecha) return null;
+        const serie60 = _progFechasSerie(fecha, r.cada, r.unidad, 60, '');
+        return { min: fecha, max: serie60[serie60.length - 1] || fecha };
+    }
+    function _progRepAjustarHasta() {
+        const r = window._progRep;
+        const limites = _progRepLimitesHasta();
+        if (!limites || !r.hasta) return limites;
+        if (r.hasta < limites.min) r.hasta = limites.min;
+        if (r.hasta > limites.max) r.hasta = limites.max;
+        return limites;
+    }
+    function _progHastaFmtDate(isoStr) {
+        if (!isoStr) return 'Seleccionar fecha';
+        const d = new Date(isoStr + 'T00:00:00');
+        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function _cerrarProgCalPanel() {
+        const panel = document.getElementById('prog-cal-panel');
+        if (panel) panel.style.display = 'none';
+    }
     function _progRepRender() {
         const r = window._progRep;
         const chip = (id, activo) => {
@@ -4974,6 +4999,7 @@
         const panel = document.getElementById('prog-rep-panel');
         if (panel) panel.style.display = r.activa ? 'block' : 'none';
         if (!r.activa) return;
+        _progRepAjustarHasta();
         const setTxt = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
         setTxt('prog-rep-cada-val', r.cada);
         setTxt('prog-rep-numero-val', r.numero);
@@ -4988,7 +5014,8 @@
         if (filaNum) filaNum.style.display = r.modo === 'numero' ? 'flex' : 'none';
         if (filaHasta) filaHasta.style.display = r.modo === 'hasta' ? 'flex' : 'none';
         const hastaIn = document.getElementById('prog-rep-hasta');
-        if (hastaIn && r.hasta && hastaIn.value !== r.hasta) hastaIn.value = r.hasta;
+        if (hastaIn) hastaIn.value = r.hasta || '';
+        setTxt('prog-rep-hasta-disp', _progHastaFmtDate(r.hasta));
         const fechas = _progRepFechasActuales();
         const unidadTxt = r.cada === 1
             ? (r.unidad === 'dias' ? 'cada día' : r.unidad === 'semanas' ? 'cada semana' : 'cada mes')
@@ -5003,6 +5030,7 @@
         setTxt('prog-rep-resumen', resumen);
     }
     function setProgRepeticion(activa) {
+        _cerrarProgCalPanel();
         window._progRep.activa = !!activa;
         if (activa && !window._progRep.hasta) {
             const fecha = document.getElementById('prog-fecha').value;
@@ -5015,7 +5043,7 @@
         _progRepRender();
     }
     function _progRepUnidad(u) { window._progRep.unidad = u; _progRepRender(); }
-    function _progRepModo(m) { window._progRep.modo = m; _progRepRender(); }
+    function _progRepModo(m) { _cerrarProgCalPanel(); window._progRep.modo = m; _progRepRender(); }
     function _progRepNumero(delta) {
         window._progRep.numero = Math.max(1, Math.min(60, window._progRep.numero + delta));
         _progRepRender();
@@ -5347,11 +5375,27 @@
         return d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     }
 
-    function _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect) {
+    function _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect, opts) {
         const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         const f = window['_' + prefix + 'CalFecha'] || new Date();
         const mesLabel = document.getElementById(mesLabelId);
         if (mesLabel) mesLabel.textContent = meses[f.getMonth()] + ' ' + f.getFullYear();
+        if (opts && (opts.prevBtnId || opts.nextBtnId)) {
+            const mesActual = f.getFullYear() * 12 + f.getMonth();
+            const mesDe = iso => { const d = new Date(iso + 'T00:00:00'); return d.getFullYear() * 12 + d.getMonth(); };
+            const prevBtn = opts.prevBtnId ? document.getElementById(opts.prevBtnId) : null;
+            const nextBtn = opts.nextBtnId ? document.getElementById(opts.nextBtnId) : null;
+            if (prevBtn) {
+                prevBtn.disabled = !!(opts.minIso && mesActual <= mesDe(opts.minIso));
+                prevBtn.style.opacity = prevBtn.disabled ? '0.3' : '';
+                prevBtn.style.cursor = prevBtn.disabled ? 'default' : 'pointer';
+            }
+            if (nextBtn) {
+                nextBtn.disabled = !!(opts.maxIso && mesActual >= mesDe(opts.maxIso));
+                nextBtn.style.opacity = nextBtn.disabled ? '0.3' : '';
+                nextBtn.style.cursor = nextBtn.disabled ? 'default' : 'pointer';
+            }
+        }
         const grid = document.getElementById(gridId);
         if (!grid) return;
         grid.innerHTML = '';
@@ -5365,14 +5409,18 @@
             thisDate.setHours(0,0,0,0);
             const esHoy = thisDate.toDateString() === hoy.toDateString();
             const esSel = selDay && new Date(selDay + 'T00:00:00').toDateString() === thisDate.toDateString();
+            const isoDia = _fechaLocalISO(thisDate);
+            const fuera = !!(opts && ((opts.minIso && isoDia < opts.minIso) || (opts.maxIso && isoDia > opts.maxIso)));
             const btn = document.createElement('button');
             btn.textContent = d;
-            btn.style.cssText = `aspect-ratio:1;border-radius:10px;border:none;cursor:pointer;font-size:13px;font-weight:${esSel||esHoy?'800':'600'};background:${esSel?'#3b82f6':esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'};color:${esSel?'#fff':esHoy?'#94a3b8':'#cbd5e1'};outline:${esHoy&&!esSel?'1px solid rgba(148,163,184,0.3)':'none'};transition:all 0.1s;`;
-            btn.onmouseover = () => { if (!esSel) btn.style.background='rgba(59,130,246,0.15)'; };
-            btn.onmouseout  = () => { if (!esSel) btn.style.background=esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'; };
+            btn.disabled = fuera;
+            if (fuera) btn.setAttribute('aria-disabled', 'true');
+            btn.style.cssText = `aspect-ratio:1;border-radius:10px;border:none;cursor:${fuera?'default':'pointer'};font-size:13px;font-weight:${esSel||esHoy?'800':'600'};background:${esSel&&!fuera?'#3b82f6':esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'};color:${esSel&&!fuera?'#fff':esHoy?'#94a3b8':'#cbd5e1'};opacity:${fuera?'0.28':'1'};outline:${esHoy&&!esSel?'1px solid rgba(148,163,184,0.3)':'none'};transition:all 0.1s;`;
+            btn.onmouseover = () => { if (!esSel && !fuera) btn.style.background='rgba(59,130,246,0.15)'; };
+            btn.onmouseout  = () => { if (!esSel && !fuera) btn.style.background=esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'; };
             btn.onclick = () => {
-                const isoVal = _fechaLocalISO(thisDate);
-                onSelect(isoVal);
+                if (fuera) return;
+                onSelect(isoDia);
                 document.getElementById(panelId).style.display = 'none';
             };
             grid.appendChild(btn);
@@ -5402,28 +5450,70 @@
         }
     }
     window._progCalFecha = new Date();
-    function toggleProgCalPanel() {
+    window._progCalDestino = 'fecha';
+    function _progCalConfig() {
+        if (window._progCalDestino === 'hasta') {
+            const limites = _progRepAjustarHasta() || {};
+            return {
+                titulo: 'Último pago hasta',
+                btnId: 'prog-rep-hasta-btn',
+                sel: window._progRep.hasta || limites.min || '',
+                onSelect: _progHastaCalSelect,
+                opts: { minIso: limites.min || '', maxIso: limites.max || '', prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next' }
+            };
+        }
+        return {
+            titulo: 'Fecha de ejecución',
+            btnId: 'prog-fecha-btn',
+            sel: document.getElementById('prog-fecha').value,
+            onSelect: _progCalSelect,
+            opts: { prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next' }
+        };
+    }
+    function _progCalBuild() {
+        const cfg = _progCalConfig();
+        const titulo = document.getElementById('prog-cal-titulo');
+        if (titulo) titulo.textContent = cfg.titulo;
+        _buildCalPanel('prog', 'prog-cal-panel', 'prog-cal-grid', 'prog-cal-mes-label', cfg.sel, cfg.onSelect, cfg.opts);
+    }
+    function _abrirProgCalPanel(destino) {
         const panel = document.getElementById('prog-cal-panel');
         if (!panel) return;
         const isOpen = panel.style.display !== 'none';
-        if (isOpen) { panel.style.display = 'none'; return; }
-        const curVal = document.getElementById('prog-fecha').value;
-        const d = curVal ? new Date(curVal + 'T00:00:00') : new Date();
+        if (isOpen && window._progCalDestino === destino) { panel.style.display = 'none'; return; }
+        window._progCalDestino = destino;
+        if (destino === 'hasta') _progRepRender();
+        const cfg = _progCalConfig();
+        const d = cfg.sel ? new Date(cfg.sel + 'T00:00:00') : new Date();
         window._progCalFecha = new Date(d.getFullYear(), d.getMonth(), 1);
         panel.style.display = 'block';
-        _positionCalPanel('prog-cal-panel', 'prog-fecha-btn');
-        _buildCalPanel('prog', 'prog-cal-panel', 'prog-cal-grid', 'prog-cal-mes-label', curVal, _progCalSelect);
+        _positionCalPanel('prog-cal-panel', cfg.btnId);
+        _progCalBuild();
     }
+    function toggleProgCalPanel() { _abrirProgCalPanel('fecha'); }
+    function toggleProgHastaCalPanel() { _abrirProgCalPanel('hasta'); }
     function _progCalSelect(isoVal) {
         document.getElementById('prog-fecha').value = isoVal;
         const disp = document.getElementById('prog-fecha-disp');
         if (disp) disp.textContent = _progCalFmtDate(isoVal);
         _progRepRender();
     }
+    function _progHastaCalSelect(isoVal) {
+        window._progRep.hasta = isoVal;
+        _progRepRender();
+    }
     function _progCalNav(dir) {
-        window._progCalFecha = new Date(window._progCalFecha.getFullYear(), window._progCalFecha.getMonth() + dir, 1);
-        const curVal = document.getElementById('prog-fecha').value;
-        _buildCalPanel('prog', 'prog-cal-panel', 'prog-cal-grid', 'prog-cal-mes-label', curVal, _progCalSelect);
+        const destinoMes = new Date(window._progCalFecha.getFullYear(), window._progCalFecha.getMonth() + dir, 1);
+        if (window._progCalDestino === 'hasta') {
+            const limites = _progRepLimitesHasta();
+            if (limites) {
+                const mesDestino = destinoMes.getFullYear() * 12 + destinoMes.getMonth();
+                const mesDe = iso => { const d = new Date(iso + 'T00:00:00'); return d.getFullYear() * 12 + d.getMonth(); };
+                if (mesDestino < mesDe(limites.min) || mesDestino > mesDe(limites.max)) return;
+            }
+        }
+        window._progCalFecha = destinoMes;
+        _progCalBuild();
     }
     var _progCalSwipeX = 0;
     function _progCalSwipeStart(e) { e.stopPropagation(); _progCalSwipeX = e.touches[0].clientX; }
@@ -5458,8 +5548,9 @@
         ['prog-cal-panel','eprog-cal-panel'].forEach(id => {
             const panel = document.getElementById(id);
             if (panel && panel.style.display !== 'none') {
-                const btn = document.getElementById(id === 'prog-cal-panel' ? 'prog-fecha-btn' : 'eprog-fecha-btn');
-                if (!panel.contains(e.target) && btn && !btn.contains(e.target)) {
+                const btnIds = id === 'prog-cal-panel' ? ['prog-fecha-btn', 'prog-rep-hasta-btn'] : ['eprog-fecha-btn'];
+                const dentroBtn = btnIds.some(btnId => { const b = document.getElementById(btnId); return b && b.contains(e.target); });
+                if (!panel.contains(e.target) && !dentroBtn) {
                     panel.style.display = 'none';
                 }
             }
