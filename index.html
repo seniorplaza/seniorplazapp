@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-filtro-programados1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-editar-serie1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5358,7 +5358,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-filtro-programados1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-editar-serie1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5667,7 +5667,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-filtro-programados1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-editar-serie1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5872,7 +5872,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-filtro-programados1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-editar-serie1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6463,6 +6463,17 @@
 
             <div class="finanzas-scroll-modal-body">
 
+                <div id="eprog-alcance-section" style="display:none;margin-bottom:16px;">
+                    <label
+                        style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Aplicar a</label>
+                    <div class="prog-rep-seg prog-rep-seg-3" style="margin-top:0;" role="group" aria-label="Alcance de la edición">
+                        <button type="button" id="eprog-alcance-este" class="prog-rep-btn prog-rep-btn-40" aria-pressed="true" onclick="setEditProgramadoAlcance('este')">Este pago</button>
+                        <button type="button" id="eprog-alcance-desde" class="prog-rep-btn prog-rep-btn-40" aria-pressed="false" onclick="setEditProgramadoAlcance('desde')">Desde este</button>
+                        <button type="button" id="eprog-alcance-toda" class="prog-rep-btn prog-rep-btn-40" aria-pressed="false" onclick="setEditProgramadoAlcance('toda')">Toda la serie</button>
+                    </div>
+                    <div id="eprog-alcance-info" style="color:#94a3b8;font-size:13px;font-weight:600;text-align:center;margin-top:8px;"></div>
+                </div>
+
                 <div style="margin-bottom:16px;">
                     <label
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Tipo</label>
@@ -6542,6 +6553,7 @@
                             style="color:#f1f5f9;font-size:15px;font-weight:700;flex:1;text-align:center;">Seleccionar
                             fecha</span>
                     </button>
+                    <div id="eprog-fecha-hint" style="display:none;color:#94a3b8;font-size:13px;font-weight:600;text-align:center;margin-top:8px;">Las demás fechas se mueven los mismos días</div>
                     <input type="hidden" id="eprog-fecha">
                     <!-- Panel calendario editar programado -->
                     <div id="eprog-cal-panel"
@@ -7190,7 +7202,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-filtro-programados1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-editar-serie1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7756,7 +7768,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-filtro-programados1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-editar-serie1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE

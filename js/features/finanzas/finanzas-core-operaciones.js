@@ -5288,6 +5288,8 @@
         window._editProgTipo = p.type || 'EXPENSE';
         window._editProgCatId = p.categoryId || null;
         window._editProgSubtag = p.subtag || null;
+        window._editProgAlcance = 'este';
+        window._editProgOriginal = JSON.parse(JSON.stringify(p));
         document.getElementById('eprog-importe').value = p.amount ? p.amount.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
         document.getElementById('eprog-nota').value = p.comment || '';
         document.getElementById('eprog-fecha').value = p.scheduledDate || '';
@@ -5295,7 +5297,7 @@
         if (epDispEl) epDispEl.textContent = _progCalFmtDate(p.scheduledDate || '');
         document.getElementById('eprog-cal-panel').style.display = 'none';
         setEditProgramadoTipo(p.type || 'EXPENSE');
-        const cat = p.categoryId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === p.categoryId) : null;
+        const cat = window._editProgCatId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === window._editProgCatId) : null;
         const eThumb = document.getElementById('eprog-cat-thumb');
         const eNombre = document.getElementById('eprog-cat-nombre');
         if (cat) {
@@ -5316,6 +5318,7 @@
             const txtSerie = document.getElementById('eprog-eliminar-serie-txt');
             if (txtSerie) txtSerie.textContent = 'Eliminar resto de la serie (' + resto + ')';
         }
+        _eprogRenderAlcance();
         document.getElementById('modalEditarProgramado').style.display = 'flex';
         _prepararModalFinanzasScrollable('modalEditarProgramado');
     }
@@ -5327,6 +5330,16 @@
 
     function setEditProgramadoTipo(tipo) {
         window._editProgTipo = tipo;
+        const _catSel = window._editProgCatId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === window._editProgCatId) : null;
+        if (_catSel && ['EXPENSE','INCOME'].includes(_catSel.type) && _catSel.type !== tipo) {
+            window._editProgCatId = null;
+            window._editProgSubtag = null;
+            const _th = document.getElementById('eprog-cat-thumb');
+            const _no = document.getElementById('eprog-cat-nombre');
+            if (_th) _th.innerHTML = '<span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">category</span>';
+            if (_no) { _no.textContent = 'Sin seleccionar'; _no.style.color = '#e2e8f0'; }
+            _renderProgSubtags(null, 'eprog-subtag-section', 'eprog-subtag-grid', '_editProgSubtag');
+        }
         const eExp = tipo === 'EXPENSE';
         const btnE = document.getElementById('eprog-tipo-expense');
         const btnI = document.getElementById('eprog-tipo-income');
@@ -5370,6 +5383,75 @@
         });
     }
 
+    function _eprogSerieItems(p, alcance) {
+        const todos = window.finanzasData.programados || [];
+        if (!p || !p.serieId || alcance === 'este') return p ? [p] : [];
+        return todos
+            .filter(x => x.serieId === p.serieId && (alcance === 'toda' || x.scheduledDate >= p.scheduledDate))
+            .slice()
+            .sort((a, b) => a.scheduledDate < b.scheduledDate ? -1 : a.scheduledDate > b.scheduledDate ? 1 : 0);
+    }
+    function _eprogRenderAlcance() {
+        const p = (window.finanzasData.programados || []).find(x => x.id === window._editProgId);
+        const sec = document.getElementById('eprog-alcance-section');
+        if (!sec) return;
+        const serie = p && p.serieId ? _eprogSerieItems(p, 'toda') : [];
+        const esSerie = serie.length > 1;
+        sec.style.display = esSerie ? 'block' : 'none';
+        if (!esSerie) window._editProgAlcance = 'este';
+        const alcance = window._editProgAlcance || 'este';
+        ['este', 'desde', 'toda'].forEach(a => {
+            const b = document.getElementById('eprog-alcance-' + a);
+            if (!b) return;
+            b.classList.toggle('prog-rep-active', a === alcance);
+            b.setAttribute('aria-pressed', a === alcance ? 'true' : 'false');
+        });
+        const items = _eprogSerieItems(p, alcance);
+        const info = document.getElementById('eprog-alcance-info');
+        if (info && items.length) {
+            info.textContent = 'Se aplicará a ' + items.length + (items.length === 1 ? ' pago' : ' pagos') +
+                ' · ' + _progFechaCorta(items[0].scheduledDate) +
+                (items.length > 1 ? ' → ' + _progFechaCorta(items[items.length - 1].scheduledDate) : '');
+        }
+        const hint = document.getElementById('eprog-fecha-hint');
+        if (hint) hint.style.display = esSerie && alcance !== 'este' ? 'block' : 'none';
+    }
+    function setEditProgramadoAlcance(alcance) {
+        window._editProgAlcance = ['este', 'desde', 'toda'].includes(alcance) ? alcance : 'este';
+        _eprogRenderAlcance();
+    }
+    function _eprogFechaMasDias(iso, dias) {
+        const d = new Date(iso + 'T00:00:00');
+        d.setDate(d.getDate() + dias);
+        const pad = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+    function _eprogToastDeshacerEditar(anteriores) {
+        document.getElementById('prog-toast-deshacer')?.remove();
+        const t = document.createElement('div');
+        t.id = 'prog-toast-deshacer';
+        const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
+        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);max-width:calc(100vw - 32px);box-sizing:border-box;`;
+        const txt = document.createElement('span');
+        txt.textContent = anteriores.length + ' programados actualizados';
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = 'Deshacer';
+        b.style.cssText = 'border:0;background:transparent;color:#60a5fa;font-size:14px;font-weight:800;cursor:pointer;padding:6px 4px;';
+        b.onclick = () => {
+            const todos = window.finanzasData.programados || [];
+            anteriores.forEach(orig => {
+                const i = todos.findIndex(x => x.id === orig.id);
+                if (i >= 0) todos[i] = JSON.parse(JSON.stringify(orig));
+            });
+            guardarFinanzasData();
+            if (typeof guardarDatos === 'function') guardarDatos();
+            t.remove();
+            renderHistorialOperaciones();
+        };
+        t.appendChild(txt); t.appendChild(b);
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 6000);
+    }
     function guardarEditarProgramado() {
         const p = (window.finanzasData.programados || []).find(x => x.id === window._editProgId);
         if (!p) return;
@@ -5378,21 +5460,86 @@
         if (!importe || importe <= 0) { document.getElementById('eprog-importe').focus(); return; }
         const fecha = document.getElementById('eprog-fecha').value;
         if (!fecha) { toggleEProgCalPanel(); return; }
-        const cat = window._editProgCatId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === window._editProgCatId) : null;
-        p.type = window._editProgTipo;
-        p.categoryId = window._editProgCatId || null;
-        p.note = cat ? cat.name : (window._editProgTipo === 'INCOME' ? 'Ingreso' : 'Gasto');
-        p.comment = document.getElementById('eprog-nota').value.trim();
-        p.amount = importe;
-        p.scheduledDate = fecha;
-        if (window._editProgSubtag) p.subtag = window._editProgSubtag; else delete p.subtag;
-        guardarFinanzasData();
-        guardarDatos && guardarDatos();
-        cerrarModalEditarProgramado();
-        renderHistorialOperaciones();
-        _mostrarToast && _mostrarToast('save', '#94a3b8', 'Programado actualizado');
+        const tipo = window._editProgTipo || 'EXPENSE';
+        const catId = window._editProgCatId || null;
+        const cat = catId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === catId) : null;
+        if (cat && ['EXPENSE','INCOME'].includes(cat.type) && cat.type !== tipo) {
+            _mostrarToast && _mostrarToast('error', '#ef4444', 'Elige una categoría de ' + (tipo === 'INCOME' ? 'ingreso' : 'gasto'));
+            return;
+        }
+        const nota = document.getElementById('eprog-nota').value.trim();
+        const subtag = window._editProgSubtag || null;
+        const orig = window._editProgOriginal || p;
+        const deltaDias = Math.round((new Date(fecha + 'T00:00:00') - new Date((orig.scheduledDate || fecha) + 'T00:00:00')) / 86400000);
+        const cambios = {
+            tipo: tipo !== (orig.type || 'EXPENSE'),
+            categoria: catId !== (orig.categoryId || null),
+            etiqueta: subtag !== (orig.subtag || null),
+            importe: Math.round(importe * 100) !== Math.round((Number(orig.amount) || 0) * 100),
+            nota: nota !== (orig.comment || ''),
+            fecha: deltaDias !== 0
+        };
+        const alcance = window._editProgAlcance || 'este';
+        const items = _eprogSerieItems(p, alcance);
+        const aplicar = () => {
+            const anteriores = items.map(x => JSON.parse(JSON.stringify(x)));
+            items.forEach(x => {
+                if (cambios.tipo) x.type = tipo;
+                if (cambios.categoria) {
+                    x.categoryId = catId;
+                    x.note = cat ? cat.name : (tipo === 'INCOME' ? 'Ingreso' : 'Gasto');
+                } else if (cambios.tipo && !cat) {
+                    x.note = tipo === 'INCOME' ? 'Ingreso' : 'Gasto';
+                }
+                if (cambios.etiqueta) { if (subtag) x.subtag = subtag; else delete x.subtag; }
+                if (cambios.importe) x.amount = importe;
+                if (cambios.nota) x.comment = nota;
+                if (cambios.fecha) x.scheduledDate = _eprogFechaMasDias(x.scheduledDate, deltaDias);
+            });
+            guardarFinanzasData();
+            if (typeof guardarDatos === 'function') guardarDatos();
+            cerrarModalEditarProgramado();
+            renderHistorialOperaciones();
+            if (items.length > 1) _eprogToastDeshacerEditar(anteriores);
+            else _mostrarToast && _mostrarToast('save', '#94a3b8', 'Programado actualizado');
+        };
+        const hayCambios = Object.values(cambios).some(Boolean);
+        if (items.length <= 1 || !hayCambios) { aplicar(); return; }
+        const totalAntes = _progTotalFirmado(items);
+        const totalDespues = items.reduce((sum, x) => {
+            const t = cambios.tipo ? tipo : x.type;
+            const a = cambios.importe ? importe : (Number(x.amount) || 0);
+            return sum + a * (t === 'INCOME' ? 1 : -1);
+        }, 0);
+        const totalTxt = v => (v > 0 ? '+' : v < 0 ? '-' : '') + fmtFinanza(Math.abs(v));
+        const fechas = items.map(x => x.scheduledDate).sort();
+        const lineas = [];
+        if (cambios.importe) lineas.push('Importe: ' + fmtFinanza(Number(orig.amount) || 0) + ' → ' + fmtFinanza(importe));
+        if (cambios.tipo) lineas.push('Tipo: ' + ((orig.type === 'INCOME') ? 'Ingreso' : 'Gasto') + ' → ' + (tipo === 'INCOME' ? 'Ingreso' : 'Gasto'));
+        if (cambios.categoria) {
+            const catOrig = orig.categoryId && window.finanzasData ? window.finanzasData.categorias.find(c => c.id === orig.categoryId) : null;
+            lineas.push('Categoría: ' + (catOrig ? catOrig.name : 'Sin seleccionar') + ' → ' + (cat ? cat.name : 'Sin seleccionar'));
+        }
+        if (cambios.etiqueta) lineas.push('Etiqueta: ' + (orig.subtag || 'Ninguna') + ' → ' + (subtag || 'Ninguna'));
+        if (cambios.nota) lineas.push('Nota: ' + (nota || '(sin nota)'));
+        if (cambios.fecha) lineas.push('Fechas: se mueven ' + (deltaDias > 0 ? '+' : '') + deltaDias + (Math.abs(deltaDias) === 1 ? ' día' : ' días'));
+        document.getElementById('prog-confirmar-editar')?.remove();
+        const ov = document.createElement('div');
+        ov.id = 'prog-confirmar-editar';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        ov.innerHTML = `<div style="width:min(420px,100%);background:#0f172a;border:1px solid rgba(100,116,139,0.45);border-radius:18px;padding:20px;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+            <div style="display:flex;align-items:center;gap:10px;color:#f1f5f9;font-size:17px;font-weight:800;"><span class="material-symbols-rounded" style="color:#60a5fa;font-size:24px;">edit</span>Aplicar a ${items.length} pagos programados</div>
+            <p style="color:#cbd5e1;font-size:14px;line-height:1.55;margin:14px 0 0;">${lineas.join('<br>')}<br>Total: <strong style="color:${totalAntes > 0 ? '#34d399' : totalAntes < 0 ? '#f87171' : '#94a3b8'};">${totalTxt(totalAntes)}</strong> → <strong style="color:${totalDespues > 0 ? '#34d399' : totalDespues < 0 ? '#f87171' : '#94a3b8'};">${totalTxt(totalDespues)}</strong><br>${_progFechaCorta(fechas[0])} → ${_progFechaCorta(fechas[fechas.length - 1])}</p>
+            <p style="color:#94a3b8;font-size:13px;line-height:1.5;margin:10px 0 0;">No afecta a los ya ejecutados ni a saldos.</p>
+            <div style="display:flex;gap:10px;margin-top:20px;">
+                <button type="button" data-prog-cancelar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(100,116,139,0.5);background:transparent;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer;">Cancelar</button>
+                <button type="button" data-prog-aplicar style="flex:1;height:44px;border-radius:12px;border:1px solid rgba(59,130,246,0.7);background:rgba(59,130,246,0.2);color:#93c5fd;font-size:14px;font-weight:800;cursor:pointer;">Aplicar a ${items.length}</button>
+            </div></div>`;
+        ov.querySelector('[data-prog-cancelar]').onclick = () => ov.remove();
+        ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+        ov.querySelector('[data-prog-aplicar]').onclick = () => { ov.remove(); aplicar(); };
+        document.body.appendChild(ov);
     }
-
 
     // ── Selección múltiple de programados ─────────────────────────────
     window._progSeleccion = window._progSeleccion || { activa: false, ids: new Set() };
