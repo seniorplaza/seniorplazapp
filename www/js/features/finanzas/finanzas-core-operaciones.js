@@ -25,7 +25,8 @@
         const anoHoy = new Date().getFullYear();
         const minAno = opts && opts.minIso ? parseInt(opts.minIso.slice(0,4),10) : null;
         const maxAno = opts && opts.maxIso ? parseInt(opts.maxIso.slice(0,4),10) : null;
-        for (let ano = 1990; ano <= 2060; ano++) {
+        const anoDesde = Math.max(1990, minAno || 1990);
+        for (let ano = anoDesde; ano <= 2060; ano++) {
             const fuera = (minAno !== null && ano < minAno) || (maxAno !== null && ano > maxAno);
             const esVista = ano === anoVista;
             const esHoy = ano === anoHoy;
@@ -38,7 +39,7 @@
             btn.onclick = () => { if (!fuera) onYear(ano); };
             grid.appendChild(btn);
         }
-        const fila = Math.floor((Math.min(2060, Math.max(1990, anoVista)) - 1990) / 4);
+        const fila = Math.floor((Math.min(2060, Math.max(anoDesde, anoVista)) - anoDesde) / 4);
         grid.scrollTop = Math.max(0, fila * 46 - 103);
     }
     function _calRestaurarGridDias(grid) {
@@ -3249,7 +3250,7 @@
         return (isFinite(_n) ? _n : 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     }
 
-    function filtrarOperacionesPorPeriodo(ops, filtro, desdeId, hastaId) {
+    function filtrarOperacionesPorPeriodo(ops, filtro, desdeId, hastaId, acotarSemana) {
         const now = new Date();
         if (window._opNavDesde && window._opNavHasta && desdeId === 'op-fecha-desde') {
             return ops.filter(op => {
@@ -3268,6 +3269,15 @@
             if (filtro === 'todo') return true;
             if (filtro === 'dia') return d.toDateString() === now.toDateString();
             if (filtro === 'semana') {
+                if (acotarSemana) {
+                    const lunes = new Date(now);
+                    lunes.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+                    lunes.setHours(0,0,0,0);
+                    const domingo = new Date(lunes);
+                    domingo.setDate(lunes.getDate() + 6);
+                    domingo.setHours(23,59,59,999);
+                    return d >= lunes && d <= domingo;
+                }
                 const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay() + 1); startOfWeek.setHours(0,0,0,0);
                 return d >= startOfWeek;
             }
@@ -3704,19 +3714,28 @@
         if (typeof _ejecutarProgramadosVencidos === 'function') _ejecutarProgramadosVencidos();
         var _allOps = [...window.finanzasData.operaciones].sort((a,b) => new Date(b.date)-new Date(a.date));
         var ops = filtrarOperacionesPorPeriodo(_allOps, window._opFiltro, 'op-fecha-desde', 'op-fecha-hasta');
-        // Aplicar filtros adicionales de _filtroOp si están activos
+        // Aplicar filtros adicionales de _filtroOp si están activos.
+        // Los programados pasan por el mismo intervalo y por los filtros
+        // extra que les aplican (no tienen cuenta asignada).
         var _f = window._filtroOp;
-        if (_f) {
-            if (_f.cuentas !== null) ops = ops.filter(op => _f.cuentas.has(op.accountId) || _f.cuentas.has(op.toAccountId) || _f.cuentas.has(op.fromAccountId));
-            if (_f.categorias !== null) ops = ops.filter(op => _f.categorias.has(op.categoryId));
-            if (_f.tipos !== null) ops = ops.filter(op => _f.tipos.has(op.type));
-            if (_f.etiquetas !== null) ops = ops.filter(op => op.subtag && _f.etiquetas.has(op.subtag));
-            if (_f.nota && _f.nota.length > 0) ops = ops.filter(op => (op.comment && op.comment.toLowerCase().includes(_f.nota)) || (op.note && op.note.toLowerCase().includes(_f.nota)));
-        }
-        const programados = (window.finanzasData.programados || []).map(p => ({
-            ...p, _isProgramado: true,
-            date: p.scheduledDate + 'T12:00:00.000Z'
-        })).sort((a,b) => new Date(a.date)-new Date(b.date));
+        const _filtrarExtra = (items, conCuentas) => {
+            if (!_f) return items;
+            let out = items;
+            if (conCuentas && _f.cuentas !== null) out = out.filter(op => _f.cuentas.has(op.accountId) || _f.cuentas.has(op.toAccountId) || _f.cuentas.has(op.fromAccountId));
+            if (_f.categorias !== null) out = out.filter(op => _f.categorias.has(op.categoryId));
+            if (_f.tipos !== null) out = out.filter(op => _f.tipos.has(op.type));
+            if (_f.etiquetas !== null) out = out.filter(op => op.subtag && _f.etiquetas.has(op.subtag));
+            if (_f.nota && _f.nota.length > 0) out = out.filter(op => (op.comment && op.comment.toLowerCase().includes(_f.nota)) || (op.note && op.note.toLowerCase().includes(_f.nota)));
+            return out;
+        };
+        ops = _filtrarExtra(ops, true);
+        const programados = _filtrarExtra(filtrarOperacionesPorPeriodo(
+            (window.finanzasData.programados || []).map(p => ({
+                ...p, _isProgramado: true,
+                date: p.scheduledDate + 'T12:00:00.000Z'
+            })),
+            window._opFiltro, 'op-fecha-desde', 'op-fecha-hasta', true
+        ), false).sort((a,b) => new Date(a.date)-new Date(b.date));
         const allItems = [...ops, ...programados].sort((a,b) => new Date(b.date)-new Date(a.date));
 
         const saldo = calcularSaldoTotal();
@@ -5459,6 +5478,12 @@
                 if (opts && opts.maxIso && ano === parseInt(opts.maxIso.slice(0,4),10)) mes = Math.min(mes, parseInt(opts.maxIso.slice(5,7),10) - 1);
                 window['_' + prefix + 'CalFecha'] = new Date(ano, mes, 1);
                 window['_' + prefix + 'CalVistaAnos'] = false;
+                // En "Ultimo pago hasta" elegir el ano ya mueve la fecha
+                // a ese ano (mismo dia/mes); tocar un dia solo la afina.
+                if (opts && opts.onYearSelect) {
+                    const nuevaSel = opts.onYearSelect(ano, mes);
+                    if (nuevaSel) selDay = nuevaSel;
+                }
                 _buildCalPanel(prefix, panelId, gridId, mesLabelId, selDay, onSelect, opts);
             });
             return;
@@ -5525,7 +5550,7 @@
                 btnId: 'prog-rep-hasta-btn',
                 sel: window._progRep.hasta || limites.min || '',
                 onSelect: _progHastaCalSelect,
-                opts: { minIso: limites.min || '', maxIso: limites.max || '', prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next' }
+                opts: { minIso: limites.min || '', maxIso: limites.max || '', prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next', onYearSelect: _progHastaCalAno }
             };
         }
         return {
@@ -5533,7 +5558,8 @@
             btnId: 'prog-fecha-btn',
             sel: document.getElementById('prog-fecha').value,
             onSelect: _progCalSelect,
-            opts: { prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next' }
+            // Un pago programado solo puede ser hoy o en adelante.
+            opts: { minIso: _fechaLocalISO(new Date()), prevBtnId: 'prog-cal-prev', nextBtnId: 'prog-cal-next' }
         };
     }
     function _progCalBuild() {
@@ -5560,6 +5586,7 @@
     function toggleProgCalPanel() { _abrirProgCalPanel('fecha'); }
     function toggleProgHastaCalPanel() { _abrirProgCalPanel('hasta'); }
     function _progCalSelect(isoVal) {
+        if (isoVal < _fechaLocalISO(new Date())) return;
         document.getElementById('prog-fecha').value = isoVal;
         const disp = document.getElementById('prog-fecha-disp');
         if (disp) disp.textContent = _progCalFmtDate(isoVal);
@@ -5569,9 +5596,27 @@
         window._progRep.hasta = isoVal;
         _progRepRender();
     }
+    function _progHastaCalAno(ano, mes) {
+        const actual = window._progRep.hasta || document.getElementById('prog-fecha').value;
+        const dia = actual ? parseInt(actual.slice(8,10), 10) || 1 : 1;
+        const ultimoDia = new Date(ano, mes + 1, 0).getDate();
+        let iso = _fechaLocalISO(new Date(ano, mes, Math.min(dia, ultimoDia)));
+        const limites = _progRepLimitesHasta();
+        if (limites) {
+            if (iso < limites.min) iso = limites.min;
+            if (iso > limites.max) iso = limites.max;
+        }
+        window._progRep.hasta = iso;
+        _progRepRender();
+        return iso;
+    }
     function _progCalNav(dir) {
         if (window._progCalVistaAnos) return;
         const destinoMes = new Date(window._progCalFecha.getFullYear(), window._progCalFecha.getMonth() + dir, 1);
+        if (window._progCalDestino === 'fecha') {
+            const hoy = new Date();
+            if (destinoMes.getFullYear() * 12 + destinoMes.getMonth() < hoy.getFullYear() * 12 + hoy.getMonth()) return;
+        }
         if (window._progCalDestino === 'hasta') {
             const limites = _progRepLimitesHasta();
             if (limites) {
