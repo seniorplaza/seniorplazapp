@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-recurrentes-intervalo1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-filtro-tareas1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -3152,6 +3152,14 @@
                                 class="btn-add rounded-xl text-[10px] font-bold uppercase tracking-wider"
                                 style="flex:1.12;height:36px;border:1px solid transparent;background:transparent;box-shadow:none;color:#64748b;">RECORDATORIOS</button>
                         </div>
+                        <button onclick="abrirModalFiltroTareas()" id="btn-filtro-tareas"
+                            class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                            style="height:36px;padding:0 14px;gap:5px;display:flex;align-items:center;position:relative;flex-shrink:0;" title="Filtrar">
+                            <span class="material-symbols-rounded" style="font-size:16px;line-height:1;flex-shrink:0;">tune</span>
+                            <span style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;line-height:1;">Filtrar</span>
+                            <span id="filtro-tareas-badge"
+                                style="display:none;position:absolute;top:-4px;right:-4px;width:8px;height:8px;border-radius:50%;background:#4ade80;pointer-events:none;animation:filtro-pulse 2.5s ease-in-out infinite;"></span>
+                        </button>
                         <button onclick="abrirNuevaEntradaTareasActiva()"
                             class="btn-add rounded-xl flex items-center justify-center shrink-0"
                             style="height:36px;width:36px;flex-shrink:0;" title="Añadir">
@@ -5358,7 +5366,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-recurrentes-intervalo1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-filtro-tareas1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5667,7 +5675,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-filtro-tareas1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5872,7 +5880,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-recurrentes-intervalo1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-filtro-tareas1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -7240,11 +7248,40 @@
         </div>
     </div>
 
+
+    <!-- MODAL FILTRO TAREAS Y RECORDATORIOS -->
+    <div id="modal-filtro-tareas-overlay" onclick="cerrarModalFiltroTareas()"
+        style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.75);z-index:10500;">
+    </div>
+    <div id="modal-filtro-tareas-panel"
+        style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-60%);z-index:10501;background:linear-gradient(160deg,#0d1628 0%,#0f172a 100%);border:1px solid rgba(59,130,246,0.25);border-radius:24px;padding:0;width:min(480px,92%);overflow-y:auto;overscroll-behavior:contain;opacity:0;transition:transform 0.35s cubic-bezier(.32,1,.48,1),opacity 0.3s ease;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px 16px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <span class="material-symbols-rounded" style="color:#60a5fa;font-size:22px;">tune</span>
+                <span id="filtro-tareas-titulo" style="color:white;font-size:17px;font-weight:900;letter-spacing:-0.01em;">Filtrar tareas</span>
+            </div>
+            <button onclick="cerrarModalFiltroTareas()"
+                style="background:rgba(255,255,255,0.07);border:none;color:#94a3b8;width:32px;height:32px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                <span class="material-symbols-rounded" style="font-size:18px;">close</span>
+            </button>
+        </div>
+        <div style="padding:0 16px 32px;display:flex;flex-direction:column;gap:10px;">
+            <div id="filtro-tareas-cuerpo" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">
+                <button onclick="aplicarFiltroTareas()"
+                    style="width:100%;height:52px;border-radius:26px;border:1.5px solid rgba(59,130,246,0.6);background:rgba(59,130,246,0.15);color:#60a5fa;font-size:15px;font-weight:800;letter-spacing:0.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 0 16px rgba(59,130,246,0.1);">Aplicar</button>
+                <button onclick="restablecerFiltroTareas()"
+                    style="width:100%;height:48px;border-radius:24px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:#94a3b8;font-size:13px;font-weight:700;cursor:pointer;">Restablecer todo</button>
+            </div>
+            <p style="text-align:center;color:#334155;font-size:11px;">El filtro se aplica encima del intervalo. Con «Todo el tiempo» busca en todo el histórico.</p>
+        </div>
+    </div>
+
     <link rel="stylesheet" href="css/core/operaciones-filtro-accordion.css?v=20261210-cache1">
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-filtro-tareas1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7632,7 +7669,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261229-filtro-tareas1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7810,7 +7847,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-filtro-tareas1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
@@ -7952,7 +7989,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261229-filtro-tareas1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
@@ -8113,7 +8150,7 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261229-recurrentes-intervalo1"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261229-filtro-tareas1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
