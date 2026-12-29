@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-ancla-mensual1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-cuenta-programados1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5358,7 +5358,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-ancla-mensual1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-cuenta-programados1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5667,7 +5667,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-ancla-mensual1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-cuenta-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5872,7 +5872,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-ancla-mensual1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-cuenta-programados1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6149,7 +6149,7 @@
                         class="material-symbols-rounded" style="font-size:17px;">close</span></button>
             </div>
             <div id="selector-cuenta-lista" style="display:flex;flex-direction:column;gap:6px;"></div>
-            <button onclick="seleccionarCuentaModal(null)"
+            <button id="selector-cuenta-ninguna" onclick="seleccionarCuentaModal(null)"
                 style="width:100%;margin-top:12px;padding:12px;border-radius:12px;font-weight:700;font-size:13px;border:1px solid rgba(71,85,105,0.3);background:transparent;color:#64748b;cursor:pointer;">Ninguna</button>
         </div>
     </div>
@@ -6296,6 +6296,27 @@
                         <div id="prog-cat-grid"
                             style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;"></div>
                     </div>
+                </div>
+
+
+                <!-- Cuenta programado -->
+                <div style="margin-bottom:16px;">
+                    <label id="prog-cuenta-label"
+                        style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">De cuenta</label>
+                    <button id="prog-cuenta-btn" type="button" onclick="abrirSelectorCuenta('prog')"
+                        style="display:flex;align-items:center;gap:12px;width:100%;background:rgba(15,23,42,0.6);border:1px solid rgba(100,116,139,0.2);border-radius:14px;padding:13px 16px;cursor:pointer;text-align:left;">
+                        <div id="prog-cuenta-thumb"
+                            style="width:38px;height:38px;border-radius:10px;background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
+                            <span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">account_balance</span>
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div id="prog-cuenta-sublabel"
+                                style="color:#475569;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">De cuenta</div>
+                            <div id="prog-cuenta-nombre"
+                                style="color:#e2e8f0;font-size:14px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Seleccionar cuenta</div>
+                        </div>
+                        <span class="material-symbols-rounded" style="color:#475569;font-size:18px;flex-shrink:0;">expand_more</span>
+                    </button>
                 </div>
 
                 <!-- Etiquetas categoría programado -->
@@ -6516,6 +6537,27 @@
                         <div id="eprog-cat-grid"
                             style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;"></div>
                     </div>
+                </div>
+
+
+                <!-- Cuenta programado -->
+                <div style="margin-bottom:16px;">
+                    <label id="eprog-cuenta-label"
+                        style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">De cuenta</label>
+                    <button id="eprog-cuenta-btn" type="button" onclick="abrirSelectorCuenta('eprog')"
+                        style="display:flex;align-items:center;gap:12px;width:100%;background:rgba(15,23,42,0.6);border:1px solid rgba(100,116,139,0.2);border-radius:14px;padding:13px 16px;cursor:pointer;text-align:left;">
+                        <div id="eprog-cuenta-thumb"
+                            style="width:38px;height:38px;border-radius:10px;background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
+                            <span class="material-symbols-rounded" style="font-size:20px;color:#64748b;">account_balance</span>
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div id="eprog-cuenta-sublabel"
+                                style="color:#475569;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">De cuenta</div>
+                            <div id="eprog-cuenta-nombre"
+                                style="color:#e2e8f0;font-size:14px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Seleccionar cuenta</div>
+                        </div>
+                        <span class="material-symbols-rounded" style="color:#475569;font-size:18px;flex-shrink:0;">expand_more</span>
+                    </button>
                 </div>
 
                 <!-- Etiquetas categoría editar programado -->
@@ -7202,7 +7244,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-ancla-mensual1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-cuenta-programados1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7768,7 +7810,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-ancla-mensual1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-cuenta-programados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
