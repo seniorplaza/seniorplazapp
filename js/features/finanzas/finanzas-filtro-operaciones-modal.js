@@ -149,7 +149,7 @@
             catEl.innerHTML = '<div style="color:#475569;font-size:12px;padding:8px 4px;">Sin categorías registradas</div>';
         }
         const tiposActivos = window._filtroOp.tipos;
-        ['EXPENSE','INCOME','TRANSFER','ADJUST'].forEach(t => {
+        ['EXPENSE','INCOME','TRANSFER','ADJUST','PROGRAMADO'].forEach(t => {
             const btn = document.getElementById('ftipo-' + t);
             if (!btn) return;
             if (tiposActivos === null || tiposActivos.has(t)) {
@@ -201,7 +201,7 @@
         } else {
             const s = window._filtroOp.tipos;
             if (s.has(tipo)) { s.delete(tipo); if (s.size === 0) window._filtroOp.tipos = null; }
-            else { s.add(tipo); if (s.size === 4) window._filtroOp.tipos = null; }
+            else { s.add(tipo); if (s.size === 5) window._filtroOp.tipos = null; }
         }
         _renderFiltroOp();
     };
