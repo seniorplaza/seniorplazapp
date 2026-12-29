@@ -1,35 +1,26 @@
-﻿
-    #eop-importe {
-        font-size: 28px !important;
-        font-weight: 900;
-        text-align: center;
-    }
-    #_modalCantidadInput {
+﻿    /* Importe grande común: importe y € al mismo tamaño en todos los menús.
+       Pisa la regla móvil global input{font-size:14px!important;padding:.5rem!important}. */
+    input[type="text"].importe-grande {
         font-size: 28px !important;
         font-weight: 900 !important;
         font-family: Manrope, sans-serif !important;
+        text-align: center;
+        padding-right: 28px !important;
+        box-sizing: border-box;
     }
-    #modalGastoImporte {
+    input[type="text"].importe-grande::placeholder {
+        font-size: inherit;
+        font-weight: inherit;
+        font-family: inherit;
+    }
+    .importe-grande-euro {
         font-size: 28px !important;
         font-weight: 900 !important;
-    }
-    #modalGastoEuroSymbol {
-        font-size: 28px !important;
-        font-weight: 900 !important;
+        line-height: 1;
     }
     @media (min-width: 768px) {
-        #modalGastoImporte {
-            font-size: 32px !important;
-        }
-        #modalGastoEuroSymbol {
-            font-size: 32px !important;
-        }
-        #eop-importe {
-            font-size: 32px !important;
-        }
-        #eop-importe-euro {
-            font-size: 32px !important;
-        }
+        input[type="text"].importe-grande-pc { font-size: 32px !important; }
+        .importe-grande-euro-pc { font-size: 32px !important; }
     }
     #lottie-cartera-btn svg {
         width: 22px !important;
