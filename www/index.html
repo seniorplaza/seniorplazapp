@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-selector-ano1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-repetir-rediseno1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -5357,7 +5357,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-selector-ano1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261229-repetir-rediseno1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5666,7 +5666,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-selector-ano1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-repetir-rediseno1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5871,7 +5871,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-selector-ano1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-repetir-rediseno1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6377,52 +6377,45 @@
                 <div style="margin-bottom:16px;">
                     <label
                         style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Repetir</label>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                        <button id="prog-rep-una" onclick="setProgRepeticion(false)"
-                            style="padding:10px;border-radius:12px;border:2px solid rgba(100,116,139,0.5);background:rgba(100,116,139,0.15);color:#e2e8f0;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;">Una vez</button>
-                        <button id="prog-rep-repetir" onclick="setProgRepeticion(true)"
-                            style="padding:10px;border-radius:12px;border:2px solid rgba(100,116,139,0.2);background:transparent;color:#64748b;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;">Repetir</button>
+                    <div class="prog-rep-seg prog-rep-seg-2">
+                        <button id="prog-rep-una" class="prog-rep-btn" aria-pressed="true" onclick="setProgRepeticion(false)">Una vez</button>
+                        <button id="prog-rep-repetir" class="prog-rep-btn" aria-pressed="false" onclick="setProgRepeticion(true)">Repetir</button>
                     </div>
-                    <div id="prog-rep-panel" style="display:none;margin-top:10px;background:rgba(15,23,42,0.6);border:1px solid rgba(100,116,139,0.2);border-radius:14px;padding:13px 16px;">
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;">Cada</span>
-                            <button onclick="_progRepCada(-1)" aria-label="Menos"
-                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">−</button>
-                            <span id="prog-rep-cada-val" style="color:#f1f5f9;font-size:15px;font-weight:800;min-width:22px;text-align:center;">1</span>
-                            <button onclick="_progRepCada(1)" aria-label="Más"
-                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">+</button>
-                            <button id="prog-rep-u-dias" onclick="_progRepUnidad('dias')" class="modal-frec-btn">días</button>
-                            <button id="prog-rep-u-semanas" onclick="_progRepUnidad('semanas')" class="modal-frec-btn">semanas</button>
-                            <button id="prog-rep-u-meses" onclick="_progRepUnidad('meses')" class="modal-frec-btn">meses</button>
+                    <div id="prog-rep-panel" style="display:none;">
+                        <div class="prog-rep-row">
+                            <span class="prog-rep-label">Cada</span>
+                            <div class="prog-rep-stepper">
+                                <button class="prog-rep-step" onclick="_progRepCada(-1)" aria-label="Menos"><span class="material-symbols-rounded">remove</span></button>
+                                <span id="prog-rep-cada-val" class="prog-rep-val">1</span>
+                                <button class="prog-rep-step" onclick="_progRepCada(1)" aria-label="Más"><span class="material-symbols-rounded">add</span></button>
+                            </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
-                            <button id="prog-rep-modo-numero" onclick="_progRepModo('numero')"
-                                style="padding:9px;border-radius:11px;border:2px solid rgba(100,116,139,0.5);background:rgba(100,116,139,0.15);color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;">Nº de pagos</button>
-                            <button id="prog-rep-modo-hasta" onclick="_progRepModo('hasta')"
-                                style="padding:9px;border-radius:11px;border:2px solid rgba(100,116,139,0.2);background:transparent;color:#64748b;font-size:12px;font-weight:700;cursor:pointer;">Hasta fecha</button>
+                        <div class="prog-rep-seg prog-rep-seg-3" role="group" aria-label="Unidad de repetición">
+                            <button id="prog-rep-u-dias" class="prog-rep-btn prog-rep-btn-40" aria-pressed="false" title="Días" aria-label="Días" onclick="_progRepUnidad('dias')">D</button>
+                            <button id="prog-rep-u-semanas" class="prog-rep-btn prog-rep-btn-40" aria-pressed="false" title="Semanas" aria-label="Semanas" onclick="_progRepUnidad('semanas')">S</button>
+                            <button id="prog-rep-u-meses" class="prog-rep-btn prog-rep-btn-40" aria-pressed="true" title="Meses" aria-label="Meses" onclick="_progRepUnidad('meses')">M</button>
                         </div>
-                        <div id="prog-rep-numero-row" style="display:flex;align-items:center;gap:8px;margin-top:12px;">
-                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;flex:1;">Número de pagos</span>
-                            <button onclick="_progRepNumero(-1)" aria-label="Menos pagos"
-                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">−</button>
-                            <span id="prog-rep-numero-val" style="color:#f1f5f9;font-size:15px;font-weight:800;min-width:26px;text-align:center;">12</span>
-                            <button onclick="_progRepNumero(1)" aria-label="Más pagos"
-                                style="width:32px;height:32px;border-radius:9px;background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;font-size:17px;font-weight:800;cursor:pointer;line-height:1;">+</button>
+                        <div class="prog-rep-seg prog-rep-seg-2" style="margin-top:12px;">
+                            <button id="prog-rep-modo-numero" class="prog-rep-btn prog-rep-btn-40" aria-pressed="true" onclick="_progRepModo('numero')">Nº de pagos</button>
+                            <button id="prog-rep-modo-hasta" class="prog-rep-btn prog-rep-btn-40" aria-pressed="false" onclick="_progRepModo('hasta')">Hasta fecha</button>
                         </div>
-                        <div id="prog-rep-hasta-row" style="display:none;align-items:center;gap:8px;margin-top:12px;">
-                            <span style="color:#e2e8f0;font-size:13px;font-weight:700;flex:1;">Último pago hasta</span>
-                            <button id="prog-rep-hasta-btn" onclick="toggleProgHastaCalPanel()"
-                                style="display:flex;align-items:center;justify-content:center;gap:8px;min-width:150px;background:#1e293b;border:1px solid rgba(100,116,139,0.3);border-radius:10px;padding:8px 10px;cursor:pointer;transition:border-color 0.15s;"
-                                onmouseover="this.style.borderColor='rgba(100,116,139,0.6)'"
-                                onmouseout="this.style.borderColor='rgba(100,116,139,0.3)'">
-                                <span class="material-symbols-rounded"
-                                    style="font-size:16px;color:#94a3b8;flex-shrink:0;">calendar_month</span>
-                                <span id="prog-rep-hasta-disp"
-                                    style="color:#f1f5f9;font-size:13px;font-weight:700;text-align:center;">Seleccionar fecha</span>
+                        <div id="prog-rep-numero-row" class="prog-rep-row">
+                            <span class="prog-rep-label">Número de pagos</span>
+                            <div class="prog-rep-stepper">
+                                <button class="prog-rep-step" onclick="_progRepNumero(-1)" aria-label="Menos pagos"><span class="material-symbols-rounded">remove</span></button>
+                                <span id="prog-rep-numero-val" class="prog-rep-val">12</span>
+                                <button class="prog-rep-step" onclick="_progRepNumero(1)" aria-label="Más pagos"><span class="material-symbols-rounded">add</span></button>
+                            </div>
+                        </div>
+                        <div id="prog-rep-hasta-row" class="prog-rep-row" style="display:none;">
+                            <span class="prog-rep-label">Último pago hasta</span>
+                            <button id="prog-rep-hasta-btn" class="prog-rep-fecha" onclick="toggleProgHastaCalPanel()">
+                                <span class="material-symbols-rounded">calendar_month</span>
+                                <span id="prog-rep-hasta-disp">Seleccionar fecha</span>
                             </button>
                             <input type="hidden" id="prog-rep-hasta">
                         </div>
-                        <div id="prog-rep-resumen" style="color:#94a3b8;font-size:12px;font-weight:700;margin-top:12px;text-align:center;"></div>
+                        <div id="prog-rep-resumen" class="prog-rep-resumen"></div>
                     </div>
                 </div>
 
@@ -7749,7 +7742,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-selector-ano1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-repetir-rediseno1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
