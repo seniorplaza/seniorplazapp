@@ -2296,6 +2296,18 @@ function _filtroTareasFila(icono, color, label, activo, onclick) {
         <span class="filtro-check" style="width:20px;height:20px;border-radius:50%;background:#3b82f6;flex-shrink:0;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:14px;color:white;line-height:1;">check</span></span>
     </button>`;
 }
+function _filtroTareasFilaCat(cat, label, activo, onclick) {
+    const thumbHtml = cat?.iconoImagen
+        ? `<div style="width:28px;height:28px;border-radius:8px;overflow:hidden;flex-shrink:0;"><img src="${_filtroTareasEsc(cat.iconoImagen)}" style="width:100%;height:100%;object-fit:cover;"></div>`
+        : (cat?.svgData
+            ? `<div style="width:28px;height:28px;border-radius:8px;background:${_catBgCss(cat)};display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg viewBox="${window._catSvgVb ? _catSvgVb(cat.svgData) : cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(cat.svgData,16) : 16}" height="${window._catSvgAlto ? _catSvgAlto(cat.svgData,16) : 16}" style="color:${cat.iconColor||'white'};fill:${cat.iconColor||'white'};display:block;" xmlns="http://www.w3.org/2000/svg">${cat.svgData.svg}</svg></div>`
+            : `<div style="width:28px;height:28px;border-radius:8px;background:${_catBgCss(cat)};display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:17px;color:${cat?.iconColor||'white'};line-height:1;display:flex;">${cat?.icon||'label'}</span></div>`);
+    return `<button onclick="${onclick}" class="filtro-op-row${activo ? ' activo' : ''}">
+        ${thumbHtml}
+        <span style="flex:1;text-align:left;color:white;font-size:14px;font-weight:600;">${_filtroTareasEsc(label)}</span>
+        <span class="filtro-check" style="width:20px;height:20px;border-radius:50%;background:#3b82f6;flex-shrink:0;align-items:center;justify-content:center;"><span class="material-symbols-rounded" style="font-size:14px;color:white;line-height:1;">check</span></span>
+    </button>`;
+}
 function _filtroTareasAcordeon(icono, titulo, badge, cuerpo, abierto) {
     return `<div class="filtro-accordion${abierto ? ' abierto' : ''}">
         <button class="filtro-accordion-header" onclick="toggleFiltroAccordion(this)">
@@ -2342,11 +2354,16 @@ function _renderFiltroTareasModal() {
         const key = _filtroTareasCatKey(item);
         if (!catsMap.has(key)) {
             const full = item.categoriaId ? (window.finanzasData?.categorias || []).find(c => c.id === item.categoriaId) : null;
-            catsMap.set(key, {
-                label: (full && full.name) || (item.categoria && item.categoria.nombre) || 'Sin categoría',
-                icono: (full && full.icon) || (item.categoria && item.categoria.icono) || 'category',
-                color: (full && full.color) || (item.categoria && item.categoria.color) || '#94a3b8'
-            });
+            const cat = full || {
+                name: (item.categoria && item.categoria.nombre) || 'Sin categoría',
+                icon: (item.categoria && item.categoria.icono) || 'category',
+                color: (item.categoria && item.categoria.color) || '#94a3b8',
+                iconoImagen: item.categoria && (item.categoria.iconoImagen || item.categoria.imagen),
+                svgData: item.categoria && item.categoria.svgData,
+                bgGradient: item.categoria && item.categoria.bgGradient,
+                iconColor: item.categoria && item.categoria.iconColor
+            };
+            catsMap.set(key, { label: cat.name || 'Sin categoría', full: cat });
         }
     });
     const frecDef = [
@@ -2362,7 +2379,7 @@ function _renderFiltroTareasModal() {
     html += _filtroTareasAcordeon('checklist', 'Estado', f.estados ? f.estados.size : 0,
         estadosDef.map(([v, icono, color, label]) => _filtroTareasFila(icono, color, label, !!(f.estados && f.estados.has(v)), `toggleFiltroTareasSet('estados','${v}')`)).join(''), !!f.estados);
     html += _filtroTareasAcordeon('category', 'Categoría', f.categorias ? f.categorias.size : 0,
-        catsMap.size ? [...catsMap.entries()].map(([key, c]) => _filtroTareasFila(c.icono, c.color, c.label, !!(f.categorias && f.categorias.has(key)), `toggleFiltroTareasSet('categorias',${JSON.stringify(key).replace(/"/g, '&quot;')})`)).join('')
+        catsMap.size ? [...catsMap.entries()].map(([key, c]) => _filtroTareasFilaCat(c.full, c.label, !!(f.categorias && f.categorias.has(key)), `toggleFiltroTareasSet('categorias',${JSON.stringify(key).replace(/"/g, '&quot;')})`)).join('')
             : '<div style="color:#475569;font-size:12px;padding:8px 4px;">Sin categorías en esta pestaña</div>', !!f.categorias);
     if (vista === 'recurrente') {
         html += _filtroTareasAcordeon('event_repeat', 'Frecuencia', f.frecuencias ? f.frecuencias.size : 0,
