@@ -300,17 +300,17 @@
             return '<div style="font-size:12px;color:#64748b;">Todavía sin dinero apartado de ningún activo</div>';
         }
         var visibles = compacto ? fuentes.slice(0, 3) : fuentes;
-        var html = '<div style="display:flex;flex-direction:column;gap:6px;">' +
-            '<div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;">DE DÓNDE SALE</div>';
+        var html = '<div style="display:flex;flex-direction:column;gap:10px;">' +
+            '<div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;margin-bottom:2px;">DE DÓNDE SALE</div>';
         visibles.forEach(function (f) {
             var activo = resolverActivo(f);
-            html += '<div style="display:flex;align-items:center;gap:9px;min-width:0;">' +
-                '<div style="width:34px;height:34px;border-radius:10px;background:rgba(30,41,59,0.8);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' +
-                thumbActivo(activo, 34) + '</div>' +
+            html += '<div style="display:flex;align-items:center;gap:11px;min-width:0;background:rgba(30,41,59,0.55);border:1px solid rgba(71,85,105,0.55);border-radius:14px;padding:10px 12px;">' +
+                '<div style="width:38px;height:38px;border-radius:11px;background:rgba(15,23,42,0.75);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' +
+                thumbActivo(activo, 38) + '</div>' +
                 '<div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                 esc(f.nombre) + '</div>' +
-                '<div style="font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;">' + fmt(f.importe) + '</div>' +
-                '<div style="font-size:12px;font-weight:700;color:#94a3b8;width:48px;text-align:right;">' +
+                '<div style="font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;text-align:right;">' + fmt(f.importe) + '</div>' +
+                '<div style="font-size:12px;font-weight:700;color:#94a3b8;width:52px;flex-shrink:0;text-align:right;">' +
                 redondear(f.porcentaje).toLocaleString('es-ES') + ' %</div></div>';
         });
         if (compacto && fuentes.length > 3) {
@@ -327,7 +327,7 @@
             (calc.fechaEstimada ? 'Llegas el ' + fmtFecha(calc.fechaEstimada) + ' aprox.' : 'Sin plan mensual');
         var necesario = calc.necesarioMes != null && calc.falta > 0
             ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' : '';
-        return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px;cursor:pointer;min-width:0;">' +
+        return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:16px;cursor:pointer;min-width:0;">' +
             '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
@@ -349,7 +349,7 @@
                       (h.fechaObjetivo ? ' para el ' + fmtFecha(h.fechaObjetivo) : '')
                     : '')) + '</div>' +
             htmlFuentes(h, calc, true) +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;">' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;padding-top:10px;">' +
             '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
             '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
@@ -937,10 +937,10 @@
                     '<div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">' + s[0] + '</div>' +
                     '<div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(s[1]) + '</div></div>';
             }).join('') + '</div>' +
-            '<div style="margin-top:17px;background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.25);border-radius:14px;padding:12px 14px;">' +
+            '<div style="margin-top:20px;">' +
             htmlFuentes(h, calc, false) + '</div>' +
             marcadorTemporal(h, calc) +
-            '<div style="display:flex;gap:10px;margin-top:19px;">' +
+            '<div style="display:flex;gap:10px;margin-top:24px;">' +
             botonPrincipal('hucha-detalle-aportar', 'Aportar', 'add') +
             botonSecundario('hucha-detalle-retirar', 'Retirar') + '</div>' +
             '<div style="margin-top:20px;"><div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;">HISTORIAL MES A MES</div>' +
