@@ -287,11 +287,109 @@
             desgloseFuentes(calc.movimientos, calc.ahorrado).forEach(function (f) {
                 var activo = resolverActivo(f, listaActivos);
                 var clave = activo ? 'idx:' + activo.indice : 'nombre:' + f.tipo + '|' + f.nombre.toLowerCase();
-                if (!mapa[clave]) mapa[clave] = { activo: activo, nombre: f.nombre, tipo: f.tipo, importe: 0 };
+                if (!mapa[clave]) mapa[clave] = { activo: activo, nombre: f.nombre, tipo: f.tipo, importe: 0, huchas: [] };
                 mapa[clave].importe = redondear(mapa[clave].importe + f.importe);
+                if (f.importe > 0.005) mapa[clave].huchas.push({ hucha: h, importe: f.importe });
             });
         });
         return mapa;
+    }
+
+    function libreDeActivo(activo, asignados) {
+        var a = asignados['idx:' + activo.indice];
+        var apartado = a ? a.importe : 0;
+        return { apartado: apartado, libre: redondear(activo.valor - apartado), detalle: a || null };
+    }
+    function decorarCuentasHuchas(listaActivos, asignados) {
+        var cards = Array.prototype.slice.call(document.querySelectorAll('#listaCuentas .card-input-group'))
+            .concat(Array.prototype.slice.call(document.querySelectorAll('#listaInversiones .card-input-group')));
+        cards.forEach(function (card, indice) {
+            var viejo = card.querySelector('.hucha-cuenta-resumen');
+            if (viejo) viejo.remove();
+            var activo = listaActivos[indice];
+            if (!activo) return;
+            var info = libreDeActivo(activo, asignados);
+            if (info.apartado <= 0.005) return;
+            var pctHuchas = activo.valor > 0 ? Math.max(0, Math.min(100, info.apartado / activo.valor * 100)) : 100;
+            var pctLibre = Math.max(0, 100 - pctHuchas);
+            var libreNegativo = info.libre < -0.005;
+            var filas = (info.detalle.huchas || []).map(function (x) {
+                return '<div style="display:flex;justify-content:space-between;gap:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:7px 10px;font-size:12px;">' +
+                    '<span style="font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
+                    '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></div>';
+            }).join('');
+            var div = document.createElement('div');
+            div.className = 'hucha-cuenta-resumen';
+            div.style.cssText = 'width:100%;margin-top:12px;box-sizing:border-box;';
+            div.innerHTML =
+                '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">' +
+                '<div style="background:rgba(30,41,59,0.55);border:1px solid rgba(71,85,105,0.55);border-radius:13px;padding:9px 11px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#94a3b8;">SALDO BANCO</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(activo.valor) + '</div></div>' +
+                '<div style="background:rgba(14,116,233,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:13px;padding:9px 11px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#7dd3fc;">EN HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
+                '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:9px 11px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
+                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:9px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#2563eb,#38bdf8);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#22c55e') + ';"></div></div>' +
+                (filas ? '<div style="display:flex;flex-direction:column;gap:6px;margin-top:9px;">' + filas + '</div>' : '') +
+                (libreNegativo ? '<div style="margin-top:9px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
+            card.appendChild(div);
+        });
+    }
+    function estadoLibre(indices) {
+        var lista = activos(), asignados = asignadoPorActivo(lista), mapa = {};
+        (indices || []).forEach(function (indice) {
+            if (indice == null || !lista[indice]) return;
+            mapa[indice] = libreDeActivo(lista[indice], asignados).libre;
+        });
+        return mapa;
+    }
+    function retirarParaCubrirLibre(hucha, activo, cantidad) {
+        var d = datos();
+        d.huchaMovimientos.push({
+            id: nuevoId('hmov'), huchaId: hucha.id, tipo: 'retirada',
+            importe: redondear(cantidad), fecha: fechaISO(hoyLocal()),
+            nota: 'Pago que tocaba la hucha',
+            activoId: activo.indice, activoTipo: activo.tipo, activoNombre: activo.nombre,
+            createdAt: Date.now(), updatedAt: Date.now()
+        });
+        hucha.updatedAt = Date.now();
+        guardar(); renderHuchas();
+        toast('savings', '#38bdf8', 'Retirados ' + fmt(cantidad) + ' de «' + hucha.nombre + '»');
+    }
+    function avisarLibreNegativo(indices, antes) {
+        var lista = activos(), asignados = asignadoPorActivo(lista);
+        var peor = null;
+        (indices || []).forEach(function (indice) {
+            if (indice == null || !lista[indice]) return;
+            var info = libreDeActivo(lista[indice], asignados);
+            var libreAntes = antes && antes[indice] != null ? antes[indice] : null;
+            if (info.libre < -0.005 && (libreAntes == null || info.libre < libreAntes - 0.005)) {
+                if (!peor || info.libre < peor.info.libre) peor = { activo: lista[indice], info: info };
+            }
+        });
+        if (!peor) return false;
+        var falta = redondear(Math.abs(peor.info.libre));
+        var fuentes = (peor.info.detalle && peor.info.detalle.huchas) || [];
+        var botones = fuentes.map(function (x, i) {
+            var cantidad = redondear(Math.min(falta, x.importe));
+            return '<button type="button" data-hucha-cubrir="' + i + '" style="width:100%;min-height:44px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;padding:10px 12px;">Retirar ' + fmt(cantidad) + ' de «' + esc(x.hucha.nombre) + '»</button>';
+        }).join('');
+        abrirModal(cabeceraModal('Estás tocando una hucha', '') +
+            '<div style="background:rgba(239,68,68,0.10);border:1px solid rgba(248,113,113,0.40);border-radius:14px;padding:13px 15px;color:#fecaca;font-size:14px;font-weight:800;line-height:1.55;">' +
+            'En <strong>' + esc(peor.activo.nombre) + '</strong> tu libre queda en ' + fmt(peor.info.libre) +
+            '. Te faltan ' + fmt(falta) + '.</div>' +
+            '<div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">' + botones +
+            botonSecundario('hucha-libre-dejar', 'Dejar así') + '</div>', 520);
+        conectarCerrar();
+        document.getElementById('hucha-libre-dejar').addEventListener('click', cerrarModal);
+        document.querySelectorAll('[data-hucha-cubrir]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var x = fuentes[Number(btn.getAttribute('data-hucha-cubrir'))];
+                if (!x) return;
+                retirarParaCubrirLibre(x.hucha, peor.activo, Math.min(falta, x.importe));
+                cerrarModal();
+                // Si una sola hucha no cubría todo, vuelve a avisar con el resto.
+                setTimeout(function () { avisarLibreNegativo([peor.activo.indice], null); }, 60);
+            });
+        });
+        return true;
     }
 
     function htmlFuentes(hucha, calc, compacto) {
@@ -358,7 +456,6 @@
 
     function renderHuchas() {
         var panel = document.getElementById('huchas-panel');
-        if (!panel) return;
         var d = datos();
         var listaActivos = activos();
         var activas = d.huchas.filter(function (h) { return h.estado !== 'archivada' && h.estado !== 'gastada'; });
@@ -374,6 +471,8 @@
             .filter(function (x) { return x.fecha; })
             .sort(function (a, b) { return a.fecha.localeCompare(b.fecha); });
         var asignados = asignadoPorActivo(listaActivos);
+        decorarCuentasHuchas(listaActivos, asignados);
+        if (!panel) return;
         var avisos = Object.keys(asignados).map(function (k) { return asignados[k]; })
             .filter(function (a) { return a.activo && a.importe > a.activo.valor + 0.005; });
         var totalActivos = redondear(listaActivos.reduce(function (s, a) { return s + a.valor; }, 0));
@@ -1316,6 +1415,8 @@
     root.abrirNuevaHucha = function () { abrirFormularioHucha(null); };
     root.abrirDetalleHucha = abrirDetalleHucha;
     root.renderHuchas = renderHuchas;
+    root._huchasEstadoLibre = estadoLibre;
+    root._huchasAvisarLibre = avisarLibreNegativo;
 
     function iniciar() {
         datos();

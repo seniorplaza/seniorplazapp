@@ -1628,6 +1628,7 @@
                 date: new Date().toISOString(),
                 createdAt: new Date().toISOString()
             };
+            const _libreAntesTraspaso = window._huchasEstadoLibre ? window._huchasEstadoLibre([window._traspasoState.emisorIdx]) : null;
             window.finanzasData.operaciones.push(traspasoOp);
             _aplicarEfectosOperacion(traspasoOp, 1);
             if (typeof calcularPatrimonio === 'function') calcularPatrimonio();
@@ -1635,6 +1636,7 @@
             if (typeof actualizarInversiones === 'function') actualizarInversiones();
             guardarDatos && guardarDatos();
             guardarFinanzasData && guardarFinanzasData();
+            if (window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre([window._traspasoState.emisorIdx], _libreAntesTraspaso), 1100);
             if (card) card.classList.add('closing');
 
             const overlay = document.getElementById('modalTraspasoCuentas');
@@ -3231,12 +3233,14 @@
             if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [] };
             if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
             _sellarNombresOp(operacion);
+            const _libreAntesGasto = (tipo === 'EXPENSE' && window._huchasEstadoLibre) ? window._huchasEstadoLibre([cuentaIdx]) : null;
             window.finanzasData.operaciones.push(operacion);
             _aplicarEfectosOperacion(operacion, 1);
             guardarFinanzasData();
             guardarDatos && guardarDatos();
             renderHistorialOperaciones();
             renderEstadisticas && renderEstadisticas();
+            if (_libreAntesGasto && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre([cuentaIdx], _libreAntesGasto), 350);
         } else if (importe > 0) {
             if (typeof addGasto === 'function') {
                 addGasto(nombre, importe, frec, icono, color, '');
@@ -4171,6 +4175,7 @@
         const op = window.finanzasData.operaciones.find(o => o.id === id);
         if (!op) return;
         const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
+        const _libreAntesDup = ((op.type === 'EXPENSE' || op.type === 'TRANSFER') && window._huchasEstadoLibre) ? window._huchasEstadoLibre([op.accountId]) : null;
         window.finanzasData.operaciones.push(nueva);
         
         _sellarNombresOp(nueva);
@@ -4180,6 +4185,7 @@
         if (typeof guardarDatos === 'function') guardarDatos();
         renderHistorialOperaciones();
         renderEstadisticas();
+        if (_libreAntesDup && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre([op.accountId], _libreAntesDup), 350);
     }
 
     function eliminarOp(id) {
@@ -5023,6 +5029,7 @@
         const op = window.finanzasData.operaciones.find(o => o.id === window._eopId);
         if (!op) return;
         const nueva = { ...op, id: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: new Date().toISOString(), createdAt: new Date().toISOString() };
+        const _libreAntesDup = ((op.type === 'EXPENSE' || op.type === 'TRANSFER') && window._huchasEstadoLibre) ? window._huchasEstadoLibre([op.accountId]) : null;
         window.finanzasData.operaciones.push(nueva);
         
         _sellarNombresOp(nueva);
@@ -5033,6 +5040,7 @@
         cerrarModalEditarOp();
         renderHistorialOperaciones();
         renderEstadisticas();
+        if (_libreAntesDup && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre([op.accountId], _libreAntesDup), 350);
     }
 
     function guardarEdicionOp() {
@@ -5078,6 +5086,7 @@
             candidata.adjustDiff = _signo * Math.abs(Number(candidata.amount) || 0);
         }
         _sellarNombresOp(candidata);
+        const _libreAntesEdit = window._huchasEstadoLibre ? window._huchasEstadoLibre([anterior.accountId, candidata.accountId]) : null;
         _aplicarDeltaEdicionOp(anterior, candidata);
         Object.keys(op).forEach(function (k) { if (!(k in candidata)) delete op[k]; });
         Object.assign(op, candidata);
@@ -5085,6 +5094,7 @@
         cerrarModalEditarOp();
         renderHistorialOperaciones();
         renderEstadisticas();
+        if (_libreAntesEdit && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre([anterior.accountId, candidata.accountId], _libreAntesEdit), 350);
     }
     document.addEventListener('DOMContentLoaded', function() {
     });
@@ -5978,6 +5988,8 @@
         // Primero fuera de programados: si aplicar el saldo dispara un
         // guardado por el evento input, nunca se guarda un estado con
         // la operación creada y el programado aún presente.
+        const _indicesProg = vencidos.filter(p => p.type === 'EXPENSE').map(p => _progCuentaIndice(p)).filter(i => i >= 0);
+        const _libreAntesProg = window._huchasEstadoLibre ? window._huchasEstadoLibre(_indicesProg) : null;
         const idsVencidos = new Set(vencidos.map(p => p.id));
         window.finanzasData.programados = window.finanzasData.programados.filter(p => !idsVencidos.has(p.id));
         let ejecutados = 0;
@@ -6009,6 +6021,7 @@
         guardarFinanzasData();
         guardarDatos && guardarDatos();
         if (ejecutados > 0) _mostrarToast && _mostrarToast('check_circle', '#10b981', ejecutados === 1 ? '1 pago ejecutado' : ejecutados + ' pagos ejecutados');
+        if (ejecutados > 0 && _libreAntesProg && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre(_indicesProg, _libreAntesProg), 900);
     }
     function _renderProgSubtags(cat, sectionId, gridId, subtagVar) {
         const section = document.getElementById(sectionId);
