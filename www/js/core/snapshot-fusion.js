@@ -613,7 +613,29 @@
     // Sin base: al saldo del lado preferido se le suma el efecto de
     // las operaciones recuperadas que ese lado no tenía, y se le
     // resta el de las que la fusión eliminó por tombstone.
-    function corregirSaldos(base, local, remoto, fusionado, preferida) {
+    function deltaOperacionesEntre(desde, hasta, nombres) {
+        var opsDesde = {}, opsHasta = {}, deltas = {};
+        operacionesDe(desde).forEach(function (op) {
+            if (op && op.id != null) opsDesde[String(op.id)] = op;
+        });
+        operacionesDe(hasta).forEach(function (op) {
+            if (op && op.id != null) opsHasta[String(op.id)] = op;
+        });
+        Object.keys(opsHasta).forEach(function (id) {
+            if (opsDesde[id]) return;
+            efectosOperacion(opsHasta[id], nombres).forEach(function (e) {
+                deltas[e.indice] = (deltas[e.indice] || 0) + e.delta;
+            });
+        });
+        Object.keys(opsDesde).forEach(function (id) {
+            if (opsHasta[id]) return;
+            efectosOperacion(opsDesde[id], nombres).forEach(function (e) {
+                deltas[e.indice] = (deltas[e.indice] || 0) - e.delta;
+            });
+        });
+        return deltas;
+    }
+    function corregirSaldos(base, local, remoto, fusionado, preferida, conflictos) {
         var combinadas = cuentasCombinadas(fusionado);
         if (!combinadas.length) return fusionado;
         var nombres = combinadas.map(function (c) { return c && c.nombre; });
@@ -637,6 +659,28 @@
                     sLocal[clave] !== sRemoto[clave]) {
                     cuenta.valor = redondear(
                         sLocal[clave] + sRemoto[clave] - sBase[clave]);
+                }
+            });
+            // Guarda saldo cero: un cero sin operación que lo explique
+            // no borra un saldo no nulo conocido (parser/copia vieja).
+            var dLocal = deltaOperacionesEntre(base, local, nombres);
+            var dRemoto = deltaOperacionesEntre(base, remoto, nombres);
+            var dFusion = deltaOperacionesEntre(base, fusionado, nombres);
+            combinadas.forEach(function (cuenta, indice) {
+                if (!cuenta || numero(cuenta.valor) !== 0) return;
+                var clave = 'nombre:' + normNombre(cuenta.nombre);
+                if (!(clave in sBase) || !(clave in sLocal) ||
+                    !(clave in sRemoto)) return;
+                var candidato = sLocal[clave] !== 0 ? sLocal[clave]
+                    : (sRemoto[clave] !== 0 ? sRemoto[clave] : sBase[clave]);
+                if (!candidato) return;
+                function explica(delta) {
+                    return Math.abs((delta[indice] || 0) + sBase[clave]) < 0.005;
+                }
+                if (explica(dLocal) || explica(dRemoto) || explica(dFusion)) return;
+                cuenta.valor = candidato;
+                if (Array.isArray(conflictos)) {
+                    conflictos.push('saldo-cero-sin-operacion:' + cuenta.nombre);
                 }
             });
             return fusionado;
@@ -677,6 +721,18 @@
                 cuenta.valor = redondear(numero(cuenta.valor) + deltas[idx]);
             }
         });
+        var otro = preferida === 'remota' ? local : remoto;
+        var saldosOtro = mapaSaldos(otro);
+        combinadas.forEach(function (cuenta, indice) {
+            if (!cuenta || numero(cuenta.valor) !== 0) return;
+            var clave = 'nombre:' + normNombre(cuenta.nombre);
+            if (saldosPreferido[clave] !== 0 || !saldosOtro[clave]) return;
+            if (Math.abs((deltas[indice] || 0) + saldosOtro[clave]) < 0.005) return;
+            cuenta.valor = saldosOtro[clave];
+            if (Array.isArray(conflictos)) {
+                conflictos.push('saldo-cero-sin-operacion:' + cuenta.nombre);
+            }
+        });
         return fusionado;
     }
 
@@ -704,7 +760,7 @@
                 : (ordenLocal > ordenRemoto ? 'local' : 'remota')
         };
         var fusionado = fusionarObjeto(base, local, remoto, '', ctx);
-        fusionado = corregirSaldos(base, local, remoto, fusionado, preferida);
+        fusionado = corregirSaldos(base, local, remoto, fusionado, preferida, ctx.conflictos);
 
         // Cartera: mantener su lista de tombstones en sincronía.
         if (esObjeto(fusionado.agendaData)) {
