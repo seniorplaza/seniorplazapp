@@ -2739,12 +2739,14 @@
                             Gastos<br><span id="est-sw-gastos-val"
                                 style="font-size:22px;font-family:Manrope,sans-serif;font-weight:900;color:#ff5555;">0,00
                                 €</span>
+                            <span id="est-sw-gastos-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
                         </button>
                         <button id="est-sw-ingresos" onclick="estSwitchTab('ingresos')" class="est-sw-off"
                             style="flex:1;padding:16px 0;border-radius:14px;border:1px solid rgba(255,255,255,0.06);cursor:pointer;font-size:15px;font-weight:800;letter-spacing:0.02em;color:#475569;">
                             Ingresos<br><span id="est-sw-ingresos-val"
                                 style="font-size:22px;font-family:Manrope,sans-serif;font-weight:900;color:#475569;">0,00
                                 €</span>
+                            <span id="est-sw-ingresos-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
                         </button>
                     </div>
                     <!-- Desktop: dos columnas (oculto en móvil) -->
@@ -2757,6 +2759,7 @@
                             <div id="est-total-gastos"
                                 style="color:#ef4444;font-size:28px;font-weight:900;font-family:Manrope,sans-serif;">
                                 0,00 €</div>
+                            <div id="est-total-gastos-desglose" style="display:none;color:#94a3b8;font-size:12px;font-weight:700;margin-top:6px;"></div>
                         </div>
                         <div
                             style="background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(5,150,105,0.12));border:1px solid rgba(16,185,129,0.25);border-radius:18px;padding:20px;">
@@ -2766,6 +2769,7 @@
                             <div id="est-total-ingresos"
                                 style="color:#10b981;font-size:28px;font-weight:900;font-family:Manrope,sans-serif;">
                                 0,00 €</div>
+                            <div id="est-total-ingresos-desglose" style="display:none;color:#94a3b8;font-size:12px;font-weight:700;margin-top:6px;"></div>
                         </div>
                     </div>
 
@@ -2781,6 +2785,7 @@
                             <div id="est-flujo-neto"
                                 style="color:#10b981;font-size:26px;font-weight:900;font-family:Manrope,sans-serif;">
                                 0,00 €</div>
+                            <div id="est-flujo-desglose" style="display:none;color:#94a3b8;font-size:12px;font-weight:700;margin-top:6px;"></div>
                         </div>
                         <!-- Círculo % -->
                         <div id="est-flujo-circle-wrap" style="position:relative;width:56px;height:56px;flex-shrink:0;">
@@ -5734,7 +5739,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-scroll-dia1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-estadisticas-programados1"></script>
     <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-scroll-dia1"></script>
 
     <!-- ══════════════════════════════════════════════════════
@@ -8092,7 +8097,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261228-degradado-sin-contorno1"></script>
+    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261230-estadisticas-programados1"></script>
 
     <!-- MODAL INTERVALO NUTRICIÓN -->
     <div id="modalIntervaloNutri"
