@@ -317,6 +317,8 @@
             categorias: [],
             operaciones: [],
             programados: [],
+            huchas: [],
+            huchaMovimientos: [],
             cuentaActiva: null,
             categoriaSeleccionada: null,
             tipoOperacionActual: 'EXPENSE',
@@ -334,6 +336,9 @@
                 const data = JSON.parse(saved);
                 if (Array.isArray(data.categorias)) window.finanzasData.categorias = data.categorias;
                 if (Array.isArray(data.operaciones)) window.finanzasData.operaciones = data.operaciones;
+                if (Array.isArray(data.programados)) window.finanzasData.programados = data.programados;
+                if (Array.isArray(data.huchas)) window.finanzasData.huchas = data.huchas;
+                if (Array.isArray(data.huchaMovimientos)) window.finanzasData.huchaMovimientos = data.huchaMovimientos;
                 if (typeof guardarDatos === 'function') guardarDatos();
                 try { localStorage.removeItem('finanzasData'); } catch(e) {}
             } else {
@@ -352,7 +357,9 @@
                 localStorage.setItem('finanzasData', JSON.stringify({
                     categorias: window.finanzasData.categorias,
                     operaciones: window.finanzasData.operaciones,
-                    programados: window.finanzasData.programados || []
+                    programados: window.finanzasData.programados || [],
+                    huchas: window.finanzasData.huchas || [],
+                    huchaMovimientos: window.finanzasData.huchaMovimientos || []
                 }));
             } catch (e) {}
         }
