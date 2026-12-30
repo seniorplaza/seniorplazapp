@@ -16,6 +16,7 @@
         el.onclick = function(e) { e.stopPropagation(); onToggle(); };
     }
     function _calRenderAnos(grid, anoVista, opts, onYear) {
+        grid.classList.add('cal-anos-scroll');
         grid.innerHTML = '';
         grid.style.gridTemplateColumns = 'repeat(4,1fr)';
         grid.style.gap = '6px';
@@ -37,13 +38,14 @@
             btn.disabled = fuera;
             if (fuera) btn.setAttribute('aria-disabled','true');
             btn.style.cssText = `height:40px;border-radius:10px;border:none;cursor:${fuera?'default':'pointer'};font-size:13px;font-weight:${esVista||esHoy?'800':'600'};background:${esVista&&!fuera?'#3b82f6':esHoy?'rgba(148,163,184,0.12)':'rgba(255,255,255,0.03)'};color:${esVista&&!fuera?'#fff':esHoy?'#94a3b8':'#cbd5e1'};opacity:${fuera?'0.28':'1'};outline:${esHoy&&!esVista?'1px solid rgba(148,163,184,0.3)':'none'};transition:all 0.1s;`;
-            btn.onclick = () => { if (!fuera) onYear(ano); };
+            btn.onclick = (e) => { e.stopPropagation(); if (!fuera) onYear(ano); };
             grid.appendChild(btn);
         }
         const fila = Math.floor((Math.min(2060, Math.max(anoDesde, anoVista)) - anoDesde) / 4);
         grid.scrollTop = Math.max(0, fila * 46 - 103);
     }
     function _calRestaurarGridDias(grid) {
+        grid.classList.remove('cal-anos-scroll');
         grid.style.gridTemplateColumns = 'repeat(7,1fr)';
         grid.style.gap = '2px';
         grid.style.height = '';
