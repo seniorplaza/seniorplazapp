@@ -110,6 +110,7 @@
         else if (hucha.estado === 'gastada') estado = 'gastada';
         else if (objetivo > 0 && ahorrado >= objetivo) estado = 'completada';
         else if (!fechaObjetivo) estado = 'sin-fecha';
+        else if (plan <= 0) estado = 'sin-plan';
         else {
             var tolerancia = Math.max(1, plan * 0.05);
             if (diferencia > tolerancia) estado = 'adelantada';
@@ -286,6 +287,7 @@
             'atrasada': ['Atrasada', '#fb923c', 'rgba(249,115,22,0.14)'],
             'completada': ['Completada', '#34d399', 'rgba(16,185,129,0.18)'],
             'sin-fecha': ['Sin fecha', '#94a3b8', 'rgba(100,116,139,0.16)'],
+            'sin-plan': ['Sin plan mensual', '#94a3b8', 'rgba(100,116,139,0.16)'],
             'archivada': ['Archivada', '#94a3b8', 'rgba(100,116,139,0.16)'],
             'gastada': ['Gastada', '#94a3b8', 'rgba(100,116,139,0.16)']
         }[estado] || ['Sin fecha', '#94a3b8', 'rgba(100,116,139,0.16)'];
@@ -356,8 +358,13 @@
             '<div style="height:10px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;margin-top:9px;">' +
             '<div style="height:100%;width:' + calc.progresoBarra + '%;border-radius:999px;background:' +
             (typeof root._catBgCss === 'function' ? root._catBgCss(h) : color) + ';"></div></div></div>' +
-            '<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">Plan ' + fmt(calc.plan) + '/mes · ' +
-            esc(fechaTexto) + esc(necesario) + '</div>' +
+            '<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">' +
+            (calc.plan > 0
+                ? 'Plan ' + fmt(calc.plan) + '/mes · ' + esc(fechaTexto) + esc(necesario)
+                : 'Sin plan mensual' + (calc.necesarioMes != null && calc.falta > 0
+                    ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' +
+                      (h.fechaObjetivo ? ' para el ' + fmtFecha(h.fechaObjetivo) : '')
+                    : '')) + '</div>' +
             htmlFuentes(h, calc, true) +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;">' +
             '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
@@ -934,7 +941,7 @@
             ['Plan', fmt(calc.plan) + '/mes'], ['Ritmo real', fmt(calc.ritmoReal) + '/mes'],
             ['Fecha estimada', calc.fechaEstimada ? fmtFecha(calc.fechaEstimada) : 'Sin plan mensual'],
             ['Necesario', calc.necesarioMes == null ? 'Sin fecha' : fmt(calc.necesarioMes) + '/mes'],
-            ['Diferencia plan', (calc.diferencia > 0 ? '+' : '') + fmt(calc.diferencia)]
+            ['Diferencia plan', calc.plan > 0 ? (calc.diferencia > 0 ? '+' : '') + fmt(calc.diferencia) : 'Sin plan']
         ];
         return '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">' +
             '<div style="font-size:28px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
