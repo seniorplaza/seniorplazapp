@@ -2531,6 +2531,7 @@
                 : `<span class="material-symbols-rounded" style="color: ${colorFinal}">${iconoFinal}</span>`;
 
             if (isCuenta) {
+                const valorNum = parseMoneyInput(value);
                 div.innerHTML = `
                 <div class="flex items-center gap-3">
                     <div class="drag-handle cursor-grab p-2 -ml-2 text-slate-600 hover:text-slate-400 transition-colors flex-shrink-0">
@@ -2544,7 +2545,7 @@
                     </div>
                     <input type="text" value="${label}" class="font-bold text-white text-sm focus:text-emerald-400 transition-colors flex-1 bg-transparent min-w-0 truncate">
                     <div class="cuenta-saldo-box flex items-center bg-slate-800/50 rounded-lg px-2 flex-shrink-0">
-                        <input type="text" inputmode="decimal" value="${value ? fmt(value) : ''}" data-saldo-prev="${value || 0}" readonly onclick="_abrirModalCantidad(this)" oninput="fmtMoneyInput(this);autoToggleCuenta(this);calculate()" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
+                        <input type="text" inputmode="decimal" value="${valorNum ? fmt(valorNum) : '0,00'}" data-saldo-prev="${valorNum}" readonly onclick="_abrirModalCantidad(this)" oninput="fmtMoneyInput(this);autoToggleCuenta(this);calculate()" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
                         <span class="${colorClass} font-bold ml-1 flex-shrink-0 text-sm">€</span>
                     </div>
                     <div class="btn-menu-card-wrapper flex-shrink-0"><button class="btn-menu-card" onclick="toggleCardMenu(this)"><span class="material-symbols-rounded">more_vert</span></button><div class="card-menu-dropdown"><button onclick="toggleCuentaCheck(this)"><span class="material-symbols-rounded cuenta-check-icon" data-checked="${checked ? 'true' : 'false'}" style="color:${checked ? '#10b981' : '#94a3b8'}">check_circle</span>${checked ? 'Desactivar' : 'Activar'}</button><button onclick="archivarCard(this)"><span class="material-symbols-rounded">archive</span>Archivar</button><button class="danger" onclick="eliminarCard(this, calculate)"><span class="material-symbols-rounded">delete</span>Eliminar</button></div></div>
@@ -6024,7 +6025,7 @@
                 const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                 return {
                     nombre: card.querySelector('input[type="text"]')?.value || '',
-                    valor: card.querySelector('.cuenta-saldo-input')?.value || 0,
+                    valor: parseMoneyInput(card.querySelector('.cuenta-saldo-input')?.value || '0'),
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'account_balance',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
@@ -6037,7 +6038,7 @@
                 const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                 return {
                     nombre: card.querySelector('input[type="text"]')?.value || '',
-                    valor: card.querySelector('.cuenta-saldo-input')?.value || 0,
+                    valor: parseMoneyInput(card.querySelector('.cuenta-saldo-input')?.value || '0'),
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'show_chart',
                     colorIcono: iconElement ? (iconElement.style?.color || '') : '',
