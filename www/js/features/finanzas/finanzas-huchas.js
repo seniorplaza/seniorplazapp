@@ -254,6 +254,7 @@
     var detalleId = null;
     var detallePestana = 'ahorrar';
     var mostrarArchivadas = false;
+    var seleccionArchivadas = {};
     var mostrarGastadas = false;
     var formHucha = null;
     var formMovimiento = null;
@@ -621,6 +622,40 @@
         } finally { procesandoAhorro = false; }
     }
 
+    function filaArchivada(h, calc) {
+        var tipo = h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo';
+        var fecha = h.archivadaEn ? new Date(h.archivadaEn).toLocaleDateString('es-ES',
+            { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        var marcada = !!seleccionArchivadas[h.id];
+        return '<label data-hucha-archivada="' + esc(h.id) + '" style="display:flex;align-items:center;gap:12px;' +
+            'background:rgba(15,23,42,0.62);border:1.5px solid ' + (marcada ? 'rgba(56,189,248,0.75)' : 'rgba(51,65,85,0.75)') +
+            ';border-radius:16px;padding:12px 14px;cursor:pointer;min-width:0;">' +
+            '<input type="checkbox" class="hucha-check" data-hucha-archivada-check="' + esc(h.id) + '"' +
+            (marcada ? ' checked' : '') + ' aria-label="Seleccionar ' + esc(h.nombre) + '">' +
+            iconoHucha(h, 18, 38) +
+            '<span style="flex:1;min-width:0;">' +
+            '<span style="display:block;font-size:15px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</span>' +
+            '<span style="display:block;font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+            esc(tipo + (fecha ? ' · archivada el ' + fecha : '')) + '</span></span>' +
+            '<span style="text-align:right;flex-shrink:0;">' +
+            '<span style="display:block;font-size:14px;font-weight:900;color:#e2e8f0;white-space:nowrap;">' + fmt(calc.ahorrado) + '</span>' +
+            '<span style="display:block;font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;">de ' + fmt(calc.objetivo) + '</span></span></label>';
+    }
+    function desarchivarSeleccionadas() {
+        var d = datos();
+        var elegidas = d.huchas.filter(function (h) {
+            return h.estado === 'archivada' && seleccionArchivadas[h.id];
+        });
+        if (!elegidas.length) return;
+        elegidas.forEach(function (h) {
+            h.estado = 'activa'; h.archivadaEn = null; h.updatedAt = Date.now();
+        });
+        seleccionArchivadas = {};
+        guardar(); renderHuchas();
+        toast('inventory_2', '#38bdf8', elegidas.length === 1 ? 'Hucha desarchivada'
+            : elegidas.length + ' huchas desarchivadas');
+    }
+
     function renderHuchas() {
         var panel = document.getElementById('huchas-panel');
         var d = datos();
@@ -643,8 +678,6 @@
         if (!panel) return;
         var avisos = Object.keys(asignados).map(function (k) { return asignados[k]; })
             .filter(function (a) { return a.activo && a.importe > a.activo.valor + 0.005; });
-        var totalActivos = redondear(listaActivos.reduce(function (s, a) { return s + a.valor; }, 0));
-        var libre = redondear(totalActivos - apartado);
 
         var resumen = document.getElementById('huchas-resumen');
         if (resumen) resumen.style.display = activas.length ? 'grid' : 'none';
@@ -652,8 +685,7 @@
             var items = [
                 ['Apartado', fmt(apartado)], ['Falta', fmt(falta)],
                 ['Ritmo / mes', fmt(ritmo)],
-                ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha'],
-                ['Libre estimado', fmt(libre)]
+                ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha']
             ];
             resumen.innerHTML = items.map(function (it, indice) {
                 var foto = indice === 3 && proximas.length
@@ -701,9 +733,27 @@
         if (listaArch) {
             var verArch = mostrarArchivadas && archivadas.length;
             listaArch.style.display = verArch ? '' : 'none';
+            var nSel = archivadas.filter(function (h) { return seleccionArchivadas[h.id]; }).length;
             listaArch.innerHTML = verArch ?
-                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;">' +
-                archivadas.map(tarjetaHucha).join('') + '</div>' : '';
+                '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                archivadas.map(function (h) { return filaArchivada(h, calcs[h.id]); }).join('') +
+                '<button type="button" id="huchas-desarchivar-btn"' + (nSel ? '' : ' disabled') +
+                ' style="height:42px;margin-top:8px;border:1.5px solid ' +
+                (nSel ? 'rgba(56,189,248,0.75)' : 'rgba(71,85,105,0.6)') +
+                ';border-radius:12px;background:' + (nSel ? 'rgba(14,165,233,0.10)' : 'transparent') +
+                ';color:' + (nSel ? '#e0f2fe' : '#64748b') +
+                ';font-size:13px;font-weight:800;cursor:' + (nSel ? 'pointer' : 'default') + ';">' +
+                'Desarchivar seleccionadas (' + nSel + ')</button></div>' : '';
+            listaArch.querySelectorAll('[data-hucha-archivada-check]').forEach(function (check) {
+                check.addEventListener('change', function () {
+                    var id = check.getAttribute('data-hucha-archivada-check');
+                    if (check.checked) seleccionArchivadas[id] = true;
+                    else delete seleccionArchivadas[id];
+                    renderHuchas();
+                });
+            });
+            var btnDesarch = document.getElementById('huchas-desarchivar-btn');
+            if (btnDesarch) btnDesarch.addEventListener('click', desarchivarSeleccionadas);
         }
         var wrapGast = document.getElementById('huchas-gastadas-wrap');
         if (wrapGast) {
