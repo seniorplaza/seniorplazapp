@@ -10,7 +10,7 @@
     // Selector de ano de los calendarios: tocar "Mes Ano" abre rejilla de anos
     function _calEtiquetaMesAnos(el, texto, vistaAnos, onToggle) {
         if (!el) return;
-        el.innerHTML = texto + '<span class="material-symbols-rounded" style="font-size:16px;color:#64748b;transition:transform 0.15s;' + (vistaAnos ? 'transform:rotate(180deg);' : '') + '">expand_more</span>';
+        el.innerHTML = texto + '<span class="material-symbols-rounded" style="display:block;width:16px;height:16px;font-size:16px;line-height:1;text-align:center;color:#64748b;transition:transform 0.15s;' + (vistaAnos ? 'transform:rotate(180deg);' : '') + '">expand_more</span>';
         el.style.cursor = 'pointer';
         el.setAttribute('aria-label', 'Elegir año');
         el.onclick = function(e) { e.stopPropagation(); onToggle(); };
@@ -6152,8 +6152,8 @@
         panel.style.position = 'fixed';
         panel.style.transform = 'none';
         panel.style.bottom = 'auto';
-        panel.style.maxHeight = Math.max(200, window.innerHeight - 16) + 'px';
         panel.style.overflowY = 'auto';
+        panel.style.overflowAnchor = 'none';
         const alturaMax = _calPanelAlturaMaxima(panel, gridId);
         let top;
         if (rect.bottom + 8 + alturaMax <= window.innerHeight - 8) {
@@ -6164,6 +6164,7 @@
             top = Math.max(8, window.innerHeight - alturaMax - 8);
         }
         panel.style.top = top + 'px';
+        panel.style.maxHeight = Math.max(200, window.innerHeight - top - 8) + 'px';
     }
     window._progCalFecha = new Date();
     window._progCalDestino = 'fecha';

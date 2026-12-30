@@ -173,8 +173,12 @@
         }
 
         #modalCalAct {
-            align-items: center !important;
+            align-items: flex-start !important;
             justify-content: center !important;
+        }
+        #modalCalActInner {
+            margin: 0 !important;
+            flex-shrink: 0;
         }
 
         /* ── BLOQUEO GLOBAL menú contextual móvil ─────────────────────────

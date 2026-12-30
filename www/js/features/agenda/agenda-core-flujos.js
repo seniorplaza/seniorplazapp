@@ -3819,12 +3819,12 @@ function _renderCalendarioEst(habito, completadosMap, color) {
 
     let html = `<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:10px 12px;margin-bottom:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <button onclick="estHabitoCalNav(-1,'${id}')" style="background:none;border:none;color:#60a5fa;cursor:pointer;padding:2px;"><span class="material-symbols-rounded" style="font-size:18px;">chevron_left</span></button>
+            <button onclick="estHabitoCalNav(-1,'${id}')" style="background:none;border:none;color:#60a5fa;cursor:pointer;padding:2px;"><span class="material-symbols-rounded" style="display:block;width:18px;height:18px;font-size:18px;line-height:1;text-align:center;">chevron_left</span></button>
             <div style="text-align:center;">
                 <div style="color:white;font-size:13px;font-weight:800;">${nombresMeses[mes]}</div>
                 <div style="color:#64748b;font-size:10px;">${anio}</div>
             </div>
-            <button onclick="estHabitoCalNav(1,'${id}')" style="background:none;border:none;color:#60a5fa;cursor:pointer;padding:2px;"><span class="material-symbols-rounded" style="font-size:18px;">chevron_right</span></button>
+            <button onclick="estHabitoCalNav(1,'${id}')" style="background:none;border:none;color:#60a5fa;cursor:pointer;padding:2px;"><span class="material-symbols-rounded" style="display:block;width:18px;height:18px;font-size:18px;line-height:1;text-align:center;">chevron_right</span></button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;">
             ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<div style="color:#475569;font-size:9px;font-weight:700;padding:1px 0;">${d}</div>`).join('')}

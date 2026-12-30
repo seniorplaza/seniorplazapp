@@ -242,10 +242,10 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-huchas1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-huchas-presentacion1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261230-huchas-presentacion1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -1123,26 +1123,25 @@
                             <div class="flex items-center gap-3 flex-wrap">
                                 <div class="flex items-center justify-center shrink-0"
                                     style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);border-radius:14px;">
-                                    <span class="material-symbols-rounded text-sky-400"
-                                        style="font-size:24px;line-height:0;">savings</span>
+                                    <span class="material-symbols-rounded"
+                                        style="display:block;width:24px;height:24px;font-size:24px;line-height:1;color:#38bdf8;text-align:center;">savings</span>
                                 </div>
                                 <div class="flex flex-col justify-center flex-1 min-w-0">
                                     <h2 class="text-2xl font-black text-white">Huchas</h2>
-                                    <p class="text-xs text-slate-500 mt-1">Apartados ficticios para visualizar
-                                        cuánto llevas guardado para cada objetivo</p>
+                                    <p class="text-xs text-slate-500 mt-1">Cuánto llevas guardado para cada objetivo</p>
                                 </div>
                                 <button id="huchas-nueva-btn" type="button"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
                                     style="height:42px;padding:0 16px;gap:7px;font-size:13px;font-weight:800;"
                                     title="Nueva hucha">
                                     <span class="material-symbols-rounded"
-                                        style="font-size:20px;line-height:0;">add</span>
+                                        style="display:block;width:20px;height:20px;font-size:20px;line-height:1;flex-shrink:0;text-align:center;">add</span>
                                     Nueva hucha
                                 </button>
                             </div>
                         </div>
                         <div id="huchas-resumen"
-                            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:14px;">
+                            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:14px;">
                         </div>
                         <div id="huchas-avisos" style="margin-bottom:16px;"></div>
                         <div id="huchas-lista"
@@ -2551,7 +2550,7 @@
                             onmouseover="this.style.borderColor='rgba(59,130,246,0.4)'"
                             onmouseout="this.style.borderColor='rgba(59,130,246,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_left</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_left</span>
                         </button>
                         <button onclick="abrirModalIntervalo()"
                             style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;background:rgba(15,23,42,0.7);border:1px solid rgba(59,130,246,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;">
@@ -2570,7 +2569,7 @@
                             onmouseover="this.style.borderColor='rgba(59,130,246,0.4)'"
                             onmouseout="this.style.borderColor='rgba(59,130,246,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_right</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_right</span>
                         </button>
                     </div>
                     <script defer src="js/features/finanzas/operaciones-intervalo-swipe-longpress.js?v=20261210-cache1"></script>
@@ -2676,7 +2675,7 @@
                             onmouseover="this.style.borderColor='rgba(59,130,246,0.4)'"
                             onmouseout="this.style.borderColor='rgba(59,130,246,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_left</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_left</span>
                         </button>
                         <button id="est-intervalo-btn-main"
                             style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;background:rgba(15,23,42,0.7);border:1px solid rgba(59,130,246,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;touch-action:none;">
@@ -2695,7 +2694,7 @@
                             onmouseover="this.style.borderColor='rgba(59,130,246,0.4)'"
                             onmouseout="this.style.borderColor='rgba(59,130,246,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_right</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_right</span>
                         </button>
                     </div>
                     <script defer src="js/features/finanzas/estadisticas-intervalo-swipe.js?v=20261210-cache1"></script>
@@ -3041,7 +3040,7 @@
                             onmouseover="this.style.borderColor='rgba(96,165,250,0.4)'"
                             onmouseout="this.style.borderColor='rgba(96,165,250,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_left</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_left</span>
                         </button>
                         <button id="diario-intervalo-btn"
                             style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;background:rgba(15,23,42,0.7);border:1px solid rgba(96,165,250,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;touch-action:none;">
@@ -3060,7 +3059,7 @@
                             onmouseover="this.style.borderColor='rgba(96,165,250,0.4)'"
                             onmouseout="this.style.borderColor='rgba(96,165,250,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_right</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_right</span>
                         </button>
                     </div>
                     <script defer src="js/features/agenda/diario-intervalo-swipe.js?v=20261210-cache1"></script>
@@ -3149,7 +3148,7 @@
                             onmouseover="this.style.borderColor='rgba(96,165,250,0.4)'"
                             onmouseout="this.style.borderColor='rgba(96,165,250,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_left</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_left</span>
                         </button>
                         <button id="tareas-intervalo-btn"
                             style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;background:rgba(15,23,42,0.7);border:1px solid rgba(96,165,250,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;touch-action:none;">
@@ -3168,7 +3167,7 @@
                             onmouseover="this.style.borderColor='rgba(96,165,250,0.4)'"
                             onmouseout="this.style.borderColor='rgba(96,165,250,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#60a5fa;">chevron_right</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#60a5fa;">chevron_right</span>
                         </button>
                     </div>
                     <script defer src="js/features/agenda/tareas-intervalo-swipe.js?v=20261210-cache1"></script>
@@ -3314,7 +3313,7 @@
                             onmouseover="this.style.borderColor='rgba(234,179,8,0.4)'"
                             onmouseout="this.style.borderColor='rgba(234,179,8,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#eab308;">chevron_left</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#eab308;">chevron_left</span>
                         </button>
                         <button id="gym-intervalo-btn" onclick="abrirModalIntervaloGym()"
                             style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;background:rgba(15,23,42,0.7);border:1px solid rgba(234,179,8,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;touch-action:none;">
@@ -3333,7 +3332,7 @@
                             onmouseover="this.style.borderColor='rgba(234,179,8,0.4)'"
                             onmouseout="this.style.borderColor='rgba(234,179,8,0.15)'">
                             <span class="material-symbols-rounded"
-                                style="font-size:20px;color:#eab308;">chevron_right</span>
+                                style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#eab308;">chevron_right</span>
                         </button>
                     </div>
                     <script defer src="js/features/fitness/fitness-intervalo-swipe.js?v=20261210-cache1"></script>
@@ -3653,7 +3652,7 @@
                                 onmouseover="this.style.borderColor='rgba(16,185,129,0.4)'"
                                 onmouseout="this.style.borderColor='rgba(16,185,129,0.15)'">
                                 <span class="material-symbols-rounded"
-                                    style="font-size:20px;color:#10b981;">chevron_left</span>
+                                    style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#10b981;">chevron_left</span>
                             </button>
                             <button id="nutri-intervalo-btn-main"
                                 style="display:flex;align-items:center;justify-content:center;gap:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(16,185,129,0.15);border-radius:18px;padding:14px 20px;cursor:pointer;text-align:center;transition:border-color 0.15s;touch-action:none;flex:1;">
@@ -3672,7 +3671,7 @@
                                 onmouseover="this.style.borderColor='rgba(16,185,129,0.4)'"
                                 onmouseout="this.style.borderColor='rgba(16,185,129,0.15)'">
                                 <span class="material-symbols-rounded"
-                                    style="font-size:20px;color:#10b981;">chevron_right</span>
+                                    style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;color:#10b981;">chevron_right</span>
                             </button>
                         </div>
                         <script defer src="js/features/nutricion/nutricion-chips-init.js?v=20261210-cache1"></script>
@@ -5413,7 +5412,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261230-huchas1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261230-huchas-presentacion1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5722,8 +5721,8 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-huchas1"></script>
-    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-huchas-presentacion1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-huchas-presentacion1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5928,7 +5927,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261230-huchas1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261230-huchas-presentacion1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -6112,10 +6111,10 @@
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                         <button id="cal-prev" aria-label="Mes anterior" onclick="_calNav(-1)"
-                            style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_left</span></button>
+                            style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_left</span></button>
                         <button type="button" id="cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
                         <button id="cal-next" aria-label="Mes siguiente" onclick="_calNav(1)"
-                            style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_right</span></button>
+                            style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);border-radius:8px;color:#60a5fa;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_right</span></button>
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
                         <div style="text-align:center;color:#475569;font-size:10px;font-weight:700;padding:3px 0;">L
@@ -6425,10 +6424,10 @@
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                             <button id="prog-cal-prev" aria-label="Mes anterior" onclick="_progCalNav(-1)"
-                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_left</span></button>
+                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_left</span></button>
                             <button type="button" id="prog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
                             <button id="prog-cal-next" aria-label="Mes siguiente" onclick="_progCalNav(1)"
-                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_right</span></button>
+                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_right</span></button>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
                             <div style="text-align:center;color:#475569;font-size:10px;font-weight:700;padding:3px 0;">L
@@ -6667,10 +6666,10 @@
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                             <button id="eprog-cal-prev" aria-label="Mes anterior" onclick="_eprogCalNav(-1)"
-                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_left</span></button>
+                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_left</span></button>
                             <button type="button" id="eprog-cal-mes-label" style="color:#f1f5f9;font-size:13px;font-weight:800;background:none;border:none;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;gap:2px;font-family:inherit;"></button>
                             <button id="eprog-cal-next" aria-label="Mes siguiente" onclick="_eprogCalNav(1)"
-                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size:20px;line-height:0;display:block;">chevron_right</span></button>
+                                style="background:rgba(100,116,139,0.12);border:1px solid rgba(100,116,139,0.25);border-radius:8px;color:#94a3b8;width:32px;height:32px;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;"><span class="material-symbols-rounded" aria-hidden="true" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_right</span></button>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px;">
                             <div style="text-align:center;color:#475569;font-size:10px;font-weight:700;padding:3px 0;">L
@@ -7329,7 +7328,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261230-huchas-presentacion1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7717,7 +7716,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261230-huchas-presentacion1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7895,7 +7894,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261230-huchas-presentacion1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
@@ -8037,7 +8036,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261230-huchas-presentacion1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
@@ -8198,7 +8197,7 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261230-huchas1"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261230-huchas-presentacion1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->

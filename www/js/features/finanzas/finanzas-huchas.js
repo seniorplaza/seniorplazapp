@@ -209,8 +209,15 @@
         });
     }
     function fmt(n) {
-        return typeof root.fmtFinanza === 'function' ? root.fmtFinanza(n) :
-            redondear(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        return redondear(n).toLocaleString('es-ES', {
+            minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always'
+        }) + ' €';
+    }
+    function iconoMaterial(nombre, size, color) {
+        var px = size || 20;
+        return '<span class="material-symbols-rounded" style="display:block;width:' + px + 'px;height:' + px +
+            'px;font-size:' + px + 'px;line-height:1;flex-shrink:0;text-align:center;' +
+            (color ? 'color:' + color + ';' : '') + '">' + nombre + '</span>';
     }
     function parseImporte(v) {
         return typeof root.parseMoneyInput === 'function' ? root.parseMoneyInput(v) : numero(v);
@@ -257,7 +264,7 @@
     }
     function thumbActivo(activo, size) {
         if (activo && typeof root._thumbHTML === 'function') return root._thumbHTML(activo.thumb, size || 38);
-        return '<span class="material-symbols-rounded" style="font-size:20px;color:#94a3b8;line-height:0;">account_balance</span>';
+        return '<span class="material-symbols-rounded" style="font-size:20px;color:#94a3b8;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">account_balance</span>';
     }
     function iconoHucha(h, size) {
         var cat = {
@@ -268,7 +275,7 @@
         var bg = typeof root._catBgCss === 'function' ? root._catBgCss(cat) : cat.color;
         var dentro = typeof root._catIconHTML === 'function'
             ? root._catIconHTML(cat, size || 24)
-            : '<span class="material-symbols-rounded" style="font-size:' + (size || 24) + 'px;color:#fff;line-height:0;">' + esc(cat.icon) + '</span>';
+            : '<span class="material-symbols-rounded" style="font-size:' + (size || 24) + 'px;color:#fff;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">' + esc(cat.icon) + '</span>';
         return '<div style="width:48px;height:48px;border-radius:14px;background:' + bg +
             ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + dentro + '</div>';
     }
@@ -332,12 +339,12 @@
         var calc = calcularHucha(h, d.huchaMovimientos);
         var color = h.color || '#0ea5e9';
         var fechaTexto = calc.falta <= 0 ? 'Meta alcanzada' :
-            (calc.fechaEstimada ? 'Llegas el ' + fmtFecha(calc.fechaEstimada) : 'Sin ritmo todavía');
+            (calc.fechaEstimada ? 'Llegas el ' + fmtFecha(calc.fechaEstimada) + ' aprox.' : 'Sin plan mensual');
         var necesario = calc.necesarioMes != null && calc.falta > 0
             ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' : '';
         return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px;cursor:pointer;min-width:0;">' +
             '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
-            '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
+            '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
             (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipEstado(calc.estado) + '</div>' +
             '<div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">' +
@@ -354,7 +361,7 @@
             htmlFuentes(h, calc, true) +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;">' +
             '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-            '<span class="material-symbols-rounded" style="font-size:19px;line-height:0;">add</span>Aportar</button>' +
+            '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
             '</div></article>';
     }
@@ -387,7 +394,8 @@
             var items = [
                 ['Apartado', fmt(apartado)], ['Falta', fmt(falta)],
                 ['Ritmo / mes', fmt(ritmo)],
-                ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha']
+                ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha'],
+                ['Libre estimado', fmt(libre)]
             ];
             resumen.innerHTML = items.map(function (it) {
                 return '<div style="background:rgba(15,23,42,0.62);border:1px solid rgba(51,65,85,0.75);border-radius:16px;padding:13px 15px;min-width:0;">' +
@@ -397,21 +405,20 @@
         }
         var aviso = document.getElementById('huchas-avisos');
         if (aviso) {
-            var htmlAviso = '<div style="display:flex;gap:9px;align-items:flex-start;background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.28);border-radius:14px;padding:11px 13px;color:#bae6fd;font-size:13px;line-height:1.45;">' +
-                '<span class="material-symbols-rounded" style="font-size:20px;line-height:1;flex-shrink:0;">visibility</span>' +
-                '<span><strong>Apartados ficticios, solo visualización.</strong> El dinero real sigue en tus activos: aportar o retirar no mueve saldos, no crea operaciones y no se suma otra vez al capital. Libre estimado: <strong>' + fmt(libre) + '</strong>.</span></div>';
+            var htmlAviso = '';
             avisos.forEach(function (a) {
                 htmlAviso += '<div style="display:flex;gap:9px;align-items:flex-start;background:rgba(249,115,22,0.10);border:1px solid rgba(249,115,22,0.35);border-radius:14px;padding:11px 13px;color:#fed7aa;font-size:13px;line-height:1.45;margin-top:9px;">' +
                     '<span class="material-symbols-rounded" style="font-size:20px;line-height:1;flex-shrink:0;">warning</span>' +
-                    '<span>Has apartado ' + fmt(a.importe) + ' de <strong>' + esc(a.nombre) + '</strong>, pero su saldo es ' + fmt(a.activo.valor) + '. Es solo un aviso: no se ha corregido ningún saldo.</span></div>';
+                    '<span>Has apartado ' + fmt(a.importe) + ' de <strong>' + esc(a.nombre) + '</strong>, pero su saldo es ' + fmt(a.activo.valor) + '.</span></div>';
             });
             aviso.innerHTML = htmlAviso;
+            aviso.style.display = htmlAviso ? '' : 'none';
         }
         var lista = document.getElementById('huchas-lista');
         if (lista) {
             lista.innerHTML = activas.length ? activas.map(tarjetaHucha).join('') :
                 '<div style="grid-column:1/-1;text-align:center;padding:28px 18px;color:#94a3b8;background:rgba(15,23,42,0.5);border:1.5px dashed rgba(71,85,105,0.8);border-radius:20px;">' +
-                '<span class="material-symbols-rounded" style="font-size:38px;color:#475569;">savings</span>' +
+                '<span class="material-symbols-rounded" style="display:block;width:38px;height:38px;font-size:38px;line-height:1;color:#475569;margin:0 auto;">savings</span>' +
                 '<div style="font-size:15px;font-weight:800;color:#e2e8f0;margin-top:8px;">Todavía no tienes huchas</div>' +
                 '<div style="font-size:13px;margin-top:4px;">Crea una para un viaje o una compra y ve mes a mes cuánto te queda.</div></div>';
         }
@@ -420,7 +427,7 @@
             wrapArch.style.display = archivadas.length ? '' : 'none';
             wrapArch.innerHTML = archivadas.length ?
                 '<button type="button" id="huchas-toggle-archivadas" style="width:100%;height:42px;border:1.5px solid rgba(71,85,105,0.85);border-radius:12px;background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
-                '<span class="material-symbols-rounded" style="font-size:19px;line-height:0;">inventory_2</span>' +
+                '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">inventory_2</span>' +
                 (mostrarArchivadas ? 'Ocultar archivadas' : 'Archivadas y gastadas (' + archivadas.length + ')') + '</button>' +
                 (mostrarArchivadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;">' +
                     archivadas.map(tarjetaHucha).join('') + '</div>' : '') : '';
@@ -453,9 +460,9 @@
         cerrarModal();
         var overlay = document.createElement('div');
         overlay.id = 'hucha-modal-overlay';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:18px 12px 28px;box-sizing:border-box;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:18px 12px;box-sizing:border-box;';
         overlay.innerHTML = '<div role="dialog" aria-modal="true" style="width:100%;max-width:' + (ancho || 620) +
-            'px;background:linear-gradient(160deg,#111c33,#0b1220);border:1.5px solid rgba(71,85,105,0.9);border-radius:24px;padding:22px;box-sizing:border-box;box-shadow:0 24px 70px rgba(0,0,0,0.55);">' + html + '</div>';
+            'px;max-height:calc(100dvh - 36px);overflow-y:auto;margin:auto;background:linear-gradient(160deg,#111c33,#0b1220);border:1.5px solid rgba(71,85,105,0.9);border-radius:24px;padding:22px;box-sizing:border-box;box-shadow:0 24px 70px rgba(0,0,0,0.55);">' + html + '</div>';
         document.body.appendChild(overlay);
         overlay.addEventListener('click', function (e) { if (e.target === overlay) cerrarModal(); });
         return overlay;
@@ -467,10 +474,10 @@
     }
     function cabeceraModal(titulo, subtitulo) {
         return '<div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:18px;">' +
-            '<div style="flex:1;min-width:0;"><div style="font-size:21px;font-weight:900;color:#f8fafc;">' + esc(titulo) + '</div>' +
+            '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:21px;font-weight:900;color:#f8fafc;">' + esc(titulo) + '</div>' +
             (subtitulo ? '<div style="font-size:13px;color:#94a3b8;margin-top:3px;line-height:1.45;">' + esc(subtitulo) + '</div>' : '') + '</div>' +
             '<button type="button" id="hucha-modal-cerrar" aria-label="Cerrar" style="width:38px;height:38px;border-radius:12px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
-            '<span class="material-symbols-rounded" style="font-size:21px;line-height:0;">close</span></button></div>';
+            '<span class="material-symbols-rounded" style="font-size:21px;display:block;width:21px;height:21px;line-height:1;flex-shrink:0;text-align:center;">close</span></button></div>';
     }
     function conectarCerrar() {
         var btn = document.getElementById('hucha-modal-cerrar');
@@ -484,7 +491,7 @@
     }
     function botonPrincipal(id, texto, icono) {
         return '<button type="button" id="' + id + '" style="flex:1;height:46px;border:none;border-radius:13px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
-            (icono ? '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;">' + icono + '</span>' : '') + esc(texto) + '</button>';
+            (icono ? '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">' + icono + '</span>' : '') + esc(texto) + '</button>';
     }
     function botonSecundario(id, texto, peligro) {
         return '<button type="button" id="' + id + '" style="flex:1;height:46px;border:1.5px solid ' +
@@ -502,13 +509,13 @@
         panel.innerHTML =
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
             '<button type="button" id="hucha-cal-prev" aria-label="Mes anterior" style="width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-            '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;">chevron_left</span></button>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">chevron_left</span></button>' +
             '<button type="button" id="hucha-cal-mes" style="flex:1;height:36px;border:none;background:transparent;color:#f8fafc;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;"></button>' +
             '<button type="button" id="hucha-cal-next" aria-label="Mes siguiente" style="width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-            '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;">chevron_right</span></button></div>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">chevron_right</span></button></div>' +
             '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11px;font-weight:800;color:#64748b;margin-bottom:5px;">' +
             '<span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>' +
-            '<div id="hucha-cal-grid"></div>';
+            '<div id="hucha-cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;"></div>';
         document.body.appendChild(panel);
         document.getElementById('hucha-cal-prev').addEventListener('click', function () { moverCalendario(-1); });
         document.getElementById('hucha-cal-next').addEventListener('click', function () { moverCalendario(1); });
@@ -557,7 +564,7 @@
     }
     function botonFecha(id, iso, textoVacio) {
         return '<button type="button" id="' + id + '" data-hucha-fecha-btn="1" style="width:100%;height:46px;box-sizing:border-box;border-radius:12px;border:1.5px solid rgba(71,85,105,0.95);background:rgba(15,23,42,0.78);color:#f8fafc;padding:0 13px;font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:9px;text-align:left;">' +
-            '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;color:#38bdf8;">calendar_month</span>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;color:#38bdf8;">calendar_month</span>' +
             '<span style="flex:1;">' + esc(iso ? fmtFecha(iso) : (textoVacio || 'Sin fecha')) + '</span></button>';
     }
 
@@ -570,12 +577,12 @@
             (seleccionado ? 'rgba(56,189,248,0.75)' : 'rgba(251,191,36,0.65)') +
             ';background:rgba(15,23,42,0.78);color:#f8fafc;padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:11px;text-align:left;">' +
             '<span style="width:38px;height:38px;border-radius:11px;background:rgba(30,41,59,0.9);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 38) + '</span>' +
-            '<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+            '<span style="width:100%;flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
             esc(seleccionado ? nombre : 'Elige de qué activo sale') + '</span>' +
             '<span style="display:block;font-size:12px;color:#94a3b8;">' +
-            (activo ? 'Saldo real ' + fmt(activo.valor) + ' · no se moverá' : 'Obligatorio para saber de dónde se aparta') +
+            (activo ? 'Saldo ' + fmt(activo.valor) : 'Obligatorio para saber de dónde se aparta') +
             '</span></span>' +
-            '<span class="material-symbols-rounded" style="font-size:21px;line-height:0;color:#94a3b8;">expand_more</span></button>';
+            '<span class="material-symbols-rounded" style="font-size:21px;display:block;width:21px;height:21px;line-height:1;flex-shrink:0;text-align:center;color:#94a3b8;">expand_more</span></button>';
     }
     function elegirActivo(seleccionado, filtroIndices, callback, titulo) {
         root._huchaSelectorTitulo = titulo || '¿De qué activo sale?';
@@ -618,19 +625,23 @@
         var f = formHucha;
         var falta = Math.max(0, numero(f.objetivo) - numero(f.inicial));
         var meses = falta <= 0 ? 0 : (numero(f.planMensual) > 0 ? Math.ceil(falta / numero(f.planMensual)) : null);
-        var eta = meses != null ? fmtFecha(fechaISO(sumarMeses(hoyLocal(), meses))) : 'sin ritmo todavía';
         var necesario = '';
         if (f.fechaObjetivo && falta > 0) {
             var dias = Math.round((parseFecha(f.fechaObjetivo) - hoyLocal()) / 86400000);
             necesario = ' · Necesitas ' + fmt(falta / Math.max(1, Math.ceil(dias / 30.4375))) + '/mes';
         }
-        return 'Faltan ' + fmt(falta) + ' · Llegas ' + eta + necesario;
+        if (falta <= 0) return 'Meta alcanzada' + necesario;
+        if (meses == null) {
+            return 'Faltan ' + fmt(falta) +
+                ' · Sin plan mensual: añade uno para ver la fecha estimada' + necesario;
+        }
+        return 'Faltan ' + fmt(falta) + ' · Llegas el ' +
+            fmtFecha(fechaISO(sumarMeses(hoyLocal(), meses))) + ' aprox.' + necesario;
     }
     function pintarFormularioHucha() {
         var f = formHucha, editando = !!f.id;
         var tipos = [['viaje', 'Viaje', 'flight_takeoff'], ['compra', 'Compra', 'shopping_bag'], ['otro', 'Otro', 'savings']];
-        var html = cabeceraModal(editando ? 'Editar hucha' : 'Nueva hucha',
-            'Apartado ficticio: el dinero real seguirá en Mis Activos.') +
+        var html = cabeceraModal(editando ? 'Editar hucha' : 'Nueva hucha') +
             '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">' +
             tipos.map(function (t) {
                 var activo = f.tipo === t[0];
@@ -638,32 +649,32 @@
                     (activo ? 'rgba(56,189,248,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
                     (activo ? 'linear-gradient(135deg,#1d4ed8,#0ea5e9)' : 'transparent') +
                     ';color:#fff;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-                    '<span class="material-symbols-rounded" style="font-size:19px;line-height:0;">' + t[2] + '</span>' + t[1] + '</button>';
+                    '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">' + t[2] + '</span>' + t[1] + '</button>';
             }).join('') + '</div>' +
             '<div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;">' +
             '<div>' + etiqueta('Icono') + '<button type="button" id="hucha-icono-btn" data-color-icono="' + esc(f.iconColor) + '" data-bg-color="' + esc(f.color) + '" aria-label="Elegir icono y color" style="border:none;background:transparent;padding:0;cursor:pointer;">' +
             iconoHucha(f, 25) + '</button></div>' +
-            '<div style="flex:1;min-width:0;">' + etiqueta('Nombre') +
+            '<div style="width:100%;flex:1;min-width:0;">' + etiqueta('Nombre') +
             '<input id="hucha-nombre" type="text" value="' + esc(f.nombre) + '" placeholder="Ej. Viaje a Japón" style="' + estiloInput() + '"></div></div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
-            '<div>' + etiqueta('Objetivo') +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
+            '<div style="min-width:0;">' + etiqueta('Objetivo') +
             '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-objetivo" class="importe-grande" type="text" inputmode="decimal" value="' +
-            (f.objetivo ? esc(String(f.objetivo).replace('.', ',')) : '') + '" placeholder="0,00" style="flex:1;min-width:0;">' +
-            '<span class="importe-grande-euro">€</span></div></div>' +
-            '<div>' + etiqueta(editando ? 'Ya apartado' : 'Ya apartado (opcional)') +
+            (f.objetivo ? esc(String(f.objetivo).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
+            '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
+            '<div style="min-width:0;">' + etiqueta(editando ? 'Ya apartado' : 'Ya apartado (opcional)') +
             '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-inicial" class="importe-grande" type="text" inputmode="decimal" ' +
             (editando ? 'readonly ' : '') + 'value="' + (f.inicial ? esc(String(f.inicial).replace('.', ',')) : '') +
             '" placeholder="0,00" style="flex:1;min-width:0;' + (editando ? 'opacity:0.65;' : '') + '">' +
-            '<span class="importe-grande-euro">€</span></div></div></div>' +
+            '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div></div>' +
             '<div id="hucha-fuente-inicial-wrap" style="margin-top:14px;display:' +
             (!editando && numero(f.inicial) > 0 ? 'block' : 'none') + ';">' +
             htmlSelectorActivo(f.fuenteInicial, '¿De qué activo sale lo ya apartado?') + '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;">' +
-            '<div>' + etiqueta('Plan mensual') +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
+            '<div style="min-width:0;">' + etiqueta('Plan mensual') +
             '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-plan" class="importe-grande" type="text" inputmode="decimal" value="' +
-            (f.planMensual ? esc(String(f.planMensual).replace('.', ',')) : '') + '" placeholder="0,00" style="flex:1;min-width:0;">' +
-            '<span class="importe-grande-euro">€</span></div></div>' +
-            '<div>' + etiqueta('Fecha objetivo (opcional)') + botonFecha('hucha-fecha-objetivo-btn', f.fechaObjetivo, 'Sin fecha') +
+            (f.planMensual ? esc(String(f.planMensual).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
+            '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
+            '<div style="min-width:0;">' + etiqueta('Fecha objetivo (opcional)') + botonFecha('hucha-fecha-objetivo-btn', f.fechaObjetivo, 'Sin fecha') +
             (f.fechaObjetivo ? '<button type="button" id="hucha-quitar-fecha" style="border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:800;cursor:pointer;padding:6px 0 0;">Quitar fecha</button>' : '') +
             '</div></div>' +
             '<div style="margin-top:14px;">' + etiqueta('Nota (opcional)') +
@@ -784,7 +795,7 @@
             });
         }
         guardar(); renderHuchas(); abrirDetalleHucha(nueva.id);
-        toast('savings', '#38bdf8', 'Hucha creada · saldo real intacto');
+        toast('savings', '#38bdf8', 'Hucha creada');
     }
 
     // ---------------- detalle ----------------
@@ -846,14 +857,15 @@
             var fecha = parseFecha(clave + '-01');
             var titulo = fecha ? fecha.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) : clave;
             return '<div style="margin-top:15px;"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:900;color:#e2e8f0;text-transform:capitalize;">' +
-                '<span>' + esc(titulo) + '</span><span style="color:' + (neto >= 0 ? '#34d399' : '#fb923c') + ';">' +
-                (neto > 0 ? '+' : '') + fmt(neto) + '</span></div>' +
+                '<span>' + esc(titulo) + '</span>' +
+                (movs.length > 1 ? '<span style="color:' + (neto >= 0 ? '#34d399' : '#fb923c') + ';">' +
+                    (neto > 0 ? '+' : '') + fmt(neto) + '</span>' : '') + '</div>' +
                 movs.map(function (m) {
                     var importe = importeMovimiento(m);
                     var activo = resolverActivo(m);
                     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(51,65,85,0.65);">' +
                         '<span style="width:36px;height:36px;border-radius:11px;background:rgba(30,41,59,0.85);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 36) + '</span>' +
-                        '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                        '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                         esc(m.tipo === 'inicial' ? 'Ya apartado' : m.tipo === 'retirada' ? 'Retirada' : 'Aportación') +
                         ' · ' + esc(m.activoNombre || 'Sin activo') + '</div>' +
                         '<div style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
@@ -861,9 +873,9 @@
                         '<div style="font-size:14px;font-weight:900;color:' + (importe >= 0 ? '#34d399' : '#fb923c') + ';white-space:nowrap;">' +
                         (importe > 0 ? '+' : '') + fmt(importe) + '</div>' +
                         '<button type="button" data-mov-editar="' + esc(m.id) + '" aria-label="Editar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-                        '<span class="material-symbols-rounded" style="font-size:18px;line-height:0;">edit</span></button>' +
+                        '<span class="material-symbols-rounded" style="font-size:18px;display:block;width:18px;height:18px;line-height:1;flex-shrink:0;text-align:center;">edit</span></button>' +
                         '<button type="button" data-mov-borrar="' + esc(m.id) + '" aria-label="Borrar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(248,113,113,0.55);background:transparent;color:#fca5a5;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-                        '<span class="material-symbols-rounded" style="font-size:18px;line-height:0;">delete</span></button></div>';
+                        '<span class="material-symbols-rounded" style="font-size:18px;display:block;width:18px;height:18px;line-height:1;flex-shrink:0;text-align:center;">delete</span></button></div>';
                 }).join('') + '</div>';
         }).join('');
     }
@@ -894,14 +906,14 @@
                     (activo ? 'rgba(56,189,248,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
                     (activo ? 'linear-gradient(135deg,#1d4ed8,#0ea5e9)' : 'transparent') +
                     ';color:#fff;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
-                    '<span class="material-symbols-rounded" style="font-size:19px;line-height:0;">' + p[2] + '</span>' + p[1] + '</button>';
+                    '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">' + p[2] + '</span>' + p[1] + '</button>';
             }).join('') + '</div>';
         var cabecera = '<div style="display:flex;align-items:flex-start;gap:13px;margin-bottom:18px;">' + iconoHucha(h, 25) +
-            '<div style="flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
+            '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:13px;color:#94a3b8;margin-top:3px;">' + esc(h.nota || (h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo')) +
             (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipEstado(calc.estado) +
             '<button type="button" id="hucha-modal-cerrar" aria-label="Cerrar" style="width:38px;height:38px;border-radius:12px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
-            '<span class="material-symbols-rounded" style="font-size:21px;line-height:0;">close</span></button></div>';
+            '<span class="material-symbols-rounded" style="font-size:21px;display:block;width:21px;height:21px;line-height:1;flex-shrink:0;text-align:center;">close</span></button></div>';
         var contenido = detallePestana === 'financiar'
             ? htmlFinanciacion(h, calc) : htmlDetalleAhorrar(h, calc);
         abrirModal(cabecera + segmentado + contenido, 680);
@@ -920,7 +932,7 @@
             ['Apartado', fmt(calc.ahorrado)], ['Objetivo', fmt(calc.objetivo)],
             ['Falta', calc.sobra > 0 ? 'Sobran ' + fmt(calc.sobra) : fmt(calc.falta)],
             ['Plan', fmt(calc.plan) + '/mes'], ['Ritmo real', fmt(calc.ritmoReal) + '/mes'],
-            ['Fecha estimada', calc.fechaEstimada ? fmtFecha(calc.fechaEstimada) : 'Sin ritmo'],
+            ['Fecha estimada', calc.fechaEstimada ? fmtFecha(calc.fechaEstimada) : 'Sin plan mensual'],
             ['Necesario', calc.necesarioMes == null ? 'Sin fecha' : fmt(calc.necesarioMes) + '/mes'],
             ['Diferencia plan', (calc.diferencia > 0 ? '+' : '') + fmt(calc.diferencia)]
         ];
@@ -937,8 +949,7 @@
                     '<div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(s[1]) + '</div></div>';
             }).join('') + '</div>' +
             '<div style="margin-top:17px;background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.25);border-radius:14px;padding:12px 14px;">' +
-            htmlFuentes(h, calc, false) +
-            '<div style="font-size:12px;color:#94a3b8;margin-top:9px;line-height:1.45;">Solo visualización: estos importes siguen dentro del saldo real de cada activo.</div></div>' +
+            htmlFuentes(h, calc, false) + '</div>' +
             marcadorTemporal(h, calc) +
             '<div style="display:flex;gap:10px;margin-top:19px;">' +
             botonPrincipal('hucha-detalle-aportar', 'Aportar', 'add') +
@@ -994,8 +1005,7 @@
     function confirmarBorrarHucha(h) {
         var calc = calcularHucha(h, datos().huchaMovimientos);
         abrirModal(cabeceraModal('Borrar hucha',
-            'Se borrará «' + h.nombre + '» y sus ' + calc.movimientos.length +
-            ' movimiento(s) de visualización. No se tocará ningún saldo real.') +
+            'Se borrará «' + h.nombre + '» y sus ' + calc.movimientos.length + ' movimiento(s).') +
             '<div style="display:flex;gap:10px;">' + botonSecundario('hucha-borrar-cancelar', 'Cancelar') +
             botonSecundario('hucha-borrar-confirmar', 'Borrar', true) + '</div>', 520);
         conectarCerrar();
@@ -1072,16 +1082,15 @@
             f.tipo === 'retirada' ? 'Retirar de la hucha' : 'Aportar a la hucha';
         var pregunta = f.tipo === 'retirada'
             ? '¿De qué activo se libera?' : '¿De qué activo sale?';
-        var html = cabeceraModal(titulo,
-            '«' + h.nombre + '» es solo visualización: el saldo real no se moverá.') +
+        var html = cabeceraModal(titulo, '«' + h.nombre + '»') +
             '<div>' + etiqueta('Importe') +
             '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-mov-importe" class="importe-grande" type="text" inputmode="decimal" value="' +
             (f.importe ? esc(String(f.importe).replace('.', ',')) : '') +
-            '" placeholder="0,00" style="flex:1;min-width:0;"><span class="importe-grande-euro">€</span></div></div>' +
+            '" placeholder="0,00" style="width:100%;flex:1;min-width:0;"><span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="margin-top:15px;">' + htmlSelectorActivo(f.fuente, pregunta) + '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:15px;">' +
-            '<div>' + etiqueta('Fecha') + botonFecha('hucha-mov-fecha-btn', f.fecha) + '</div>' +
-            '<div>' + etiqueta('Nota (opcional)') +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:15px;">' +
+            '<div style="min-width:0;">' + etiqueta('Fecha') + botonFecha('hucha-mov-fecha-btn', f.fecha) + '</div>' +
+            '<div style="min-width:0;">' + etiqueta('Nota (opcional)') +
             '<input id="hucha-mov-nota" type="text" value="' + esc(f.nota) + '" placeholder="Ej. Aportación de diciembre" style="' + estiloInput() + '"></div></div>' +
             '<div id="hucha-mov-aviso" style="margin-top:15px;background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.28);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:800;color:#bae6fd;line-height:1.45;"></div>' +
             '<div id="hucha-mov-error" style="display:none;margin-top:12px;color:#fca5a5;font-size:13px;font-weight:800;line-height:1.45;"></div>' +
@@ -1110,15 +1119,14 @@
         var apartadoFuente = actual ? actual.importe : 0;
         if (f.tipo === 'retirada') {
             return 'Se liberarán ' + fmt(f.importe) + ' de los ' + fmt(apartadoFuente) +
-                ' apartados de ' + f.fuente.activoNombre + '. Su saldo real seguirá siendo ' +
-                (activo ? fmt(activo.valor) : 'el mismo') + '.';
+                ' apartados de ' + f.fuente.activoNombre + '.';
         }
         var asignado = asignadoPorActivo(activos());
         var clave = activo ? 'idx:' + activo.indice : '';
         var totalAsignado = asignado[clave] ? asignado[clave].importe : 0;
         var nuevoTotal = redondear(totalAsignado + numero(f.importe));
         var texto = 'Quedarán apartados ' + fmt(redondear(apartadoFuente + numero(f.importe))) +
-            ' de ' + f.fuente.activoNombre + ' en esta hucha. Su saldo real no cambiará.';
+            ' de ' + f.fuente.activoNombre + ' en esta hucha.';
         if (activo && nuevoTotal > activo.valor + 0.005) {
             texto += ' Aviso: entre todas las huchas apartarías ' + fmt(nuevoTotal) +
                 ' y el saldo de ' + activo.nombre + ' es ' + fmt(activo.valor) + '.';
@@ -1205,8 +1213,8 @@
         h.updatedAt = ahora;
         guardar(); renderHuchas(); abrirDetalleHucha(h.id);
         toast(f.tipo === 'retirada' ? 'undo' : 'savings', '#38bdf8',
-            f.tipo === 'retirada' ? 'Retirada registrada · saldo real intacto' :
-                'Aportación registrada · saldo real intacto');
+            f.tipo === 'retirada' ? 'Retirada registrada' :
+                'Aportación registrada');
     }
     function borrarMovimiento(id) {
         var d = datos();
@@ -1240,24 +1248,24 @@
             : 'Ahorrando con tu plan: ' + mesesAhorro + ' mes(es), sin intereses. ' +
               'Financiando: pagas ' + fmt(sim.intereses) + ' de intereses.';
         return '<div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.30);border-radius:14px;padding:12px 14px;color:#fde68a;font-size:13px;line-height:1.45;margin-bottom:16px;">' +
-            '<strong>Solo simulador.</strong> No crea deuda, operaciones, pagos programados ni notificaciones. Sin comisiones, seguros ni TAE.</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
-            '<div>' + etiqueta('Precio') + '<div style="display:flex;align-items:center;gap:7px;">' +
-            '<input id="hucha-fin-precio" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.precio).replace('.', ',')) + '" style="flex:1;min-width:0;">' +
-            '<span class="importe-grande-euro">€</span></div></div>' +
-            '<div>' + etiqueta('Entrada / ya apartado') + '<div style="display:flex;align-items:center;gap:7px;">' +
-            '<input id="hucha-fin-entrada" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.entrada).replace('.', ',')) + '" style="flex:1;min-width:0;">' +
-            '<span class="importe-grande-euro">€</span></div></div></div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;">' +
-            '<div>' + etiqueta('TIN anual (%)') +
+            '<strong>Solo simulador</strong> · sin comisiones ni TAE</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
+            '<div style="min-width:0;">' + etiqueta('Precio') + '<div style="display:flex;align-items:center;gap:7px;">' +
+            '<input id="hucha-fin-precio" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.precio).replace('.', ',')) + '" style="width:100%;flex:1;min-width:0;">' +
+            '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
+            '<div style="min-width:0;">' + etiqueta('Entrada / ya apartado') + '<div style="display:flex;align-items:center;gap:7px;">' +
+            '<input id="hucha-fin-entrada" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.entrada).replace('.', ',')) + '" style="width:100%;flex:1;min-width:0;">' +
+            '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div></div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
+            '<div style="min-width:0;">' + etiqueta('TIN anual (%)') +
             '<input id="hucha-fin-tin" type="text" inputmode="decimal" value="' + esc(String(f.tin).replace('.', ',')) + '" style="' + estiloInput() + '"></div>' +
-            '<div>' + etiqueta('Plazo (meses)') +
+            '<div style="min-width:0;">' + etiqueta('Plazo (meses)') +
             '<div style="display:flex;align-items:center;height:46px;border:1.5px solid rgba(71,85,105,0.95);border-radius:12px;background:rgba(15,23,42,0.78);overflow:hidden;">' +
             '<button type="button" id="hucha-fin-menos" aria-label="Un mes menos" style="width:44px;height:100%;border:none;background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-            '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;">remove</span></button>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">remove</span></button>' +
             '<div id="hucha-fin-plazo" style="flex:1;text-align:center;font-size:15px;font-weight:900;color:#f8fafc;">' + f.plazo + '</div>' +
             '<button type="button" id="hucha-fin-mas" aria-label="Un mes más" style="width:44px;height:100%;border:none;background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-            '<span class="material-symbols-rounded" style="font-size:20px;line-height:0;">add</span></button></div></div></div>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">add</span></button></div></div></div>' +
             '<div style="margin-top:14px;">' + etiqueta('Inicio (opcional)') +
             botonFecha('hucha-fin-inicio-btn', f.inicio) + '</div>' +
             '<div id="hucha-fin-resultado" style="margin-top:17px;">' + htmlResultadoFinanciacion(sim, calc, comparacion) + '</div>';
