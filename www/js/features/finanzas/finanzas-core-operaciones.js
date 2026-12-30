@@ -4200,6 +4200,53 @@
 
     window._estTabActivo = 'gastos'; // 'gastos' | 'ingresos'
 
+    // Estadísticas previstas: operaciones reales + pagos/ingresos
+    // programados del mismo periodo. El ahorro de huchas no entra:
+    // es un apartado virtual, no un gasto ni un ingreso.
+    function _opsEstadisticas() {
+        if (typeof _ejecutarProgramadosVencidos === 'function') _ejecutarProgramadosVencidos();
+        const reales = filtrarOperacionesPorPeriodo(
+            window.finanzasData?.operaciones || [],
+            window._estFiltro, 'est-fecha-desde', 'est-fecha-hasta'
+        );
+        const ejecutados = new Set();
+        (window.finanzasData?.operaciones || []).forEach(o => {
+            if (o.id) ejecutados.add(String(o.id));
+            if (o.fromScheduled) ejecutados.add(String(o.fromScheduled));
+        });
+        const programados = filtrarOperacionesPorPeriodo(
+            (window.finanzasData?.programados || [])
+                .filter(p => (p.type === 'EXPENSE' || p.type === 'INCOME')
+                    && !ejecutados.has(String(p.id))
+                    && !ejecutados.has('op_prog_' + p.id))
+                .map(p => {
+                    const cuentaIdx = typeof _progCuentaIndice === 'function' ? _progCuentaIndice(p) : -1;
+                    return {
+                        ...p, _isProgramado: true,
+                        amount: Number(p.amount) || 0,
+                        accountId: cuentaIdx >= 0 ? cuentaIdx : null,
+                        date: p.scheduledDate + 'T12:00:00.000Z'
+                    };
+                }),
+            window._estFiltro, 'est-fecha-desde', 'est-fecha-hasta', true
+        );
+        return { reales, programados, todos: [...reales, ...programados] };
+    }
+    function _sumaEst(ops, tipo) {
+        return ops.filter(o => o.type === tipo).reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+    }
+    function _desgloseEst(id, real, programado) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (programado > 0) {
+            el.textContent = 'Real ' + fmtFinanza(real) + ' · Programado ' + fmtFinanza(programado);
+            el.style.display = 'block';
+        } else {
+            el.textContent = '';
+            el.style.display = 'none';
+        }
+    }
+
     function estSwitchTab(tab) {
         window._estTabActivo = tab;
         const btnG = document.getElementById('est-sw-gastos');
@@ -4222,22 +4269,27 @@
                 if (valG) { valG.style.color = '#475569'; }
             }
         }
-        const ops = filtrarOperacionesPorPeriodo(window.finanzasData?.operaciones || [], window._estFiltro, 'est-fecha-desde', 'est-fecha-hasta');
-        renderCatBars(ops);
+        renderCatBars(_opsEstadisticas().todos);
     }
     function renderEstadisticas() {
         if (!window.finanzasData) return;
-        const ops = filtrarOperacionesPorPeriodo(
-            window.finanzasData.operaciones,
-            window._estFiltro, 'est-fecha-desde', 'est-fecha-hasta'
-        );
+        const _est = _opsEstadisticas();
+        const ops = _est.todos;
 
         const saldo = calcularSaldoTotal();
         const saldoEl = document.getElementById('est-saldo-valor');
         if (saldoEl) { saldoEl.textContent = fmtFinanza(saldo); saldoEl.style.color = 'white'; }
 
-        const totalGastos   = ops.filter(o=>o.type==='EXPENSE').reduce((s,o)=>s+o.amount,0);
-        const totalIngresos = ops.filter(o=>o.type==='INCOME').reduce((s,o)=>s+o.amount,0);
+        const gastosReales = _sumaEst(_est.reales, 'EXPENSE');
+        const gastosProgramados = _sumaEst(_est.programados, 'EXPENSE');
+        const ingresosReales = _sumaEst(_est.reales, 'INCOME');
+        const ingresosProgramados = _sumaEst(_est.programados, 'INCOME');
+        const totalGastos = gastosReales + gastosProgramados;
+        const totalIngresos = ingresosReales + ingresosProgramados;
+        _desgloseEst('est-total-gastos-desglose', gastosReales, gastosProgramados);
+        _desgloseEst('est-total-ingresos-desglose', ingresosReales, ingresosProgramados);
+        _desgloseEst('est-sw-gastos-desglose', gastosReales, gastosProgramados);
+        _desgloseEst('est-sw-ingresos-desglose', ingresosReales, ingresosProgramados);
         const tgEl = document.getElementById('est-total-gastos');
         const tiEl = document.getElementById('est-total-ingresos');
         if (tgEl) tgEl.textContent = fmtFinanza(totalGastos);
@@ -4252,6 +4304,17 @@
         const neto = totalIngresos - totalGastos;
         const netoEl = document.getElementById('est-flujo-neto');
         if (netoEl) { netoEl.textContent = fmtFinanza(neto); netoEl.style.color = neto >= 0 ? '#10b981' : '#ef4444'; }
+        const flujoDesglose = document.getElementById('est-flujo-desglose');
+        if (flujoDesglose) {
+            if (gastosProgramados > 0 || ingresosProgramados > 0) {
+                flujoDesglose.textContent = 'Real ' + fmtFinanza(ingresosReales - gastosReales)
+                    + ' · Programado ' + fmtFinanza(ingresosProgramados - gastosProgramados);
+                flujoDesglose.style.display = 'block';
+            } else {
+                flujoDesglose.textContent = '';
+                flujoDesglose.style.display = 'none';
+            }
+        }
 
         const total = totalGastos + totalIngresos;
         const pctG = total > 0 ? (totalGastos/total*100) : 0;
@@ -4288,6 +4351,13 @@
                 const isIncome = e.type === 'INCOME';
                 const color = e.cat.color || (isIncome ? '#10b981' : '#ef4444');
                 const pct = (e.amount / maxAmt * 100).toFixed(1);
+                const pctReal = e.amount > 0 ? (e.real / e.amount * 100).toFixed(1) : 0;
+                const pctProg = e.amount > 0 ? (e.programado / e.amount * 100).toFixed(1) : 0;
+                const nReal = catOpsCount(e, false);
+                const nProg = catOpsCount(e, true);
+                function catOpsCount(entry, prog) {
+                    return ops.filter(o => (o.categoryId || '__sin__') === entry.cat.id && o.type === entry.type && !!o._isProgramado === prog).length;
+                }
                 const totalOfType = entries.reduce((s,x)=>s+x.amount,0);
                 const pctOfType = totalOfType > 0 ? (e.amount/totalOfType*100).toFixed(0) : 0;
                 
@@ -4295,7 +4365,7 @@
                 const iconContent = e.cat.iconoImagen
                     ? `<img src="${e.cat.iconoImagen}" style="display:block;width:100%;height:100%;object-fit:cover;align-self:stretch;border-radius:inherit;">`
                     : (e.cat?.svgData ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(e.cat.svgData) : e.cat.svgData.vb}" width="${window._catSvgAncho ? _catSvgAncho(e.cat.svgData,26) : 26}" height="${window._catSvgAlto ? _catSvgAlto(e.cat.svgData,26) : 26}" style="color:${e.cat.iconColor||'#fff'};fill:${e.cat.iconColor||'#fff'};" xmlns="http://www.w3.org/2000/svg">${e.cat.svgData.svg}</svg>` : `<span class="material-symbols-rounded" style="font-size:20px;color:${e.cat.iconColor||'white'};">${e.cat.icon||'category'}</span>`);
-                const catOps = ops.filter(o => o.categoryId === e.cat.id && o.type === e.type)
+                const catOps = ops.filter(o => (o.categoryId || '__sin__') === e.cat.id && o.type === e.type)
                     .sort((a,b) => new Date(b.date)-new Date(a.date));
                 const etiquetas = [...new Set(catOps.flatMap(o => o.etiquetas||[]))];
 
@@ -4333,11 +4403,16 @@
                                 <span style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmtFinanza(e.amount)}</span>
                             </div>
                             <div style="position:relative;background:rgba(255,255,255,0.06);border-radius:6px;height:6px;overflow:visible;">
-                                <div style="height:100%;background:${color};border-radius:6px;width:${pct}%;transition:width 0.5s ease;position:relative;">
+                                <div style="display:flex;height:100%;width:${pct}%;transition:width 0.5s ease;position:relative;">
+                                    ${e.real > 0 ? `<div style="height:100%;background:${color};border-radius:6px ${e.programado > 0 ? '0 0' : '6px 6px'} 6px;width:${pctReal}%;"></div>` : ''}
+                                    ${e.programado > 0 ? `<div title="Programado" style="height:100%;background:repeating-linear-gradient(45deg,${color}66 0 4px,${color}2e 4px 8px);border-radius:${e.real > 0 ? '0 6px 6px 0' : '6px'};width:${pctProg}%;"></div>` : ''}
                                     <div style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:${color};border:2px solid rgba(15,23,42,0.8);box-shadow:0 0 6px ${color}88;"></div>
                                 </div>
                             </div>
-                            <div style="color:#64748b;font-size:11px;font-weight:600;margin-top:4px;text-align:right;">${catOps.length} op · ${pctOfType}%</div>
+                            <div style="display:flex;justify-content:space-between;gap:8px;color:#64748b;font-size:11px;font-weight:600;margin-top:4px;">
+                                <span>${e.programado > 0 ? 'Real ' + fmtFinanza(e.real) + ' · Programado ' + fmtFinanza(e.programado) : ''}</span>
+                                <span style="text-align:right;">${nReal} op${nProg > 0 ? ' · ' + nProg + ' prog' : ''} · ${pctOfType}%</span>
+                            </div>
                         </div>
                     </div>`;
 
@@ -4351,7 +4426,7 @@
                             isIncome: isIncome,
                             amount: amount,
                             totalOfType: totalOfType,
-                            catOps: catOps.map(function(o){ return {note:o.note||o.comment||'',amount:o.amount,date:o.date,etiquetas:o.etiquetas||[],subtag:o.subtag||'',comment:o.comment||''}; }),
+                            catOps: catOps.map(function(o){ return {note:o.note||'',amount:Number(o.amount)||0,date:o.date,etiquetas:o.etiquetas||[],subtag:o.subtag||'',comment:o.comment||'',_isProgramado:!!o._isProgramado}; }),
                             etiquetas: etiquetas,
                             categoryId: cat.id
                         });
@@ -4364,8 +4439,10 @@
         const byCat = {};
         ops.forEach(op => {
             const k = (op.categoryId || '__sin__') + '_' + op.type;
-            if (!byCat[k]) byCat[k] = { amount:0, type:op.type, cat: window.finanzasData.categorias.find(c=>c.id===op.categoryId)||{} };
-            byCat[k].amount += op.amount;
+            if (!byCat[k]) byCat[k] = { amount:0, real:0, programado:0, type:op.type, cat: window.finanzasData.categorias.find(c=>c.id===op.categoryId)||{ id:op.categoryId || '__sin__', name:op.note || 'Sin categoría' } };
+            const _amt = Number(op.amount) || 0;
+            byCat[k].amount += _amt;
+            if (op._isProgramado) byCat[k].programado += _amt; else byCat[k].real += _amt;
         });
         const allEntries = Object.values(byCat).sort((a,b) => b.amount - a.amount);
         const gastos   = allEntries.filter(e=>e.type==='EXPENSE');
@@ -4399,8 +4476,7 @@
             det.style.display = 'flex';
             if (chev) chev.textContent = 'expand_less';
             window._estDetalleAbierto = tipo;
-            const ops = filtrarOperacionesPorPeriodo(window.finanzasData.operaciones, window._estFiltro, 'est-fecha-desde', 'est-fecha-hasta');
-            renderEstDetalle(ops, tipo);
+            renderEstDetalle(_opsEstadisticas().todos, tipo);
         } else {
             window._estDetalleAbierto = null;
         }
@@ -4424,8 +4500,8 @@
             row.innerHTML = `
                 <span class="material-symbols-rounded" style="font-size:16px;color:${cat.color||(isInc?'#10b981':'#ef4444')};">${cat.icon||(isInc?'add_circle':'remove_circle')}</span>
                 <div style="flex:1;min-width:0;">
-                    <div style="color:#e2e8f0;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op.note||cat.name||''}</div>
-                    <div style="color:#64748b;font-size:10px;">${new Date(op.date).toLocaleDateString('es-ES')}</div>
+                    <div style="color:#e2e8f0;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op._isProgramado ? (op.comment||op.note||cat.name||'') : (op.note||cat.name||'')}</div>
+                    <div style="color:#64748b;font-size:10px;">${op._isProgramado ? '<span style="color:#60a5fa;font-weight:800;">Programado</span> · ' : ''}${new Date(op.date).toLocaleDateString('es-ES')}</div>
                 </div>
                 <span style="color:${isInc?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;flex-shrink:0;">${isInc?'+':'-'}${fmtFinanza(op.amount)}</span>
             `;

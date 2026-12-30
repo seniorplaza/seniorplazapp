@@ -66,7 +66,11 @@ function _abrirModalCatEst(data) {
     iconEl.style.overflow = 'hidden';
     iconEl.innerHTML = data.iconContent;
     document.getElementById('mce-name').textContent = data.name;
-    document.getElementById('mce-count').textContent = data.catOps.length + ' operacion' + (data.catOps.length !== 1 ? 'es' : '');
+    const _nProg = data.catOps.filter(op => op._isProgramado).length;
+    const _nReal = data.catOps.length - _nProg;
+    document.getElementById('mce-count').textContent = _nProg > 0
+        ? _nReal + ' op · ' + _nProg + ' prog'
+        : data.catOps.length + ' operacion' + (data.catOps.length !== 1 ? 'es' : '');
 
     const amountEl = document.getElementById('mce-amount');
     amountEl.innerHTML = `<div style="text-align:right;">
@@ -115,12 +119,13 @@ function _abrirModalCatEst(data) {
                 `<span style="background:${color}22;color:${color};border:1px solid ${color}44;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;">${et}</span>`
             ).join('');
             const subtagStr = op.subtag ? `<span style="background:${color}22;color:${color};border:1px solid ${color}44;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;">${op.subtag}</span>` : '';
-            const tieneChips = etStr || subtagStr;
+            const progStr = op._isProgramado ? `<span style="background:rgba(59,130,246,0.16);color:#60a5fa;border:1px solid rgba(59,130,246,0.45);border-radius:20px;padding:3px 8px;font-size:11px;font-weight:800;">Programado</span>` : '';
+            const tieneChips = etStr || subtagStr || progStr;
             return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);gap:10px;">
                 <div style="flex:1;min-width:0;">
-                    ${tieneChips ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">${subtagStr}${etStr}</div>` : ''}
-                    ${op.comment ? `<div style="color:#e2e8f0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op.comment}</div>` : ''}
-                    <div style="color:#475569;font-size:10px;margin-top:2px;">${fecha}</div>
+                    ${tieneChips ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">${progStr}${subtagStr}${etStr}</div>` : ''}
+                    ${(op.comment || (op._isProgramado && op.note)) ? `<div style="color:#e2e8f0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op.comment || op.note}</div>` : ''}
+                    <div style="color:#475569;font-size:10px;margin-top:2px;">${op._isProgramado ? 'Programado · ' : ''}${fecha}</div>
                 </div>
                 <div style="flex-shrink:0;text-align:right;">
                     <div style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmt(op.amount)}</div>
@@ -143,7 +148,7 @@ function _abrirModalCatEst(data) {
             header.innerHTML = `
                 <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
                     <span style="background:${esSinEtiqueta?'rgba(71,85,105,0.3)':color+'33'};color:${esSinEtiqueta?'#64748b':color};border:1px solid ${esSinEtiqueta?'rgba(71,85,105,0.4)':color+'55'};border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;">${etLabel}</span>
-                    <span style="color:#64748b;font-size:11px;font-weight:600;">${grupo.ops.length} op · ${pctGrupo}%</span>
+                    <span style="color:#64748b;font-size:11px;font-weight:600;">${grupo.ops.filter(o=>!o._isProgramado).length} op${grupo.ops.some(o=>o._isProgramado) ? ' · ' + grupo.ops.filter(o=>o._isProgramado).length + ' prog' : ''} · ${pctGrupo}%</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                     <span style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmt(grupo.total)}</span>
@@ -159,12 +164,13 @@ function _abrirModalCatEst(data) {
                     `<span style="background:${color}22;color:${color};border:1px solid ${color}44;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;">${et}</span>`
                 ).join('');
                 const subtagStr = op.subtag ? `<span style="background:${color}22;color:${color};border:1px solid ${color}44;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;">${op.subtag}</span>` : '';
-                const tieneChips = etStr || subtagStr;
+                const progStr = op._isProgramado ? `<span style="background:rgba(59,130,246,0.16);color:#60a5fa;border:1px solid rgba(59,130,246,0.45);border-radius:20px;padding:3px 8px;font-size:11px;font-weight:800;">Programado</span>` : '';
+                const tieneChips = etStr || subtagStr || progStr;
                 return `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,0.05);gap:10px;">
                     <div style="flex:1;min-width:0;">
-                        ${tieneChips ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">${subtagStr}${etStr}</div>` : ''}
-                        ${op.comment ? `<div style="color:#e2e8f0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op.comment}</div>` : ''}
-                        <div style="color:#475569;font-size:10px;margin-top:2px;">${fecha}</div>
+                        ${tieneChips ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">${progStr}${subtagStr}${etStr}</div>` : ''}
+                        ${(op.comment || (op._isProgramado && op.note)) ? `<div style="color:#e2e8f0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${op.comment || op.note}</div>` : ''}
+                        <div style="color:#475569;font-size:10px;margin-top:2px;">${op._isProgramado ? 'Programado · ' : ''}${fecha}</div>
                     </div>
                     <div style="flex-shrink:0;text-align:right;">
                         <div style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmt(op.amount)}</div>
