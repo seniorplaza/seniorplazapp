@@ -3257,6 +3257,11 @@
         const _n = Number(n);
         return (isFinite(_n) ? _n : 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     }
+    // Solo Estadísticas móvil/APK: separador de miles también en 4 cifras.
+    function fmtFinanzaMovil(n) {
+        const _n = Number(n);
+        return (isFinite(_n) ? _n : 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }) + ' €';
+    }
 
     function filtrarOperacionesPorPeriodo(ops, filtro, desdeId, hastaId, acotarSemana) {
         const now = new Date();
@@ -4246,6 +4251,23 @@
             el.style.display = 'none';
         }
     }
+    function _filasRpEst(real, programado) {
+        return '<span class="est-rp-fila"><strong>R</strong><span>' + fmtFinanzaMovil(real) + '</span></span>'
+            + '<span class="est-rp-fila"><strong>P</strong><span>' + fmtFinanzaMovil(programado) + '</span></span>';
+    }
+    // Móvil: ambas tarjetas muestran R/P si hay algún programado en el
+    // periodo (misma altura); sin programados, desglose oculto.
+    function _desgloseEstMovil(id, real, programado, mostrar) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (mostrar) {
+            el.innerHTML = _filasRpEst(real, programado);
+            el.style.display = 'block';
+        } else {
+            el.innerHTML = '';
+            el.style.display = 'none';
+        }
+    }
 
     function estSwitchTab(tab) {
         window._estTabActivo = tab;
@@ -4286,32 +4308,38 @@
         const ingresosProgramados = _sumaEst(_est.programados, 'INCOME');
         const totalGastos = gastosReales + gastosProgramados;
         const totalIngresos = ingresosReales + ingresosProgramados;
+        const _esMovilEst = window.innerWidth < 768;
+        const _hayProgramadoEst = gastosProgramados > 0 || ingresosProgramados > 0;
         _desgloseEst('est-total-gastos-desglose', gastosReales, gastosProgramados);
         _desgloseEst('est-total-ingresos-desglose', ingresosReales, ingresosProgramados);
-        _desgloseEst('est-sw-gastos-desglose', gastosReales, gastosProgramados);
-        _desgloseEst('est-sw-ingresos-desglose', ingresosReales, ingresosProgramados);
+        _desgloseEstMovil('est-sw-gastos-desglose', gastosReales, gastosProgramados, _hayProgramadoEst);
+        _desgloseEstMovil('est-sw-ingresos-desglose', ingresosReales, ingresosProgramados, _hayProgramadoEst);
         const tgEl = document.getElementById('est-total-gastos');
         const tiEl = document.getElementById('est-total-ingresos');
         if (tgEl) tgEl.textContent = fmtFinanza(totalGastos);
         if (tiEl) tiEl.textContent = fmtFinanza(totalIngresos);
         const swG = document.getElementById('est-sw-gastos-val');
         const swI = document.getElementById('est-sw-ingresos-val');
-        if (swG) swG.textContent = fmtFinanza(totalGastos);
-        if (swI) swI.textContent = fmtFinanza(totalIngresos);
+        if (swG) swG.textContent = fmtFinanzaMovil(totalGastos);
+        if (swI) swI.textContent = fmtFinanzaMovil(totalIngresos);
         const tabAct = window._estTabActivo || 'gastos';
         if (swG) swG.style.color = tabAct === 'gastos'   ? '#ff5555' : '#475569';
         if (swI) swI.style.color = tabAct === 'ingresos' ? '#00e676' : '#475569';
         const neto = totalIngresos - totalGastos;
         const netoEl = document.getElementById('est-flujo-neto');
-        if (netoEl) { netoEl.textContent = fmtFinanza(neto); netoEl.style.color = neto >= 0 ? '#10b981' : '#ef4444'; }
+        if (netoEl) { netoEl.textContent = _esMovilEst ? fmtFinanzaMovil(neto) : fmtFinanza(neto); netoEl.style.color = neto >= 0 ? '#10b981' : '#ef4444'; }
         const flujoDesglose = document.getElementById('est-flujo-desglose');
         if (flujoDesglose) {
-            if (gastosProgramados > 0 || ingresosProgramados > 0) {
-                flujoDesglose.textContent = 'Real ' + fmtFinanza(ingresosReales - gastosReales)
-                    + ' · Programado ' + fmtFinanza(ingresosProgramados - gastosProgramados);
+            if (_hayProgramadoEst) {
+                if (_esMovilEst) {
+                    flujoDesglose.innerHTML = _filasRpEst(ingresosReales - gastosReales, ingresosProgramados - gastosProgramados);
+                } else {
+                    flujoDesglose.textContent = 'Real ' + fmtFinanza(ingresosReales - gastosReales)
+                        + ' · Programado ' + fmtFinanza(ingresosProgramados - gastosProgramados);
+                }
                 flujoDesglose.style.display = 'block';
             } else {
-                flujoDesglose.textContent = '';
+                flujoDesglose.innerHTML = '';
                 flujoDesglose.style.display = 'none';
             }
         }
@@ -4332,6 +4360,16 @@
         renderCatBars(ops);
     }
 
+    if (window.__estRpResize === undefined) {
+        window.__estRpResize = window.innerWidth < 768;
+        window.addEventListener('resize', function () {
+            const ahoraMovil = window.innerWidth < 768;
+            if (ahoraMovil !== window.__estRpResize) {
+                window.__estRpResize = ahoraMovil;
+                if (window.finanzasData) renderEstadisticas();
+            }
+        });
+    }
     function renderCatBars(ops) {
         const isMobileView = window.innerWidth < 768;
         const tabActivo = window._estTabActivo || 'gastos';
@@ -4400,7 +4438,7 @@
                         <div style="flex:1;min-width:0;">
                             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;">
                                 <span style="color:#e2e8f0;font-size:13px;font-weight:700;">${e.cat.name||'Sin categoría'}</span>
-                                <span style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmtFinanza(e.amount)}</span>
+                                <span style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;" class="est-cat-importe">${isMobileView ? fmtFinanzaMovil(e.amount) : fmtFinanza(e.amount)}</span>
                             </div>
                             <div style="position:relative;background:rgba(255,255,255,0.06);border-radius:6px;height:6px;overflow:visible;">
                                 <div style="display:flex;height:100%;width:${pct}%;transition:width 0.5s ease;position:relative;">
@@ -4409,9 +4447,11 @@
                                     <div style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:${color};border:2px solid rgba(15,23,42,0.8);box-shadow:0 0 6px ${color}88;"></div>
                                 </div>
                             </div>
-                            <div style="display:flex;justify-content:space-between;gap:8px;color:#64748b;font-size:11px;font-weight:600;margin-top:4px;">
-                                <span>${e.programado > 0 ? 'Real ' + fmtFinanza(e.real) + ' · Programado ' + fmtFinanza(e.programado) : ''}</span>
-                                <span style="text-align:right;">${nReal} op${nProg > 0 ? ' · ' + nProg + ' prog' : ''} · ${pctOfType}%</span>
+                            <div class="est-cat-meta" style="display:flex;justify-content:space-between;gap:8px;color:#64748b;font-size:11px;font-weight:600;margin-top:4px;">
+                                <span>${e.programado > 0 ? (isMobileView
+                                    ? '<span class="est-rp-barra"><strong>R</strong> ' + fmtFinanzaMovil(e.real) + ' · <strong>P</strong> ' + fmtFinanzaMovil(e.programado) + '</span>'
+                                    : 'Real ' + fmtFinanza(e.real) + ' · Programado ' + fmtFinanza(e.programado)) : ''}</span>
+                                <span class="est-cat-contador" style="text-align:right;">${nReal} op${nProg > 0 ? ' · ' + nProg + ' prog' : ''} · ${pctOfType}%</span>
                             </div>
                         </div>
                     </div>`;

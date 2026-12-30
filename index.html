@@ -245,7 +245,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-scroll-dia1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261230-scroll-dia1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261230-estadisticas-rp1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -2739,14 +2739,14 @@
                             Gastos<br><span id="est-sw-gastos-val"
                                 style="font-size:22px;font-family:Manrope,sans-serif;font-weight:900;color:#ff5555;">0,00
                                 €</span>
-                            <span id="est-sw-gastos-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
+                            <span id="est-sw-gastos-desglose" class="est-rp-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
                         </button>
                         <button id="est-sw-ingresos" onclick="estSwitchTab('ingresos')" class="est-sw-off"
                             style="flex:1;padding:16px 0;border-radius:14px;border:1px solid rgba(255,255,255,0.06);cursor:pointer;font-size:15px;font-weight:800;letter-spacing:0.02em;color:#475569;">
                             Ingresos<br><span id="est-sw-ingresos-val"
                                 style="font-size:22px;font-family:Manrope,sans-serif;font-weight:900;color:#475569;">0,00
                                 €</span>
-                            <span id="est-sw-ingresos-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
+                            <span id="est-sw-ingresos-desglose" class="est-rp-desglose" style="display:none;color:#94a3b8;font-size:11px;font-weight:700;margin-top:4px;"></span>
                         </button>
                     </div>
                     <!-- Desktop: dos columnas (oculto en móvil) -->
@@ -2785,7 +2785,7 @@
                             <div id="est-flujo-neto"
                                 style="color:#10b981;font-size:26px;font-weight:900;font-family:Manrope,sans-serif;">
                                 0,00 €</div>
-                            <div id="est-flujo-desglose" style="display:none;color:#94a3b8;font-size:12px;font-weight:700;margin-top:6px;"></div>
+                            <div id="est-flujo-desglose" class="est-rp-desglose" style="display:none;color:#94a3b8;font-size:12px;font-weight:700;margin-top:6px;"></div>
                         </div>
                         <!-- Círculo % -->
                         <div id="est-flujo-circle-wrap" style="position:relative;width:56px;height:56px;flex-shrink:0;">
@@ -5739,8 +5739,8 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-estadisticas-programados1"></script>
-    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-scroll-dia1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-estadisticas-rp1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-estadisticas-rp1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
