@@ -118,10 +118,14 @@
         };
     }
 
-    // Barra de progreso: rojo al 0 %, amarillo a mitad, verde al completar.
+    // Barra de progreso: rojo al 0 % y verde del tag Completado al 100 %.
     function colorProgreso(pct) {
         var p = Math.max(0, Math.min(100, Number(pct) || 0));
-        return 'hsl(' + Math.round(p * 1.2) + ',85%,55%)';
+        if (p >= 100) return '#34d399';
+        var t = p / 100;
+        return 'hsl(' + (158.11 * t).toFixed(2) + ',' +
+            (85 - 20.63 * t).toFixed(2) + '%,' +
+            (55 - 3.43 * t).toFixed(2) + '%)';
     }
 
     function desgloseFuentes(movimientos, ahorrado) {
@@ -360,7 +364,7 @@
     }
     function chipPlan(calc) {
         var e;
-        if (calc.estado === 'completada') e = ['Completada', '#34d399', 'rgba(16,185,129,0.18)'];
+        if (calc.estado === 'completada') e = ['Completado', '#34d399', 'rgba(16,185,129,0.18)'];
         else if (calc.estado === 'archivada') e = ['Archivada', '#94a3b8', 'rgba(100,116,139,0.16)'];
         else if (calc.estado === 'gastada') e = ['Gastada', '#94a3b8', 'rgba(100,116,139,0.16)'];
         else if (calc.plan > 0) e = [fmt(calc.plan) + '/mes', '#60a5fa', 'rgba(59,130,246,0.14)'];
