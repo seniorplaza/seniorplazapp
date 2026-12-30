@@ -1,4 +1,4 @@
-﻿
+
 
 window._calTargetField = null;
 window._calYear = null;
@@ -36,7 +36,9 @@ function abrirCalendarioAct(targetId) {
         // Top fijo calculado UNA vez al abrir con la altura máxima posible
         // (6 filas o vista de años): al navegar meses solo crece hacia
         // abajo y las flechas no se mueven de coordenada.
-        const alturaMax = 500;
+        const anchoCal = Math.min(360, window.innerWidth - 32);
+        const celda = (anchoCal - 48 - 24) / 7;
+        const alturaMax = Math.round(48 + 56 + 34 + 6 * celda + 4 * 5 + 87);
         const topFijo = Math.max(0, Math.round((window.innerHeight - alturaMax) / 2) - 16);
         innerCal.style.margin = topFijo + 'px 0 0';
         innerCal.style.flexShrink = '0';
@@ -74,7 +76,7 @@ function _calActRender() {
     }
 
     inner.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;position:sticky;top:-24px;z-index:2;background:#0f172a;padding-top:24px;margin-top:-24px;">
             <button onclick="_calActMes(-1)" ${window._calActVistaAnos ? 'disabled' : ''} style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:${window._calActVistaAnos ? 'default' : 'pointer'};opacity:${window._calActVistaAnos ? '0.3' : '1'};display:flex;align-items:center;justify-content:center;">
                 <span class="material-symbols-rounded" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_left</span>
             </button>

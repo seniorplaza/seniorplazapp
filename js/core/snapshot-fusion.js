@@ -545,7 +545,14 @@
 
     // ---------- saldos derivados de operaciones ----------
     function numero(v) {
-        var n = Number(String(v == null ? 0 : v).replace(',', '.'));
+        if (typeof v === 'number') return isFinite(v) ? v : 0;
+        // Saldos guardados como texto es-ES («10.258,74»): quitar el
+        // separador de miles antes de pasar la coma decimal a punto,
+        // si no Number da NaN y el saldo se convertía a cero al fusionar.
+        var s = String(v == null ? 0 : v).trim().replace(/\s/g, '').replace(/€/g, '');
+        if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+        else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+        var n = Number(s);
         return isFinite(n) ? n : 0;
     }
     // Efecto de una operación sobre las cuentas combinadas

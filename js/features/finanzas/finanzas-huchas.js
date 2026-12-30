@@ -450,7 +450,7 @@
         var fuentes = (peor.info.detalle && peor.info.detalle.huchas) || [];
         var botones = fuentes.map(function (x, i) {
             var cantidad = redondear(Math.min(falta, x.importe));
-            return '<button type="button" data-hucha-cubrir="' + i + '" style="width:100%;min-height:44px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;padding:10px 12px;">Retirar ' + fmt(cantidad) + ' de «' + esc(x.hucha.nombre) + '»</button>';
+            return '<button type="button" data-hucha-cubrir="' + i + '" style="width:100%;min-height:44px;border:1.5px solid rgba(56,189,248,0.75);border-radius:12px;background:rgba(14,165,233,0.10);color:#bae6fd;font-size:13px;font-weight:800;cursor:pointer;padding:10px 12px;">Retirar ' + fmt(cantidad) + ' de «' + esc(x.hucha.nombre) + '»</button>';
         }).join('');
         abrirModal(cabeceraModal('Estás tocando una hucha', '') +
             '<div style="background:rgba(239,68,68,0.10);border:1px solid rgba(248,113,113,0.40);border-radius:14px;padding:13px 15px;color:#fecaca;font-size:14px;font-weight:800;line-height:1.55;">' +
@@ -530,7 +530,7 @@
             lineaAhorroProgramado(h, calc) +
             htmlFuentes(h, calc, true) +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;padding-top:10px;">' +
-            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
+            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(56,189,248,0.75);border-radius:12px;background:rgba(14,165,233,0.10);color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
             '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
             '</div></article>';
@@ -645,7 +645,8 @@
         var libre = redondear(totalActivos - apartado);
 
         var resumen = document.getElementById('huchas-resumen');
-        if (resumen) {
+        if (resumen) resumen.style.display = activas.length ? 'grid' : 'none';
+        if (resumen && activas.length) {
             var items = [
                 ['Apartado', fmt(apartado)], ['Falta', fmt(falta)],
                 ['Ritmo / mes', fmt(ritmo)],
@@ -670,15 +671,18 @@
                     '<span>Has apartado ' + fmt(a.importe) + ' de <strong>' + esc(a.nombre) + '</strong>, pero su saldo es ' + fmt(a.activo.valor) + '.</span></div>';
             });
             aviso.innerHTML = htmlAviso;
-            aviso.style.display = htmlAviso ? '' : 'none';
+            aviso.style.display = (htmlAviso && activas.length) ? '' : 'none';
         }
         var lista = document.getElementById('huchas-lista');
         if (lista) {
             lista.innerHTML = activas.length ? activas.map(tarjetaHucha).join('') :
                 '<div style="grid-column:1/-1;text-align:center;padding:28px 18px;color:#94a3b8;background:rgba(15,23,42,0.5);border:1.5px dashed rgba(71,85,105,0.8);border-radius:20px;">' +
                 '<span class="material-symbols-rounded" style="display:block;width:38px;height:38px;font-size:38px;line-height:1;color:#475569;margin:0 auto;">savings</span>' +
-                '<div style="font-size:15px;font-weight:800;color:#e2e8f0;margin-top:8px;">Todavía no tienes huchas</div>' +
-                '<div style="font-size:13px;margin-top:4px;">Crea una para un viaje o una compra y ve mes a mes cuánto te queda.</div></div>';
+                '<div style="font-size:15px;font-weight:800;color:#e2e8f0;margin-top:8px;">' +
+                (archivadas.length ? 'No tienes huchas activas' : 'Todavía no tienes huchas') + '</div>' +
+                '<div style="font-size:13px;margin-top:4px;">' +
+                (archivadas.length ? 'Crea una nueva o mira las archivadas y gastadas de abajo.'
+                    : 'Crea una para un viaje o una compra y ve mes a mes cuánto te queda.') + '</div></div>';
         }
         var wrapArch = document.getElementById('huchas-archivadas-wrap');
         if (wrapArch) {
@@ -720,16 +724,21 @@
         cerrarModal();
         var overlay = document.createElement('div');
         overlay.id = 'hucha-modal-overlay';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:18px 12px;box-sizing:border-box;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:calc(18px + env(safe-area-inset-top,0px)) 12px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overscroll-behavior:contain;';
         overlay.innerHTML = '<div role="dialog" aria-modal="true" style="width:100%;max-width:' + (ancho || 620) +
-            'px;max-height:calc(100dvh - 36px);overflow-y:auto;margin:auto;background:linear-gradient(160deg,#111c33,#0b1220);border:1.5px solid rgba(71,85,105,0.9);border-radius:24px;padding:22px;box-sizing:border-box;box-shadow:0 24px 70px rgba(0,0,0,0.55);">' + html + '</div>';
+            'px;max-height:calc(100dvh - 36px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:auto;background:linear-gradient(160deg,#111c33,#0b1220);border:1.5px solid rgba(71,85,105,0.9);border-radius:24px;padding:22px 22px calc(22px + env(safe-area-inset-bottom,0px));box-sizing:border-box;box-shadow:0 24px 70px rgba(0,0,0,0.55);">' + html + '</div>';
+        overlay.dataset.overflowPrevio = document.body.style.overflow || '';
+        document.body.style.overflow = 'hidden';
         document.body.appendChild(overlay);
         overlay.addEventListener('click', function (e) { if (e.target === overlay) cerrarModal(); });
         return overlay;
     }
     function cerrarModal() {
         var overlay = document.getElementById('hucha-modal-overlay');
-        if (overlay) overlay.remove();
+        if (overlay) {
+            document.body.style.overflow = overlay.dataset.overflowPrevio || '';
+            overlay.remove();
+        }
         cerrarCalendarioHucha();
     }
     function cabeceraModal(titulo, subtitulo) {
@@ -750,7 +759,7 @@
         return '<label style="display:block;font-size:11px;font-weight:800;letter-spacing:0.07em;color:#94a3b8;text-transform:uppercase;margin:0 0 7px;">' + esc(texto) + '</label>';
     }
     function botonPrincipal(id, texto, icono) {
-        return '<button type="button" id="' + id + '" style="flex:1;height:46px;border:none;border-radius:13px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
+        return '<button type="button" id="' + id + '" style="flex:1;height:46px;border:1.5px solid rgba(56,189,248,0.75);border-radius:13px;background:rgba(14,165,233,0.10);color:#e0f2fe;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
             (icono ? '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">' + icono + '</span>' : '') + esc(texto) + '</button>';
     }
     function botonSecundario(id, texto, peligro) {
@@ -765,7 +774,7 @@
         if (panel) return panel;
         panel = document.createElement('div');
         panel.id = 'hucha-cal-panel';
-        panel.style.cssText = 'display:none;position:fixed;z-index:9500;width:min(340px,calc(100vw - 24px));background:linear-gradient(160deg,#17233d,#0b1220);border:1.5px solid rgba(71,85,105,0.95);border-radius:18px;padding:14px;box-sizing:border-box;box-shadow:0 22px 55px rgba(0,0,0,0.6);';
+        panel.style.cssText = 'display:none;position:fixed;z-index:10100;width:min(340px,calc(100vw - 24px));background:linear-gradient(160deg,#17233d,#0b1220);border:1.5px solid rgba(71,85,105,0.95);border-radius:18px;padding:14px;box-sizing:border-box;box-shadow:0 22px 55px rgba(0,0,0,0.6);';
         panel.innerHTML =
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
             '<button type="button" id="hucha-cal-prev" aria-label="Mes anterior" style="width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
@@ -950,8 +959,8 @@
         opciones += '<option value="ultimo"' + (a.dia === 'ultimo' ? ' selected' : '') + '>Último día</option>';
         return '<div style="margin-top:16px;background:rgba(14,165,233,0.07);border:1px solid rgba(14,165,233,0.25);border-radius:16px;padding:14px;">' +
             '<label style="display:flex;align-items:center;gap:11px;cursor:pointer;">' +
-            '<input id="hucha-ahorro-activo" type="checkbox"' + (a.activo ? ' checked' : '') +
-            ' style="width:22px;height:22px;accent-color:#0ea5e9;flex-shrink:0;">' +
+            '<input id="hucha-ahorro-activo" class="hucha-check" type="checkbox"' + (a.activo ? ' checked' : '') +
+            ' style="flex-shrink:0;">' +
             '<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:900;color:#f8fafc;">Ahorro programado</span>' +
             '<span style="display:block;font-size:12px;color:#94a3b8;">Aparta el plan mensual solo, sin tocar el saldo del banco</span></span>' +
             '<span style="font-size:12px;font-weight:900;color:' + (a.activo ? '#34d399' : '#94a3b8') + ';">' +
@@ -977,8 +986,8 @@
                 var activo = f.tipo === t[0];
                 return '<button type="button" data-hucha-tipo="' + t[0] + '" style="height:44px;border-radius:12px;border:1.5px solid ' +
                     (activo ? 'rgba(56,189,248,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
-                    (activo ? 'linear-gradient(135deg,#1d4ed8,#0ea5e9)' : 'transparent') +
-                    ';color:#fff;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
+                    (activo ? 'rgba(14,165,233,0.14)' : 'transparent') +
+                    ';color:' + (activo ? '#bae6fd' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
                     '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">' + t[2] + '</span>' + t[1] + '</button>';
             }).join('') + '</div>' +
             '<div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;">' +
@@ -1292,8 +1301,8 @@
                 var activo = detallePestana === p[0];
                 return '<button type="button" data-hucha-pestana="' + p[0] + '" style="height:44px;border-radius:12px;border:1.5px solid ' +
                     (activo ? 'rgba(56,189,248,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
-                    (activo ? 'linear-gradient(135deg,#1d4ed8,#0ea5e9)' : 'transparent') +
-                    ';color:#fff;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
+                    (activo ? 'rgba(14,165,233,0.14)' : 'transparent') +
+                    ';color:' + (activo ? '#bae6fd' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
                     '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">' + p[2] + '</span>' + p[1] + '</button>';
             }).join('') + '</div>';
         var cabecera = '<div style="display:flex;align-items:flex-start;gap:13px;margin-bottom:18px;">' + iconoHucha(h, 25) +

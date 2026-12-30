@@ -1,4 +1,4 @@
-﻿    // Arranque siempre arriba del todo (2026-12-12): sin esto el WebView
+    // Arranque siempre arriba del todo (2026-12-12): sin esto el WebView
     // de la APK restauraba la posicion anterior y abria a mitad de seccion.
     try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
     window.addEventListener('load', function () { window.scrollTo(0, 0); });
@@ -529,3 +529,19 @@
             }, { passive: true });
         })();
     
+
+    // Altura real de la cabecera móvil para el scroll (2026-12-30):
+    // main se separa con esta variable y no con 93px a ojo.
+    (function _medirCabeceraMovil() {
+        function medir() {
+            var h = document.getElementById('mobileHeader');
+            if (h && h.offsetHeight > 0) {
+                document.documentElement.style.setProperty('--cabecera-movil-h', h.offsetHeight + 'px');
+            }
+        }
+        document.addEventListener('DOMContentLoaded', medir);
+        window.addEventListener('load', medir);
+        window.addEventListener('resize', medir);
+        window.addEventListener('orientationchange', function () { setTimeout(medir, 60); });
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir).catch(function () {});
+    })();
