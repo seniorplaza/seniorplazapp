@@ -5595,11 +5595,15 @@
            inferior ni el de la cabecera fija. --cabecera-movil-h la
            mide JS con la altura real de #mobileHeader. */
         @media (max-width: 768px) {
+            #main-app { padding-bottom: 0 !important; }
             main {
-                margin-top: calc(var(--cabecera-movil-h, 93px) + 16px) !important;
-                padding: 0 16px calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+                margin-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px) !important;
+                padding: 0 16px calc(104px + env(safe-area-inset-bottom, 0px)) !important;
             }
-            html { scroll-padding-top: calc(var(--cabecera-movil-h, 93px) + 16px); }
+            #main-app:has(#finanzas-cartera.active) main {
+                padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            html { scroll-padding-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px); }
         }
 
         /* Checkbox Huchas: contorno con tic, sin relleno sólido */

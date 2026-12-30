@@ -1038,9 +1038,17 @@
         var a = f.ahorro;
         var opciones = '';
         for (var i = 1; i <= 28; i++) {
-            opciones += '<option value="' + i + '"' + (String(a.dia) === String(i) ? ' selected' : '') + '>Día ' + i + '</option>';
+            var sel = String(a.dia) === String(i);
+            opciones += '<button type="button" data-hucha-dia="' + i + '" aria-pressed="' + sel + '" style="height:40px;border-radius:10px;border:1.5px solid ' +
+                (sel ? 'rgba(56,189,248,0.95)' : 'rgba(71,85,105,0.95)') + ';background:' +
+                (sel ? 'rgba(14,165,233,0.16)' : 'rgba(15,23,42,0.55)') + ';color:' +
+                (sel ? '#bae6fd' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;">' + i + '</button>';
         }
-        opciones += '<option value="ultimo"' + (a.dia === 'ultimo' ? ' selected' : '') + '>Último día</option>';
+        var selUltimo = a.dia === 'ultimo';
+        opciones += '<button type="button" data-hucha-dia="ultimo" aria-pressed="' + selUltimo + '" style="grid-column:1 / -1;height:40px;border-radius:10px;border:1.5px solid ' +
+            (selUltimo ? 'rgba(56,189,248,0.95)' : 'rgba(71,85,105,0.95)') + ';background:' +
+            (selUltimo ? 'rgba(14,165,233,0.16)' : 'rgba(15,23,42,0.55)') + ';color:' +
+            (selUltimo ? '#bae6fd' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;">Último día</button>';
         return '<div style="margin-top:16px;background:rgba(14,165,233,0.07);border:1px solid rgba(14,165,233,0.25);border-radius:16px;padding:14px;">' +
             '<label style="display:flex;align-items:center;gap:11px;cursor:pointer;">' +
             '<input id="hucha-ahorro-activo" class="hucha-check" type="checkbox"' + (a.activo ? ' checked' : '') +
@@ -1051,8 +1059,11 @@
             (a.activo ? 'Activo' : 'Pausado') + '</span></label>' +
             '<div id="hucha-ahorro-detalle" style="display:' + (a.activo ? 'block' : 'none') + ';">' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
-            '<div style="min-width:0;">' + etiqueta('Día del mes') +
-            '<select id="hucha-ahorro-dia" style="' + estiloInput() + '">' + opciones + '</select></div>' +
+            '<div style="min-width:0;position:relative;">' + etiqueta('Día del mes') +
+            '<button type="button" id="hucha-ahorro-dia-btn" aria-haspopup="true" aria-expanded="false" style="' + estiloInput() + 'display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;">' +
+            '<span>' + (a.dia === 'ultimo' ? 'Último día' : 'Día ' + esc(a.dia)) + '</span>' +
+            '<span class="material-symbols-rounded" style="font-size:20px;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">expand_more</span></button>' +
+            '<div id="hucha-ahorro-dia-panel" style="display:none;margin-top:8px;background:rgba(2,6,23,0.96);border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:10px;grid-template-columns:repeat(7,1fr);gap:6px;">' + opciones + '</div></div>' +
             '<div style="min-width:0;">' + etiqueta('Próximo apartado') +
             '<div style="height:46px;display:flex;align-items:center;font-size:14px;font-weight:900;color:#7dd3fc;">' +
             esc(fmtFecha(proximaFechaFormulario(f))) + ' · ' + esc(fmt(numero(f.planMensual))) + '</div></div></div>' +
@@ -1123,8 +1134,7 @@
         f.nota = document.getElementById('hucha-nota').value.trim();
         var chk = document.getElementById('hucha-ahorro-activo');
         if (chk) f.ahorro.activo = chk.checked;
-        var selDia = document.getElementById('hucha-ahorro-dia');
-        if (selDia) f.ahorro.dia = selDia.value === 'ultimo' ? 'ultimo' : Number(selDia.value);
+        // El día vive en formHucha; el selector propio lo actualiza al tocar.
     }
     function conectarFormularioHucha() {
         var f = formHucha;
@@ -1173,10 +1183,43 @@
         if (chkAhorro) chkAhorro.addEventListener('change', function () {
             leerFormularioHucha(); pintarFormularioHucha();
         });
-        var selDia = document.getElementById('hucha-ahorro-dia');
-        if (selDia) selDia.addEventListener('change', function () {
-            leerFormularioHucha(); pintarFormularioHucha();
-        });
+        var diaBtn = document.getElementById('hucha-ahorro-dia-btn');
+        var diaPanel = document.getElementById('hucha-ahorro-dia-panel');
+        if (root._huchaDiaFuera) {
+            document.removeEventListener('click', root._huchaDiaFuera, true);
+            root._huchaDiaFuera = null;
+        }
+        if (diaBtn && diaPanel) {
+            diaBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var abierto = diaPanel.style.display === 'grid';
+                diaPanel.style.display = abierto ? 'none' : 'grid';
+                diaBtn.setAttribute('aria-expanded', abierto ? 'false' : 'true');
+            });
+            diaPanel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+            diaPanel.querySelectorAll('[data-hucha-dia]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    leerFormularioHucha();
+                    var v = btn.getAttribute('data-hucha-dia');
+                    f.ahorro.dia = v === 'ultimo' ? 'ultimo' : Number(v);
+                    pintarFormularioHucha();
+                });
+            });
+            root._huchaDiaFuera = function (ev) {
+                var panel = document.getElementById('hucha-ahorro-dia-panel');
+                var boton = document.getElementById('hucha-ahorro-dia-btn');
+                if (!panel || !boton) {
+                    document.removeEventListener('click', root._huchaDiaFuera, true);
+                    root._huchaDiaFuera = null;
+                    return;
+                }
+                if (!panel.contains(ev.target) && !boton.contains(ev.target)) {
+                    panel.style.display = 'none';
+                    boton.setAttribute('aria-expanded', 'false');
+                }
+            };
+            document.addEventListener('click', root._huchaDiaFuera, true);
+        }
         var ahorroBtn = document.getElementById('hucha-ahorro-activo-btn');
         if (ahorroBtn) ahorroBtn.addEventListener('click', function () {
             leerFormularioHucha();

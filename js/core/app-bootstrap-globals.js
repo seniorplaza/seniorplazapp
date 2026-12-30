@@ -539,9 +539,29 @@
                 document.documentElement.style.setProperty('--cabecera-movil-h', h.offsetHeight + 'px');
             }
         }
-        document.addEventListener('DOMContentLoaded', medir);
-        window.addEventListener('load', medir);
+        function medirPronto() {
+            medir();
+            if (window.requestAnimationFrame) requestAnimationFrame(medir);
+            setTimeout(medir, 60);
+            setTimeout(medir, 250);
+        }
+        document.addEventListener('DOMContentLoaded', medirPronto);
+        window.addEventListener('load', medirPronto);
         window.addEventListener('resize', medir);
         window.addEventListener('orientationchange', function () { setTimeout(medir, 60); });
+        document.addEventListener('seniorplazapp:sesion-confirmada', medirPronto);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) medirPronto();
+        });
+        if (window.ResizeObserver) {
+            var observador = new ResizeObserver(medir);
+            var cabecera = document.getElementById('mobileHeader');
+            if (cabecera) observador.observe(cabecera);
+            else document.addEventListener('DOMContentLoaded', function () {
+                var h = document.getElementById('mobileHeader');
+                if (h) observador.observe(h);
+                medirPronto();
+            });
+        }
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir).catch(function () {});
     })();
