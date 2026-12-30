@@ -1020,11 +1020,11 @@
             '<input id="hucha-nombre" type="text" value="' + esc(f.nombre) + '" placeholder="Ej. Viaje a Japón" style="' + estiloInput() + '"></div></div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
             '<div style="min-width:0;">' + etiqueta('Objetivo') +
-            '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-objetivo" class="importe-grande" type="text" inputmode="decimal" value="' +
+            '<div class="hucha-importe-box"><input id="hucha-objetivo" class="importe-grande" type="text" inputmode="decimal" value="' +
             (f.objetivo ? esc(String(f.objetivo).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="min-width:0;">' + etiqueta(editando ? 'Ya apartado' : 'Ya apartado (opcional)') +
-            '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-inicial" class="importe-grande" type="text" inputmode="decimal" ' +
+            '<div class="hucha-importe-box"><input id="hucha-inicial" class="importe-grande" type="text" inputmode="decimal" ' +
             (editando ? 'readonly ' : '') + 'value="' + (f.inicial ? esc(String(f.inicial).replace('.', ',')) : '') +
             '" placeholder="0,00" style="flex:1;min-width:0;' + (editando ? 'opacity:0.65;' : '') + '">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div></div>' +
@@ -1033,7 +1033,7 @@
             htmlSelectorActivo(f.fuenteInicial, '¿De qué activo sale lo ya apartado?') + '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
             '<div style="min-width:0;">' + etiqueta('Plan mensual') +
-            '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-plan" class="importe-grande" type="text" inputmode="decimal" value="' +
+            '<div class="hucha-importe-box"><input id="hucha-plan" class="importe-grande" type="text" inputmode="decimal" value="' +
             (f.planMensual ? esc(String(f.planMensual).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="min-width:0;">' + etiqueta('Fecha objetivo (opcional)') + botonFecha('hucha-fecha-objetivo-btn', f.fechaObjetivo, 'Sin fecha') +
@@ -1503,7 +1503,7 @@
             ? '¿De qué activo se libera?' : '¿De qué activo sale?';
         var html = cabeceraModal(titulo, '«' + h.nombre + '»') +
             '<div>' + etiqueta('Importe') +
-            '<div style="display:flex;align-items:center;gap:7px;"><input id="hucha-mov-importe" class="importe-grande" type="text" inputmode="decimal" value="' +
+            '<div class="hucha-importe-box"><input id="hucha-mov-importe" class="importe-grande" type="text" inputmode="decimal" value="' +
             (f.importe ? esc(String(f.importe).replace('.', ',')) : '') +
             '" placeholder="0,00" style="width:100%;flex:1;min-width:0;"><span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="margin-top:15px;">' + htmlSelectorActivo(f.fuente, pregunta) + '</div>' +
@@ -1684,10 +1684,10 @@
         return '<div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.30);border-radius:14px;padding:12px 14px;color:#fde68a;font-size:13px;line-height:1.45;margin-bottom:16px;">' +
             '<strong>Solo simulador</strong> · sin comisiones ni TAE</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
-            '<div style="min-width:0;">' + etiqueta('Precio') + '<div style="display:flex;align-items:center;gap:7px;">' +
+            '<div style="min-width:0;">' + etiqueta('Precio') + '<div class="hucha-importe-box">' +
             '<input id="hucha-fin-precio" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.precio).replace('.', ',')) + '" style="width:100%;flex:1;min-width:0;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
-            '<div style="min-width:0;">' + etiqueta('Entrada / ya apartado') + '<div style="display:flex;align-items:center;gap:7px;">' +
+            '<div style="min-width:0;">' + etiqueta('Entrada / ya apartado') + '<div class="hucha-importe-box">' +
             '<input id="hucha-fin-entrada" class="importe-grande" type="text" inputmode="decimal" value="' + esc(String(f.entrada).replace('.', ',')) + '" style="width:100%;flex:1;min-width:0;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div></div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
