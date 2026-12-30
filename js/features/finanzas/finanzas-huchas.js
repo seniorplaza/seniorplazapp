@@ -254,6 +254,7 @@
     var detalleId = null;
     var detallePestana = 'ahorrar';
     var mostrarArchivadas = false;
+    var mostrarGastadas = false;
     var formHucha = null;
     var formMovimiento = null;
     var financiacion = null;
@@ -625,7 +626,8 @@
         var d = datos();
         var listaActivos = activos();
         var activas = d.huchas.filter(function (h) { return h.estado !== 'archivada' && h.estado !== 'gastada'; });
-        var archivadas = d.huchas.filter(function (h) { return h.estado === 'archivada' || h.estado === 'gastada'; });
+        var archivadas = d.huchas.filter(function (h) { return h.estado === 'archivada'; });
+        var gastadas = d.huchas.filter(function (h) { return h.estado === 'gastada'; });
         var calcs = {};
         d.huchas.forEach(function (h) { calcs[h.id] = calcularHucha(h, d.huchaMovimientos); });
         var apartado = redondear(d.huchas.filter(function (h) { return h.estado !== 'gastada'; })
@@ -679,23 +681,42 @@
                 '<div style="grid-column:1/-1;text-align:center;padding:28px 18px;color:#94a3b8;background:rgba(15,23,42,0.5);border:1.5px dashed rgba(71,85,105,0.8);border-radius:20px;">' +
                 '<span class="material-symbols-rounded" style="display:block;width:38px;height:38px;font-size:38px;line-height:1;color:#475569;margin:0 auto;">savings</span>' +
                 '<div style="font-size:15px;font-weight:800;color:#e2e8f0;margin-top:8px;">' +
-                (archivadas.length ? 'No tienes huchas activas' : 'Todavía no tienes huchas') + '</div>' +
+                ((archivadas.length || gastadas.length) ? 'No tienes huchas activas' : 'Todavía no tienes huchas') + '</div>' +
                 '<div style="font-size:13px;margin-top:4px;">' +
-                (archivadas.length ? 'Crea una nueva o mira las archivadas y gastadas de abajo.'
+                ((archivadas.length || gastadas.length) ? 'Crea una nueva o mira las archivadas de arriba.'
                     : 'Crea una para un viaje o una compra y ve mes a mes cuánto te queda.') + '</div></div>';
         }
-        var wrapArch = document.getElementById('huchas-archivadas-wrap');
-        if (wrapArch) {
-            wrapArch.style.display = archivadas.length ? '' : 'none';
-            wrapArch.innerHTML = archivadas.length ?
-                '<button type="button" id="huchas-toggle-archivadas" style="width:100%;height:42px;border:1.5px solid rgba(71,85,105,0.85);border-radius:12px;background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
+        var badgeHuchas = document.getElementById('badge-huchas');
+        if (badgeHuchas) badgeHuchas.textContent = activas.length;
+        var badgeArch = document.getElementById('huchas-archivadas-badge');
+        if (badgeArch) {
+            badgeArch.textContent = archivadas.length;
+            badgeArch.style.display = archivadas.length ? '' : 'none';
+        }
+        var btnArch = document.getElementById('huchas-archivadas-btn');
+        if (btnArch) btnArch.onclick = function () {
+            mostrarArchivadas = !mostrarArchivadas; renderHuchas();
+        };
+        var listaArch = document.getElementById('huchas-archivadas-lista');
+        if (listaArch) {
+            var verArch = mostrarArchivadas && archivadas.length;
+            listaArch.style.display = verArch ? '' : 'none';
+            listaArch.innerHTML = verArch ?
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;">' +
+                archivadas.map(tarjetaHucha).join('') + '</div>' : '';
+        }
+        var wrapGast = document.getElementById('huchas-gastadas-wrap');
+        if (wrapGast) {
+            wrapGast.style.display = gastadas.length ? '' : 'none';
+            wrapGast.innerHTML = gastadas.length ?
+                '<button type="button" id="huchas-toggle-gastadas" style="width:100%;height:42px;border:1.5px solid rgba(71,85,105,0.85);border-radius:12px;background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
                 '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">inventory_2</span>' +
-                (mostrarArchivadas ? 'Ocultar archivadas' : 'Archivadas y gastadas (' + archivadas.length + ')') + '</button>' +
-                (mostrarArchivadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;">' +
-                    archivadas.map(tarjetaHucha).join('') + '</div>' : '') : '';
-            var toggle = document.getElementById('huchas-toggle-archivadas');
-            if (toggle) toggle.addEventListener('click', function () {
-                mostrarArchivadas = !mostrarArchivadas; renderHuchas();
+                (mostrarGastadas ? 'Ocultar gastadas' : 'Gastadas (' + gastadas.length + ')') + '</button>' +
+                (mostrarGastadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;">' +
+                    gastadas.map(tarjetaHucha).join('') + '</div>' : '') : '';
+            var toggleGast = document.getElementById('huchas-toggle-gastadas');
+            if (toggleGast) toggleGast.addEventListener('click', function () {
+                mostrarGastadas = !mostrarGastadas; renderHuchas();
             });
         }
         panel.querySelectorAll('[data-hucha-card]').forEach(function (card) {
