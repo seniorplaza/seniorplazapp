@@ -103,28 +103,18 @@
             necesarioMes = 0;
         }
 
-        var esperado = redondear(inicial + plan * mesesCompletos(inicio, hoy));
-        var diferencia = redondear(ahorrado - esperado);
         var estado;
         if (hucha.estado === 'archivada') estado = 'archivada';
         else if (hucha.estado === 'gastada') estado = 'gastada';
         else if (objetivo > 0 && ahorrado >= objetivo) estado = 'completada';
-        else if (!fechaObjetivo) estado = 'sin-fecha';
-        else if (plan <= 0) estado = 'sin-plan';
-        else {
-            var tolerancia = Math.max(1, plan * 0.05);
-            if (diferencia > tolerancia) estado = 'adelantada';
-            else if (diferencia < -tolerancia) estado = 'atrasada';
-            else estado = 'en-ritmo';
-        }
+        else estado = 'activa';
         return {
             movimientos: movs, ahorrado: ahorrado, inicial: inicial,
             objetivo: objetivo, falta: falta, sobra: sobra,
             progreso: progreso, progresoBarra: Math.max(0, Math.min(100, progreso)),
             plan: plan, ritmoReal: ritmoReal, ritmoFecha: ritmoFecha,
             mesesRestantes: mesesRestantes, fechaEstimada: fechaEstimada,
-            necesarioMes: necesarioMes, esperado: esperado,
-            diferencia: diferencia, estado: estado, inicio: fechaISO(inicio)
+            necesarioMes: necesarioMes, estado: estado, inicio: fechaISO(inicio)
         };
     }
 
@@ -280,22 +270,15 @@
         return '<div style="width:48px;height:48px;border-radius:14px;background:' + bg +
             ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + dentro + '</div>';
     }
-    function etiquetaEstado(estado) {
-        return {
-            'adelantada': ['Adelantada', '#34d399', 'rgba(16,185,129,0.14)'],
-            'en-ritmo': ['En ritmo', '#60a5fa', 'rgba(59,130,246,0.14)'],
-            'atrasada': ['Atrasada', '#fb923c', 'rgba(249,115,22,0.14)'],
-            'completada': ['Completada', '#34d399', 'rgba(16,185,129,0.18)'],
-            'sin-fecha': ['Sin fecha', '#94a3b8', 'rgba(100,116,139,0.16)'],
-            'sin-plan': ['Sin plan mensual', '#94a3b8', 'rgba(100,116,139,0.16)'],
-            'archivada': ['Archivada', '#94a3b8', 'rgba(100,116,139,0.16)'],
-            'gastada': ['Gastada', '#94a3b8', 'rgba(100,116,139,0.16)']
-        }[estado] || ['Sin fecha', '#94a3b8', 'rgba(100,116,139,0.16)'];
-    }
-    function chipEstado(estado) {
-        var e = etiquetaEstado(estado);
+    function chipPlan(calc) {
+        var e;
+        if (calc.estado === 'completada') e = ['Completada', '#34d399', 'rgba(16,185,129,0.18)'];
+        else if (calc.estado === 'archivada') e = ['Archivada', '#94a3b8', 'rgba(100,116,139,0.16)'];
+        else if (calc.estado === 'gastada') e = ['Gastada', '#94a3b8', 'rgba(100,116,139,0.16)'];
+        else if (calc.plan > 0) e = [fmt(calc.plan) + '/mes', '#60a5fa', 'rgba(59,130,246,0.14)'];
+        else e = ['Sin plan mensual', '#94a3b8', 'rgba(100,116,139,0.16)'];
         return '<span style="font-size:11px;font-weight:800;color:' + e[1] + ';background:' + e[2] +
-            ';border-radius:999px;padding:4px 9px;white-space:nowrap;">' + e[0] + '</span>';
+            ';border-radius:999px;padding:4px 9px;white-space:nowrap;">' + esc(e[0]) + '</span>';
     }
     function asignadoPorActivo(listaActivos) {
         var d = datos(), mapa = {};
@@ -348,7 +331,7 @@
             '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
-            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipEstado(calc.estado) + '</div>' +
+            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) + '</div>' +
             '<div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">' +
             '<div style="font-size:22px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
             '<div style="font-size:13px;font-weight:800;color:' + color + ';">' +
@@ -918,7 +901,7 @@
         var cabecera = '<div style="display:flex;align-items:flex-start;gap:13px;margin-bottom:18px;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:13px;color:#94a3b8;margin-top:3px;">' + esc(h.nota || (h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo')) +
-            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipEstado(calc.estado) +
+            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) +
             '<button type="button" id="hucha-modal-cerrar" aria-label="Cerrar" style="width:38px;height:38px;border-radius:12px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
             '<span class="material-symbols-rounded" style="font-size:21px;display:block;width:21px;height:21px;line-height:1;flex-shrink:0;text-align:center;">close</span></button></div>';
         var contenido = detallePestana === 'financiar'
@@ -940,8 +923,7 @@
             ['Falta', calc.sobra > 0 ? 'Sobran ' + fmt(calc.sobra) : fmt(calc.falta)],
             ['Plan', fmt(calc.plan) + '/mes'], ['Ritmo real', fmt(calc.ritmoReal) + '/mes'],
             ['Fecha estimada', calc.fechaEstimada ? fmtFecha(calc.fechaEstimada) : 'Sin plan mensual'],
-            ['Necesario', calc.necesarioMes == null ? 'Sin fecha' : fmt(calc.necesarioMes) + '/mes'],
-            ['Diferencia plan', calc.plan > 0 ? (calc.diferencia > 0 ? '+' : '') + fmt(calc.diferencia) : 'Sin plan']
+            ['Necesario', calc.necesarioMes == null ? 'Sin fecha' : fmt(calc.necesarioMes) + '/mes']
         ];
         return '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">' +
             '<div style="font-size:28px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
