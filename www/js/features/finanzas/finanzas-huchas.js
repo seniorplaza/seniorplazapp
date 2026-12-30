@@ -372,9 +372,12 @@
         return '<span style="font-size:11px;font-weight:800;color:' + e[1] + ';background:' + e[2] +
             ';border-radius:999px;padding:4px 9px;white-space:nowrap;">' + esc(e[0]) + '</span>';
     }
+    function esHuchaActiva(h) {
+        return h.estado !== 'archivada' && h.estado !== 'gastada';
+    }
     function asignadoPorActivo(listaActivos) {
         var d = datos(), mapa = {};
-        d.huchas.filter(function (h) { return h.estado !== 'gastada'; }).forEach(function (h) {
+        d.huchas.filter(esHuchaActiva).forEach(function (h) {
             var calc = calcularHucha(h, d.huchaMovimientos);
             desgloseFuentes(calc.movimientos, calc.ahorrado).forEach(function (f) {
                 var activo = resolverActivo(f, listaActivos);
@@ -670,12 +673,12 @@
         var panel = document.getElementById('huchas-panel');
         var d = datos();
         var listaActivos = activos();
-        var activas = d.huchas.filter(function (h) { return h.estado !== 'archivada' && h.estado !== 'gastada'; });
+        var activas = d.huchas.filter(esHuchaActiva);
         var archivadas = d.huchas.filter(function (h) { return h.estado === 'archivada'; });
         var gastadas = d.huchas.filter(function (h) { return h.estado === 'gastada'; });
         var calcs = {};
         d.huchas.forEach(function (h) { calcs[h.id] = calcularHucha(h, d.huchaMovimientos); });
-        var apartado = redondear(d.huchas.filter(function (h) { return h.estado !== 'gastada'; })
+        var apartado = redondear(activas
             .reduce(function (s, h) { return s + calcs[h.id].ahorrado; }, 0));
         var falta = redondear(activas.reduce(function (s, h) { return s + calcs[h.id].falta; }, 0));
         var ritmo = redondear(activas.reduce(function (s, h) { return s + calcs[h.id].plan; }, 0));
@@ -1439,7 +1442,9 @@
             '<button type="button" id="hucha-detalle-editar" style="height:42px;border:1.5px solid rgba(71,85,105,0.95);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Editar</button>' +
             (h.estado === 'activa'
                 ? '<button type="button" id="hucha-detalle-archivar" style="height:42px;border:1.5px solid rgba(71,85,105,0.95);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Archivar</button>' +
-                  '<button type="button" id="hucha-detalle-gastada" style="height:42px;border:1.5px solid rgba(71,85,105,0.95);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Marcar gastada</button>'
+                  (calc.objetivo > 0 && calc.ahorrado >= calc.objetivo
+                      ? '<button type="button" id="hucha-detalle-gastada" style="height:42px;border:1.5px solid rgba(71,85,105,0.95);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Marcar gastado</button>'
+                      : '')
                 : '<button type="button" id="hucha-detalle-restaurar" style="height:42px;border:1.5px solid rgba(56,189,248,0.8);border-radius:12px;background:transparent;color:#bae6fd;font-size:13px;font-weight:800;cursor:pointer;">Reactivar</button>') +
             '<button type="button" id="hucha-detalle-borrar" style="height:42px;border:1.5px solid rgba(248,113,113,0.6);border-radius:12px;background:transparent;color:#fca5a5;font-size:13px;font-weight:800;cursor:pointer;">Borrar</button></div>';
     }
@@ -1474,12 +1479,20 @@
         });
     }
     function cambiarEstadoHucha(h, estado) {
+        if (estado === 'gastada') {
+            var calc = calcularHucha(h, datos().huchaMovimientos);
+            if (!(calc.objetivo > 0 && calc.ahorrado >= calc.objetivo)) {
+                toast('savings', '#f59e0b', 'Solo puedes marcar gastado al llegar a la meta');
+                return false;
+            }
+        }
         h.estado = estado;
         h.archivadaEn = estado === 'activa' ? null : Date.now();
         h.updatedAt = Date.now();
         guardar(); renderHuchas(); pintarDetalleHucha();
         toast('inventory_2', '#38bdf8', estado === 'activa' ? 'Hucha reactivada' :
-            estado === 'gastada' ? 'Marcada como gastada · historial conservado' : 'Hucha archivada');
+            estado === 'gastada' ? 'Marcado como gastado · historial conservado' : 'Hucha archivada');
+        return true;
     }
     function confirmarBorrarHucha(h) {
         var calc = calcularHucha(h, datos().huchaMovimientos);
