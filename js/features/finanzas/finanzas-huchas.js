@@ -508,7 +508,7 @@
             (calc.fechaEstimada ? 'Llegas el ' + fmtFecha(calc.fechaEstimada) + ' aprox.' : 'Sin plan mensual');
         var necesario = calc.necesarioMes != null && calc.falta > 0
             ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' : '';
-        return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:16px;cursor:pointer;min-width:0;">' +
+        return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:16px;cursor:pointer;min-width:0;height:auto;align-self:start;">' +
             '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
@@ -531,7 +531,7 @@
                     : '')) + '</div>' +
             lineaAhorroProgramado(h, calc) +
             htmlFuentes(h, calc, true) +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;padding-top:10px;">' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;padding-top:10px;">' +
             '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(56,189,248,0.75);border-radius:12px;background:rgba(14,165,233,0.10);color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
             '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
@@ -762,7 +762,7 @@
                 '<button type="button" id="huchas-toggle-gastadas" style="width:100%;height:42px;border:1.5px solid rgba(71,85,105,0.85);border-radius:12px;background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
                 '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">inventory_2</span>' +
                 (mostrarGastadas ? 'Ocultar gastadas' : 'Gastadas (' + gastadas.length + ')') + '</button>' +
-                (mostrarGastadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;">' +
+                (mostrarGastadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;align-items:start;">' +
                     gastadas.map(tarjetaHucha).join('') + '</div>' : '') : '';
             var toggleGast = document.getElementById('huchas-toggle-gastadas');
             if (toggleGast) toggleGast.addEventListener('click', function () {
