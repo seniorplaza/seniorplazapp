@@ -5586,6 +5586,51 @@
             .est-cat-desktop   { display: grid !important; }
         }
 
+        /* Estadísticas móvil/APK: desglose R/P compacto (PC intacto) */
+        @media (max-width: 767px) {
+            #est-sw-gastos, #est-sw-ingresos {
+                padding: 16px 14px !important;
+                min-width: 0;
+                box-sizing: border-box;
+            }
+            #est-sw-gastos-val, #est-sw-ingresos-val {
+                font-size: clamp(18px, 5.5vw, 22px) !important;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            .est-rp-desglose {
+                margin-top: 10px !important;
+                border-top: 1px solid rgba(255,255,255,0.10);
+                padding-top: 8px;
+                font-size: 12px !important;
+            }
+            #est-flujo-desglose { max-width: 210px; }
+            #est-flujo-neto { white-space: nowrap; font-variant-numeric: tabular-nums; }
+            .est-rp-fila {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 12px;
+                color: #94a3b8;
+                font-size: 12px;
+                font-weight: 700;
+                line-height: 1.55;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            .est-rp-fila strong, .est-rp-barra strong {
+                color: #fff;
+                font-weight: 900;
+            }
+            .est-cat-importe { white-space: nowrap; font-variant-numeric: tabular-nums; }
+            .est-cat-meta { flex-wrap: wrap; row-gap: 2px; }
+            .est-cat-contador { margin-left: auto; white-space: nowrap; }
+            .est-rp-barra {
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+
         #buscadorIconos { padding-left: 44px !important; }
 
     

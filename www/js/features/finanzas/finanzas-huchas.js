@@ -362,6 +362,29 @@
             Math.round(px * 0.3) + 'px;background:' + bg +
             ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + dentro + '</div>';
     }
+    // Tag de porcentaje: gris al 0 % y luego el mismo gradiente de la
+    // barra (rojo → naranja/amarillo → verde final), con fondo
+    // translúcido, borde y texto del mismo color.
+    function tagPorcentaje(calc) {
+        var p = Math.max(0, Math.min(100, Number(calc.progreso) || 0));
+        var texto, fondo, borde;
+        if (p <= 0) {
+            texto = '#94a3b8'; fondo = 'rgba(100,116,139,0.16)'; borde = 'rgba(100,116,139,0.55)';
+        } else if (p >= 100) {
+            texto = '#34d399'; fondo = 'rgba(16,185,129,0.18)'; borde = 'rgba(52,211,153,0.55)';
+        } else {
+            var t = p / 100;
+            var hsl = (158.11 * t).toFixed(2) + ',' + (85 - 20.63 * t).toFixed(2) + '%,' +
+                (55 - 3.43 * t).toFixed(2) + '%';
+            texto = 'hsl(' + hsl + ')';
+            fondo = 'hsla(' + hsl + ',0.16)';
+            borde = 'hsla(' + hsl + ',0.55)';
+        }
+        return '<span style="font-size:12px;font-weight:900;color:' + texto + ';background:' + fondo +
+            ';border:1px solid ' + borde + ';border-radius:999px;padding:4px 10px;white-space:nowrap;' +
+            'font-variant-numeric:tabular-nums;">' +
+            redondear(calc.progreso).toLocaleString('es-ES') + ' %</span>';
+    }
     function chipPlan(calc) {
         var e;
         if (calc.estado === 'completada') e = ['Completado', '#34d399', 'rgba(16,185,129,0.18)'];
@@ -526,10 +549,9 @@
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
             '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
             (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) + '</div>' +
-            '<div><div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">' +
+            '<div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
             '<div style="font-size:22px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
-            '<div style="font-size:13px;font-weight:800;color:' + color + ';">' +
-            redondear(calc.progreso).toLocaleString('es-ES') + ' %</div></div>' +
+            tagPorcentaje(calc) + '</div>' +
             '<div style="font-size:13px;color:#94a3b8;">de ' + fmt(calc.objetivo) + ' · ' +
             (calc.sobra > 0 ? 'Sobran ' + fmt(calc.sobra) : 'Faltan ' + fmt(calc.falta)) + '</div>' +
             '<div style="height:10px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;margin-top:9px;">' +
@@ -1459,9 +1481,9 @@
             ['Fecha estimada', calc.fechaEstimada ? fmtFecha(calc.fechaEstimada) : 'Sin plan mensual'],
             ['Necesario', calc.necesarioMes == null ? 'Sin fecha' : fmt(calc.necesarioMes) + '/mes']
         ];
-        return '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">' +
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
             '<div style="font-size:28px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
-            '<div style="font-size:16px;font-weight:900;color:#38bdf8;">' + redondear(calc.progreso).toLocaleString('es-ES') + ' %</div></div>' +
+            tagPorcentaje(calc) + '</div>' +
             '<div style="height:12px;border-radius:999px;background:rgba(51,65,85,0.8);overflow:hidden;margin-top:10px;">' +
             '<div style="height:100%;width:' + calc.progresoBarra + '%;border-radius:999px;background:' +
             colorProgreso(calc.progresoBarra) + ';"></div></div>' +
