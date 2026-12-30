@@ -997,6 +997,7 @@
         }
 
         function cerrarModalIconos() {
+            window._huchaIconPickerCallback = null;
             document.getElementById('modalIconos').style.display = 'none';
             cerrarColorPickerPersonalizado();
             iconoTemporal = null;
@@ -1758,6 +1759,21 @@
             if (!iconoTemporal) {
                 const preview = document.getElementById('iconoPreview');
                 if (preview && preview.textContent.trim()) iconoTemporal = preview.textContent.trim();
+            }
+            if (window._huchaIconPickerCallback) {
+                const _cbHucha = window._huchaIconPickerCallback;
+                window._huchaIconPickerCallback = null;
+                if (tipoSeleccionado === 'icono' && iconoTemporal) {
+                    _cbHucha({
+                        icon: iconoTemporal,
+                        color: bgColorTemporal,
+                        iconColor: colorTemporal,
+                        bgGradient: _normalizarDegradado(bgGradientTemporal),
+                        svgData: _svgDataTemporal || null
+                    });
+                }
+                cerrarModalIconos();
+                return;
             }
             if (window._iconPickerCallbackCategoria && window._editandoCategoria) {
                 if (tipoSeleccionado === 'icono' && iconoTemporal) {
@@ -3944,11 +3960,11 @@
         };
         window.guardarEnlacesPrivados = function () {
             if (!window._sesionConfirmada) return;
-            if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [], programados: [] };
-            window.finanzasData.enlacesPrivados = {
+            if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [], programados: [], huchas: [], huchaMovimientos: [] };
+            window.finanzasData.enlacesPrivados = Object.assign({}, window.finanzasData.enlacesPrivados || {}, {
                 sheets: _enlacePrivadoValido(document.getElementById('enlaceSheetsPrivado')?.value),
                 portal: _enlacePrivadoValido(document.getElementById('enlacePortalPrivado')?.value)
-            };
+            });
             guardarDatos();
         };
         window.abrirSheetsPrivado = function () {
@@ -6256,7 +6272,19 @@
                 categorias: window.finanzasData.categorias || [],
                 operaciones: window.finanzasData.operaciones || [],
                 programados: window.finanzasData.programados || [],
-                enlacesPrivados: window.finanzasData.enlacesPrivados || {}
+                huchas: window.finanzasData.huchas || [],
+                huchaMovimientos: window.finanzasData.huchaMovimientos || [],
+                // Respaldo opaco para APK/web antiguas: su serializador
+                // omite huchas/huchaMovimientos y la fusión interpretaría
+                // la clave ausente como borrado, pero sí conserva entero
+                // enlacesPrivados. La app nueva recupera desde aquí solo
+                // si faltan las claves principales; no toca el motor sync.
+                enlacesPrivados: Object.assign({}, window.finanzasData.enlacesPrivados || {}, {
+                    __huchasRespaldo: {
+                        huchas: window.finanzasData.huchas || [],
+                        huchaMovimientos: window.finanzasData.huchaMovimientos || []
+                    }
+                })
             } : null),
             nutricionData: window.nutricionData ? {
                 comidas: window.nutricionData.comidas || [],
@@ -7269,11 +7297,18 @@
                     renderVidaLaboral();
                 }
                 if (datos.finanzasData) {
-                    if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [], programados: [] };
+                    if (!window.finanzasData) window.finanzasData = { categorias: [], operaciones: [], programados: [], huchas: [], huchaMovimientos: [] };
                     if (Array.isArray(datos.finanzasData.operaciones)) window.finanzasData.operaciones = datos.finanzasData.operaciones;
                     if (Array.isArray(datos.finanzasData.categorias)) window.finanzasData.categorias = datos.finanzasData.categorias;
                     if (Array.isArray(datos.finanzasData.programados)) window.finanzasData.programados = datos.finanzasData.programados;
+                    if (Array.isArray(datos.finanzasData.huchas)) window.finanzasData.huchas = datos.finanzasData.huchas;
+                    else if (Array.isArray(datos.finanzasData.enlacesPrivados?.__huchasRespaldo?.huchas)) window.finanzasData.huchas = datos.finanzasData.enlacesPrivados.__huchasRespaldo.huchas;
+                    if (Array.isArray(datos.finanzasData.huchaMovimientos)) window.finanzasData.huchaMovimientos = datos.finanzasData.huchaMovimientos;
+                    else if (Array.isArray(datos.finanzasData.enlacesPrivados?.__huchasRespaldo?.huchaMovimientos)) window.finanzasData.huchaMovimientos = datos.finanzasData.enlacesPrivados.__huchasRespaldo.huchaMovimientos;
                     if (!Array.isArray(window.finanzasData.programados)) window.finanzasData.programados = [];
+                    if (!Array.isArray(window.finanzasData.huchas)) window.finanzasData.huchas = [];
+                    if (!Array.isArray(window.finanzasData.huchaMovimientos)) window.finanzasData.huchaMovimientos = [];
+                    if (typeof window.renderHuchas === 'function') window.renderHuchas();
                     if (datos.finanzasData.enlacesPrivados && typeof datos.finanzasData.enlacesPrivados === 'object') {
                         window.finanzasData.enlacesPrivados = datos.finanzasData.enlacesPrivados;
                     }

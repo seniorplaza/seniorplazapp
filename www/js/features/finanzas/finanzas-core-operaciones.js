@@ -4700,27 +4700,43 @@
         window._eopSelectorTipo = tipo;
         const cuentas = typeof _getCuentasTraspaso === 'function' ? _getCuentasTraspaso() : [];
         const titulo = document.getElementById('selector-cuenta-titulo');
-        if (titulo) titulo.textContent = tipo === 'prog' || tipo === 'eprog'
+        if (titulo) titulo.textContent = tipo === 'hucha'
+            ? (window._huchaSelectorTitulo || '¿De qué activo sale?')
+            : tipo === 'prog' || tipo === 'eprog'
             ? ((tipo === 'eprog' ? window._editProgTipo : window._progTipo) === 'INCOME' ? 'A cuenta' : 'De cuenta')
             : 'Selecciona cuenta';
         const ninguna = document.getElementById('selector-cuenta-ninguna');
-        if (ninguna) ninguna.style.display = tipo === 'prog' ? 'none' : '';
+        if (ninguna) ninguna.style.display = tipo === 'prog' || tipo === 'hucha' ? 'none' : '';
         const lista = document.getElementById('selector-cuenta-lista');
         if (!lista) return;
         lista.innerHTML = '';
         cuentas.forEach((c, i) => {
+            if (tipo === 'hucha' && Array.isArray(window._huchaSelectorFiltroIndices) &&
+                window._huchaSelectorFiltroIndices.indexOf(i) < 0) return;
             const btn = document.createElement('button');
-            const isSelected = (window._eopSelectorTipo === 'prog' ? window._progCuentaIdx : window._eopSelectorTipo === 'eprog' ? window._editProgCuentaIdx : window._eopSelectorTipo === 'destino' ? window._eopDestinoIdx : window._eopOrigenIdx) === i;
+            const isSelected = (window._eopSelectorTipo === 'hucha' ? window._huchaActivoIdx : window._eopSelectorTipo === 'prog' ? window._progCuentaIdx : window._eopSelectorTipo === 'eprog' ? window._editProgCuentaIdx : window._eopSelectorTipo === 'destino' ? window._eopDestinoIdx : window._eopOrigenIdx) === i;
             btn.style.cssText = `width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:13px;border:1px solid ${isSelected?'#3b82f6':'rgba(71,85,105,0.2)'};background:${isSelected?'rgba(59,130,246,0.12)':'rgba(15,23,42,0.5)'};cursor:pointer;text-align:left;box-sizing:border-box;`;
             const thumbEl = typeof _thumbHTML === 'function' ? _thumbHTML(c.thumb, 38) : '';
             btn.innerHTML = `<div style="width:38px;height:38px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${thumbEl}</div><div style="flex:1;min-width:0;"><div style="color:#f1f5f9;font-size:14px;font-weight:700;">${c.nombre}</div><div style="color:#64748b;font-size:11px;">${fmtFinanza(c.valor)}</div></div>${isSelected?'<span class="material-symbols-rounded" style="color:#3b82f6;font-size:18px;">check_circle</span>':''}`;
             btn.onclick = () => seleccionarCuentaModal(i);
             lista.appendChild(btn);
         });
+        if (tipo === 'hucha' && !lista.children.length) {
+            lista.innerHTML = '<div style="color:#94a3b8;font-size:13px;font-weight:700;line-height:1.5;padding:8px 2px;">No hay activos con dinero apartado en esta hucha.</div>';
+        }
         document.getElementById('modalSelectorCuenta').style.display = 'flex';
     }
 
     function seleccionarCuentaModal(idx) {
+        if (window._eopSelectorTipo === 'hucha') {
+            window._huchaActivoIdx = idx;
+            document.getElementById('modalSelectorCuenta').style.display = 'none';
+            const _cbHucha = window._huchaActivoCallback;
+            window._huchaActivoCallback = null;
+            window._huchaSelectorFiltroIndices = null;
+            if (_cbHucha && idx != null) _cbHucha(idx);
+            return;
+        }
         if (window._eopSelectorTipo === 'prog' || window._eopSelectorTipo === 'eprog') {
             if (window._eopSelectorTipo === 'prog') window._progCuentaIdx = idx;
             else window._editProgCuentaIdx = idx;

@@ -242,7 +242,7 @@
         div[style*="text-align:center"] > .material-symbols-rounded[style*="display:block"] { margin-left: auto; margin-right: auto; }
     </style>
     <link rel="stylesheet" href="css/core/material-symbols-local.css?v=20261213-iconos2">
-    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261229-tareas-apk-botones1">
+    <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-huchas1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
     <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261218-login-centrado-cartera-webmovil1">
@@ -1114,6 +1114,41 @@
 
                         <!-- Separador móvil -->
 
+                    </div>
+
+                    <!-- HUCHAS: apartados ficticios de visualización -->
+                    <div id="huchas-panel" class="md:col-span-2 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
+                        <div class="section-header-box"
+                            style="background:rgba(14,165,233,0.08);border:2px solid rgba(14,165,233,0.2);margin-bottom:20px;">
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <div class="flex items-center justify-center shrink-0"
+                                    style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);border-radius:14px;">
+                                    <span class="material-symbols-rounded text-sky-400"
+                                        style="font-size:24px;line-height:0;">savings</span>
+                                </div>
+                                <div class="flex flex-col justify-center flex-1 min-w-0">
+                                    <h2 class="text-2xl font-black text-white">Huchas</h2>
+                                    <p class="text-xs text-slate-500 mt-1">Apartados ficticios para visualizar
+                                        cuánto llevas guardado para cada objetivo</p>
+                                </div>
+                                <button id="huchas-nueva-btn" type="button"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:42px;padding:0 16px;gap:7px;font-size:13px;font-weight:800;"
+                                    title="Nueva hucha">
+                                    <span class="material-symbols-rounded"
+                                        style="font-size:20px;line-height:0;">add</span>
+                                    Nueva hucha
+                                </button>
+                            </div>
+                        </div>
+                        <div id="huchas-resumen"
+                            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:14px;">
+                        </div>
+                        <div id="huchas-avisos" style="margin-bottom:16px;"></div>
+                        <div id="huchas-lista"
+                            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;">
+                        </div>
+                        <div id="huchas-archivadas-wrap" style="display:none;margin-top:16px;"></div>
                     </div>
 
                     <!-- AYUDA FAMILIAR (oculta reversible: SECCIONES_OCULTAS en bootstrap) -->
@@ -5378,7 +5413,7 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261222-noop-apertura1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261229-tareas-apk-botones1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261230-huchas1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
@@ -5687,7 +5722,8 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261230-huchas1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-huchas1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5892,7 +5928,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261229-tareas-apk-botones1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261230-huchas1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -7293,7 +7329,7 @@
 
     <script defer src="js/core/operaciones-filtro-accordion.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/features/finanzas/finanzas-filtro-operaciones-modal.js?v=20261230-huchas1"></script>
     <!-- DROPDOWN DE FINANZAS (hijo directo del body para escapar de cualquier overflow) -->
     <div id="finanzasDropdown">
         <button class="finanzas-dropdown-item" onclick="showTab('mis-activos', this); cerrarFinanzasDropdown()">
@@ -7681,7 +7717,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261230-huchas1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
@@ -7859,7 +7895,7 @@
 
     <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261210-cache1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261230-huchas1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
@@ -8001,7 +8037,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261230-huchas1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
@@ -8162,7 +8198,7 @@
     <script defer src="js/core/cloudinary-lazy-loading.js?v=20261210-cache1"></script>
     <script defer src="js/core/alimentos-local.js?v=20261213-secciones"></script>
     <script defer src="js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1"></script>
-    <script defer src="js/core/notifications-agenda.js?v=20261229-tareas-apk-botones1"></script>
+    <script defer src="js/core/notifications-agenda.js?v=20261230-huchas1"></script>
     <!-- Fase lazy: el CDN de Supabase lo descarga supabase-sync.js con su
          propio cargador (ensureSupabaseLibrary) al arrancar la sincronizacion
          en tiempo idle tras el primer pintado; ya no bloquea el arranque. -->
