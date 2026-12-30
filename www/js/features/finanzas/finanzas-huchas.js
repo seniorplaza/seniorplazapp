@@ -118,6 +118,12 @@
         };
     }
 
+    // Barra de progreso: rojo al 0 %, amarillo a mitad, verde al completar.
+    function colorProgreso(pct) {
+        var p = Math.max(0, Math.min(100, Number(pct) || 0));
+        return 'hsl(' + Math.round(p * 1.2) + ',85%,55%)';
+    }
+
     function desgloseFuentes(movimientos, ahorrado) {
         var mapa = {}, orden = [];
         (movimientos || []).forEach(function (m) {
@@ -521,7 +527,7 @@
             (calc.sobra > 0 ? 'Sobran ' + fmt(calc.sobra) : 'Faltan ' + fmt(calc.falta)) + '</div>' +
             '<div style="height:10px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;margin-top:9px;">' +
             '<div style="height:100%;width:' + calc.progresoBarra + '%;border-radius:999px;background:' +
-            (typeof root._catBgCss === 'function' ? root._catBgCss(h) : color) + ';"></div></div></div>' +
+            colorProgreso(calc.progresoBarra) + ';"></div></div></div>' +
             '<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">' +
             (calc.plan > 0
                 ? 'Plan ' + fmt(calc.plan) + '/mes · ' + esc(fechaTexto) + esc(necesario)
@@ -1408,7 +1414,7 @@
             '<div style="font-size:16px;font-weight:900;color:#38bdf8;">' + redondear(calc.progreso).toLocaleString('es-ES') + ' %</div></div>' +
             '<div style="height:12px;border-radius:999px;background:rgba(51,65,85,0.8);overflow:hidden;margin-top:10px;">' +
             '<div style="height:100%;width:' + calc.progresoBarra + '%;border-radius:999px;background:' +
-            (typeof root._catBgCss === 'function' ? root._catBgCss(h) : (h.color || '#0ea5e9')) + ';"></div></div>' +
+            colorProgreso(calc.progresoBarra) + ';"></div></div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px;margin-top:16px;">' +
             stats.map(function (s) {
                 return '<div style="background:rgba(15,23,42,0.62);border:1px solid rgba(51,65,85,0.75);border-radius:14px;padding:11px 12px;min-width:0;">' +
