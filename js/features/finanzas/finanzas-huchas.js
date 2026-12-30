@@ -528,9 +528,9 @@
         document.getElementById('hucha-cal-next').addEventListener('click', function () { moverCalendario(1); });
         document.addEventListener('click', function (e) {
             var p = document.getElementById('hucha-cal-panel');
-            if (p && p.style.display !== 'none' && !p.contains(e.target) &&
-                !e.target.closest('[data-hucha-fecha-btn]')) cerrarCalendarioHucha();
-        });
+            if (p && p.style.display !== 'none' && e.target.isConnected && !p.contains(e.target) &&
+                !(e.target.closest && e.target.closest('[data-hucha-fecha-btn]'))) cerrarCalendarioHucha();
+        }, true);
         return panel;
     }
     function moverCalendario(delta) {

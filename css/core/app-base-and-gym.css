@@ -1498,6 +1498,19 @@
         /* NO bloquear pointer-events cuando se hace drag del carrusel, 
            ya que ahora solo se activa en espacios vacíos */
         .carrusel-scroll-wrapper::-webkit-scrollbar { display: none; }
+        /* Selector de años de calendarios: scroll fino azul estilo app, sin barra nativa */
+        .cal-anos-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(59,130,246,0.45) transparent;
+        }
+        .cal-anos-scroll::-webkit-scrollbar { width: 6px; }
+        .cal-anos-scroll::-webkit-scrollbar-track { background: transparent; }
+        .cal-anos-scroll::-webkit-scrollbar-thumb {
+            background: rgba(59,130,246,0.35);
+            border-radius: 999px;
+        }
+        .cal-anos-scroll::-webkit-scrollbar-thumb:hover { background: rgba(59,130,246,0.6); }
+
 
         /* Icono lápiz editar: oculto por defecto (desktop), visible solo en móvil */
         .nutri-btn-editar-icon { display: none !important; }
