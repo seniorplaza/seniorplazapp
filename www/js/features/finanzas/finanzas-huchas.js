@@ -166,8 +166,81 @@
         };
     }
 
+    // ---- ahorro programado (apartado virtual mensual) ----
+    function periodoDe(fecha) {
+        return fecha.getFullYear() + '-' + String(fecha.getMonth() + 1).padStart(2, '0');
+    }
+    function fechaVencimientoAhorro(dia, ano, mes) {
+        var ultimo = new Date(ano, mes + 1, 0).getDate();
+        var d = dia === 'ultimo' ? ultimo : Math.min(Math.max(1, Number(dia) || 1), ultimo);
+        return new Date(ano, mes, d);
+    }
+    function sumarPeriodo(periodo, meses) {
+        var partes = String(periodo).split('-');
+        var d = new Date(Number(partes[0]), Number(partes[1]) - 1 + meses, 1);
+        return periodoDe(d);
+    }
+    function movimientoAutomaticoDe(movimientos, huchaId, periodo) {
+        return (movimientos || []).find(function (m) {
+            return m && String(m.huchaId) === String(huchaId) &&
+                (m.periodoAutomatico === periodo ||
+                 String(m.id) === 'hmov_auto_' + huchaId + '_' + periodo);
+        }) || null;
+    }
+    // Decide qué toca hacer hoy con el ahorro programado de una hucha.
+    // libreCuenta: libre actual de la cuenta fuente (saldo - apartado total).
+    function evaluarAhorroProgramado(hucha, movimientos, libreCuenta, hoy) {
+        hoy = hoy || hoyLocal();
+        var cfg = hucha && hucha.ahorroProg;
+        var calc = calcularHucha(hucha, movimientos, hoy);
+        var resultado = { accion: 'nada', omitidos: [], periodo: periodoDe(hoy),
+            importe: 0, fecha: null, proximaFecha: null, calc: calc };
+        if (!cfg || !cfg.activo || calc.plan <= 0 || hucha.estado !== 'activa') return resultado;
+        var periodos = cfg.periodos || {};
+        var desde = cfg.desde || resultado.periodo;
+        var cursor = desde;
+        var guard = 0;
+        while (cursor < resultado.periodo && guard++ < 240) {
+            if (!periodos[cursor] && !movimientoAutomaticoDe(movimientos, hucha.id, cursor)) {
+                resultado.omitidos.push(cursor);
+            }
+            cursor = sumarPeriodo(cursor, 1);
+        }
+        if (resultado.periodo < desde) {
+            var partesDesde = desde.split('-');
+            resultado.proximaFecha = fechaISO(fechaVencimientoAhorro(
+                cfg.dia, Number(partesDesde[0]), Number(partesDesde[1]) - 1));
+            return resultado;
+        }
+        var vencimiento = fechaVencimientoAhorro(cfg.dia, hoy.getFullYear(), hoy.getMonth());
+        resultado.fecha = fechaISO(vencimiento);
+        if (periodos[resultado.periodo] ||
+            movimientoAutomaticoDe(movimientos, hucha.id, resultado.periodo)) {
+            var sig = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
+            resultado.proximaFecha = fechaISO(fechaVencimientoAhorro(cfg.dia, sig.getFullYear(), sig.getMonth()));
+            return resultado;
+        }
+        if (hoy < vencimiento) { resultado.proximaFecha = resultado.fecha; return resultado; }
+        if (calc.falta <= 0.005) { resultado.accion = 'completada'; return resultado; }
+        resultado.importe = redondear(Math.min(calc.plan, calc.falta));
+        if (libreCuenta != null && libreCuenta < resultado.importe - 0.005) {
+            resultado.accion = 'esperar-libre';
+            return resultado;
+        }
+        resultado.accion = 'apartar';
+        return resultado;
+    }
+    function proximaFechaAhorro(hucha, movimientos, hoy) {
+        var ev = evaluarAhorroProgramado(hucha, movimientos, null, hoy);
+        if (ev.accion === 'apartar' || ev.accion === 'esperar-libre') return ev.fecha;
+        return ev.proximaFecha;
+    }
+
     var api = {
         calcularHucha: calcularHucha,
+        evaluarAhorroProgramado: evaluarAhorroProgramado,
+        proximaFechaAhorro: proximaFechaAhorro,
+        fechaVencimientoAhorro: fechaVencimientoAhorro,
         desgloseFuentes: desgloseFuentes,
         simularFinanciacion: simularFinanciacion,
         sumarMeses: sumarMeses,
@@ -257,7 +330,13 @@
         if (activo && typeof root._thumbHTML === 'function') return root._thumbHTML(activo.thumb, size || 38);
         return '<span class="material-symbols-rounded" style="font-size:20px;color:#94a3b8;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">account_balance</span>';
     }
-    function iconoHucha(h, size) {
+    function iconoHucha(h, size, caja) {
+        var px = caja || 48;
+        if (h.foto) {
+            return '<div style="width:' + px + 'px;height:' + px + 'px;border-radius:' +
+                Math.round(px * 0.3) + 'px;overflow:hidden;flex-shrink:0;background:rgba(30,41,59,0.9);">' +
+                '<img src="' + esc(h.foto) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;"></div>';
+        }
         var cat = {
             icon: h.icono || 'savings', color: h.color || '#0ea5e9',
             iconColor: h.iconColor || '#ffffff', bgGradient: h.bgGradient || null,
@@ -267,7 +346,8 @@
         var dentro = typeof root._catIconHTML === 'function'
             ? root._catIconHTML(cat, size || 24)
             : '<span class="material-symbols-rounded" style="font-size:' + (size || 24) + 'px;color:#fff;display:block;width:20px;height:20px;line-height:1;flex-shrink:0;text-align:center;">' + esc(cat.icon) + '</span>';
-        return '<div style="width:48px;height:48px;border-radius:14px;background:' + bg +
+        return '<div style="width:' + px + 'px;height:' + px + 'px;border-radius:' +
+            Math.round(px * 0.3) + 'px;background:' + bg +
             ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + dentro + '</div>';
     }
     function chipPlan(calc) {
@@ -314,8 +394,9 @@
             var pctLibre = Math.max(0, 100 - pctHuchas);
             var libreNegativo = info.libre < -0.005;
             var filas = (info.detalle.huchas || []).map(function (x) {
-                return '<div style="display:flex;justify-content:space-between;gap:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:7px 10px;font-size:12px;">' +
-                    '<span style="font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
+                return '<div style="display:flex;align-items:center;gap:9px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:7px 10px;font-size:12px;">' +
+                    iconoHucha(x.hucha, 14, 26) +
+                    '<span style="flex:1;min-width:0;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
                     '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></div>';
             }).join('');
             var div = document.createElement('div');
@@ -446,12 +527,97 @@
                     ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' +
                       (h.fechaObjetivo ? ' para el ' + fmtFecha(h.fechaObjetivo) : '')
                     : '')) + '</div>' +
+            lineaAhorroProgramado(h, calc) +
             htmlFuentes(h, calc, true) +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:auto;padding-top:10px;">' +
             '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
             '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
             '</div></article>';
+    }
+
+    function textoDiaAhorro(cfg) {
+        return cfg.dia === 'ultimo' ? 'el último día' : 'el día ' + cfg.dia;
+    }
+    function lineaAhorroProgramado(h, calc) {
+        var cfg = h.ahorroProg;
+        if (!cfg || (!cfg.activo && !cfg.desde)) return '';
+        var d = datos();
+        if (!cfg.activo) {
+            return '<div style="font-size:12px;color:#94a3b8;">Ahorro programado pausado</div>';
+        }
+        var activo = resolverActivo(cfg);
+        var libre = activo ? libreDeActivo(activo, asignadoPorActivo(activos())).libre : null;
+        var ev = evaluarAhorroProgramado(h, d.huchaMovimientos, libre);
+        var base = 'Ahorro programado: ' + fmt(calc.plan) + ' ' + textoDiaAhorro(cfg) +
+            (cfg.activoNombre ? ' desde ' + esc(cfg.activoNombre) : '');
+        if (ev.accion === 'esperar-libre') {
+            return '<div style="background:rgba(249,115,22,0.10);border:1px solid rgba(249,115,22,0.35);border-radius:12px;padding:9px 12px;color:#fed7aa;font-size:12px;font-weight:800;line-height:1.45;">' +
+                base + '<br>Pendiente: sin libre suficiente en ' + esc(cfg.activoNombre || 'la cuenta') +
+                ' (libre ' + fmt(libre) + '). Se reintenta al abrir la app.</div>';
+        }
+        var proxima = ev.proximaFecha || ev.fecha;
+        var omitido = ev.omitidos.length ? ' · Omitido ' + ev.omitidos[ev.omitidos.length - 1] : '';
+        return '<div style="font-size:12px;color:#7dd3fc;font-weight:700;">' + base +
+            (proxima ? ' · Próximo ' + fmtFecha(proxima) : '') + omitido + '</div>';
+    }
+    var procesandoAhorro = false;
+    function procesarAhorroProgramado() {
+        if (procesandoAhorro || typeof document === 'undefined') return;
+        var d = datos();
+        var candidatas = d.huchas.filter(function (h) {
+            return h.estado === 'activa' && h.ahorroProg && h.ahorroProg.activo &&
+                numero(h.planMensual) > 0;
+        });
+        if (!candidatas.length) return;
+        procesandoAhorro = true;
+        try {
+            var cambios = false, apartados = [], avisosLibre = [];
+            candidatas.slice().sort(function (a, b) {
+                return String(a.nombre).localeCompare(String(b.nombre));
+            }).forEach(function (h) {
+                var cfg = h.ahorroProg;
+                cfg.periodos = cfg.periodos || {};
+                var activo = resolverActivo(cfg);
+                var libre = activo ? libreDeActivo(activo, asignadoPorActivo(activos())).libre : null;
+                var ev = evaluarAhorroProgramado(h, d.huchaMovimientos, libre);
+                ev.omitidos.forEach(function (periodo) {
+                    cfg.periodos[periodo] = 'omitido'; cambios = true;
+                });
+                if (ev.accion === 'apartar' && activo) {
+                    d.huchaMovimientos.push({
+                        id: 'hmov_auto_' + h.id + '_' + ev.periodo,
+                        huchaId: h.id, tipo: 'aportacion', importe: ev.importe,
+                        fecha: ev.fecha, nota: 'Ahorro programado',
+                        automatico: true, periodoAutomatico: ev.periodo,
+                        activoId: activo.indice, activoTipo: activo.tipo,
+                        activoNombre: activo.nombre,
+                        createdAt: Date.now(), updatedAt: Date.now()
+                    });
+                    cfg.periodos[ev.periodo] = 'hecho';
+                    h.updatedAt = Date.now(); cambios = true;
+                    apartados.push(h.nombre + ' +' + fmt(ev.importe));
+                    if (ev.importe >= ev.calc.falta - 0.005) cfg.activo = false;
+                } else if (ev.accion === 'completada') {
+                    cfg.activo = false; h.updatedAt = Date.now(); cambios = true;
+                } else if (ev.accion === 'esperar-libre') {
+                    avisosLibre.push({ h: h, periodo: ev.periodo, libre: libre, importe: ev.importe });
+                }
+            });
+            if (cambios) { guardar(); renderHuchas(); }
+            if (apartados.length) {
+                toast('savings', '#38bdf8', 'Ahorro programado: ' + apartados.join(' · '));
+            }
+            avisosLibre.forEach(function (a) {
+                var clave = 'hucha-ahorro-aviso-' + a.h.id + '-' + a.periodo + '-' + fechaISO(hoyLocal());
+                try {
+                    if (localStorage.getItem(clave)) return;
+                    localStorage.setItem(clave, '1');
+                } catch (e) {}
+                toast('warning', '#fb923c', 'Ahorro programado de «' + a.h.nombre +
+                    '» pendiente: libre ' + fmt(a.libre) + ' y tocan ' + fmt(a.importe));
+            });
+        } finally { procesandoAhorro = false; }
     }
 
     function renderHuchas() {
@@ -486,10 +652,13 @@
                 ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha'],
                 ['Libre estimado', fmt(libre)]
             ];
-            resumen.innerHTML = items.map(function (it) {
+            resumen.innerHTML = items.map(function (it, indice) {
+                var foto = indice === 3 && proximas.length
+                    ? '<span style="flex-shrink:0;">' + iconoHucha(proximas[0].h, 14, 26) + '</span>' : '';
                 return '<div style="background:rgba(15,23,42,0.62);border:1px solid rgba(51,65,85,0.75);border-radius:16px;padding:13px 15px;min-width:0;">' +
                     '<div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;text-transform:uppercase;">' + it[0] + '</div>' +
-                    '<div style="font-size:17px;font-weight:900;color:#f8fafc;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + esc(it[1]) + '">' + esc(it[1]) + '</div></div>';
+                    '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">' + foto +
+                    '<span style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + esc(it[1]) + '">' + esc(it[1]) + '</span></div></div>';
             }).join('');
         }
         var aviso = document.getElementById('huchas-avisos');
@@ -541,7 +710,9 @@
     }
     function programarRender() {
         clearTimeout(renderTimer);
-        renderTimer = setTimeout(renderHuchas, 30);
+        renderTimer = setTimeout(function () {
+            procesarAhorroProgramado(); renderHuchas();
+        }, 30);
     }
 
     // ---------------- modal genérico ----------------
@@ -658,11 +829,11 @@
     }
 
     // ---------------- selector de activo ----------------
-    function htmlSelectorActivo(seleccionado, etiquetaTexto) {
+    function htmlSelectorActivo(seleccionado, etiquetaTexto, idBtn) {
         var activo = seleccionado ? resolverActivo(seleccionado) : null;
         var nombre = seleccionado ? (seleccionado.activoNombre || seleccionado.nombre) : '';
         return etiqueta(etiquetaTexto) +
-            '<button type="button" id="hucha-activo-btn" style="width:100%;min-height:56px;box-sizing:border-box;border-radius:13px;border:1.5px solid ' +
+            '<button type="button" id="' + (idBtn || 'hucha-activo-btn') + '" style="width:100%;min-height:56px;box-sizing:border-box;border-radius:13px;border:1.5px solid ' +
             (seleccionado ? 'rgba(56,189,248,0.75)' : 'rgba(251,191,36,0.65)') +
             ';background:rgba(15,23,42,0.78);color:#f8fafc;padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:11px;text-align:left;">' +
             '<span style="width:38px;height:38px;border-radius:11px;background:rgba(30,41,59,0.9);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 38) + '</span>' +
@@ -688,6 +859,28 @@
         if (typeof root.abrirSelectorCuenta === 'function') root.abrirSelectorCuenta('hucha');
     }
 
+    // Foto de hucha: miniatura comprimida (máx 320px) para no inflar el
+    // snapshot; si aun así pesara, la subida la extrae a sbasset:// privado.
+    function comprimirFotoHucha(src, callback) {
+        if (!src || src.indexOf('data:') !== 0) return callback(src || null);
+        var img = new Image();
+        img.onload = function () {
+            try {
+                var escala = Math.min(1, 320 / Math.max(img.width, img.height));
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * escala));
+                canvas.height = Math.max(1, Math.round(img.height * escala));
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                var conAlpha = /^data:image\/(png|webp)[;,]/i.test(src);
+                var salida = conAlpha ? canvas.toDataURL('image/png')
+                    : canvas.toDataURL('image/jpeg', 0.72);
+                callback(salida.length < src.length ? salida : src);
+            } catch (e) { callback(src); }
+        };
+        img.onerror = function () { callback(src); };
+        img.src = src;
+    }
+
     // ---------------- crear / editar hucha ----------------
     function abrirFormularioHucha(id) {
         var d = datos();
@@ -701,12 +894,24 @@
             icono: existente.icono || 'savings', color: existente.color || '#0ea5e9',
             iconColor: existente.iconColor || '#ffffff',
             bgGradient: existente.bgGradient || null, svgData: existente.svgData || null,
+            foto: existente.foto || null,
+            ahorro: existente.ahorroProg ? {
+                activo: !!existente.ahorroProg.activo,
+                dia: existente.ahorroProg.dia == null ? 1 : existente.ahorroProg.dia,
+                fuente: existente.ahorroProg.activoNombre ? {
+                    activoId: existente.ahorroProg.activoId,
+                    activoTipo: existente.ahorroProg.activoTipo,
+                    activoNombre: existente.ahorroProg.activoNombre
+                } : null
+            } : { activo: false, dia: 1, fuente: null },
             nota: existente.nota || '', fuenteInicial: null
         } : {
             id: null, nombre: '', tipo: 'viaje', objetivo: 0, inicial: 0,
             planMensual: 0, fechaObjetivo: '', icono: 'flight_takeoff',
             color: '#0ea5e9', iconColor: '#ffffff', bgGradient: null,
-            svgData: null, nota: '', fuenteInicial: null
+            svgData: null, foto: null,
+            ahorro: { activo: false, dia: 1, fuente: null },
+            nota: '', fuenteInicial: null
         };
         pintarFormularioHucha();
     }
@@ -727,6 +932,42 @@
         return 'Faltan ' + fmt(falta) + ' · Llegas el ' +
             fmtFecha(fechaISO(sumarMeses(hoyLocal(), meses))) + ' aprox.' + necesario;
     }
+    function proximaFechaFormulario(f) {
+        var hoy = hoyLocal();
+        var venc = fechaVencimientoAhorro(f.ahorro.dia, hoy.getFullYear(), hoy.getMonth());
+        if (venc < hoy) {
+            var sig = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
+            venc = fechaVencimientoAhorro(f.ahorro.dia, sig.getFullYear(), sig.getMonth());
+        }
+        return fechaISO(venc);
+    }
+    function htmlAhorroFormulario(f) {
+        var a = f.ahorro;
+        var opciones = '';
+        for (var i = 1; i <= 28; i++) {
+            opciones += '<option value="' + i + '"' + (String(a.dia) === String(i) ? ' selected' : '') + '>Día ' + i + '</option>';
+        }
+        opciones += '<option value="ultimo"' + (a.dia === 'ultimo' ? ' selected' : '') + '>Último día</option>';
+        return '<div style="margin-top:16px;background:rgba(14,165,233,0.07);border:1px solid rgba(14,165,233,0.25);border-radius:16px;padding:14px;">' +
+            '<label style="display:flex;align-items:center;gap:11px;cursor:pointer;">' +
+            '<input id="hucha-ahorro-activo" type="checkbox"' + (a.activo ? ' checked' : '') +
+            ' style="width:22px;height:22px;accent-color:#0ea5e9;flex-shrink:0;">' +
+            '<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:900;color:#f8fafc;">Ahorro programado</span>' +
+            '<span style="display:block;font-size:12px;color:#94a3b8;">Aparta el plan mensual solo, sin tocar el saldo del banco</span></span>' +
+            '<span style="font-size:12px;font-weight:900;color:' + (a.activo ? '#34d399' : '#94a3b8') + ';">' +
+            (a.activo ? 'Activo' : 'Pausado') + '</span></label>' +
+            '<div id="hucha-ahorro-detalle" style="display:' + (a.activo ? 'block' : 'none') + ';">' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
+            '<div style="min-width:0;">' + etiqueta('Día del mes') +
+            '<select id="hucha-ahorro-dia" style="' + estiloInput() + '">' + opciones + '</select></div>' +
+            '<div style="min-width:0;">' + etiqueta('Próximo apartado') +
+            '<div style="height:46px;display:flex;align-items:center;font-size:14px;font-weight:900;color:#7dd3fc;">' +
+            esc(fmtFecha(proximaFechaFormulario(f))) + ' · ' + esc(fmt(numero(f.planMensual))) + '</div></div></div>' +
+            '<div style="margin-top:12px;">' +
+            htmlSelectorActivo(a.fuente, '¿De qué cuenta sale?', 'hucha-ahorro-activo-btn') + '</div>' +
+            '<div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.45;">Si ese día no hay libre suficiente, no aparta nada y te avisa. Se reintenta al abrir la app hasta fin de mes.</div>' +
+            '</div></div>';
+    }
     function pintarFormularioHucha() {
         var f = formHucha, editando = !!f.id;
         var tipos = [['viaje', 'Viaje', 'flight_takeoff'], ['compra', 'Compra', 'shopping_bag'], ['otro', 'Otro', 'savings']];
@@ -741,8 +982,10 @@
                     '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">' + t[2] + '</span>' + t[1] + '</button>';
             }).join('') + '</div>' +
             '<div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;">' +
-            '<div>' + etiqueta('Icono') + '<button type="button" id="hucha-icono-btn" data-color-icono="' + esc(f.iconColor) + '" data-bg-color="' + esc(f.color) + '" aria-label="Elegir icono y color" style="border:none;background:transparent;padding:0;cursor:pointer;">' +
-            iconoHucha(f, 25) + '</button></div>' +
+            '<div>' + etiqueta('Icono / foto') + '<button type="button" id="hucha-icono-btn" data-color-icono="' + esc(f.iconColor) + '" data-bg-color="' + esc(f.color) + '" aria-label="Elegir icono o foto" style="border:none;background:transparent;padding:0;cursor:pointer;">' +
+            iconoHucha(f, 25) + '</button>' +
+            (f.foto ? '<button type="button" id="hucha-quitar-foto" style="display:block;border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:800;cursor:pointer;padding:6px 0 0;">Quitar foto</button>' : '') +
+            '</div>' +
             '<div style="width:100%;flex:1;min-width:0;">' + etiqueta('Nombre') +
             '<input id="hucha-nombre" type="text" value="' + esc(f.nombre) + '" placeholder="Ej. Viaje a Japón" style="' + estiloInput() + '"></div></div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
@@ -766,6 +1009,7 @@
             '<div style="min-width:0;">' + etiqueta('Fecha objetivo (opcional)') + botonFecha('hucha-fecha-objetivo-btn', f.fechaObjetivo, 'Sin fecha') +
             (f.fechaObjetivo ? '<button type="button" id="hucha-quitar-fecha" style="border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:800;cursor:pointer;padding:6px 0 0;">Quitar fecha</button>' : '') +
             '</div></div>' +
+            htmlAhorroFormulario(f) +
             '<div style="margin-top:14px;">' + etiqueta('Nota (opcional)') +
             '<input id="hucha-nota" type="text" value="' + esc(f.nota) + '" placeholder="Para qué es esta hucha" style="' + estiloInput() + '"></div>' +
             '<div id="hucha-form-resumen" style="margin-top:16px;background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.28);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:800;color:#bae6fd;line-height:1.45;">' +
@@ -784,6 +1028,10 @@
         if (!f.id) f.inicial = parseImporte(document.getElementById('hucha-inicial').value);
         f.planMensual = parseImporte(document.getElementById('hucha-plan').value);
         f.nota = document.getElementById('hucha-nota').value.trim();
+        var chk = document.getElementById('hucha-ahorro-activo');
+        if (chk) f.ahorro.activo = chk.checked;
+        var selDia = document.getElementById('hucha-ahorro-dia');
+        if (selDia) f.ahorro.dia = selDia.value === 'ultimo' ? 'ultimo' : Number(selDia.value);
     }
     function conectarFormularioHucha() {
         var f = formHucha;
@@ -808,6 +1056,13 @@
         if (iconoBtn) iconoBtn.addEventListener('click', function () {
             leerFormularioHucha();
             root._huchaIconPickerCallback = function (sel) {
+                if (sel.imagen) {
+                    comprimirFotoHucha(sel.imagen, function (foto) {
+                        f.foto = foto; pintarFormularioHucha();
+                    });
+                    return;
+                }
+                f.foto = null;
                 f.icono = sel.icon || f.icono; f.color = sel.color || f.color;
                 f.iconColor = sel.iconColor || '#ffffff';
                 f.bgGradient = sel.bgGradient || null; f.svgData = sel.svgData || null;
@@ -816,6 +1071,25 @@
             if (typeof root.abrirSelectorIconos === 'function') {
                 root.abrirSelectorIconos(iconoBtn);
             }
+        });
+        var quitarFoto = document.getElementById('hucha-quitar-foto');
+        if (quitarFoto) quitarFoto.addEventListener('click', function () {
+            leerFormularioHucha(); f.foto = null; pintarFormularioHucha();
+        });
+        var chkAhorro = document.getElementById('hucha-ahorro-activo');
+        if (chkAhorro) chkAhorro.addEventListener('change', function () {
+            leerFormularioHucha(); pintarFormularioHucha();
+        });
+        var selDia = document.getElementById('hucha-ahorro-dia');
+        if (selDia) selDia.addEventListener('change', function () {
+            leerFormularioHucha(); pintarFormularioHucha();
+        });
+        var ahorroBtn = document.getElementById('hucha-ahorro-activo-btn');
+        if (ahorroBtn) ahorroBtn.addEventListener('click', function () {
+            leerFormularioHucha();
+            elegirActivo(f.ahorro.fuente, null, function (fuente) {
+                f.ahorro.fuente = fuente; pintarFormularioHucha();
+            }, '¿De qué cuenta sale el ahorro programado?');
         });
         var activoBtn = document.getElementById('hucha-activo-btn');
         if (activoBtn) activoBtn.addEventListener('click', function () {
@@ -850,6 +1124,28 @@
         if (!f.id && numero(f.inicial) > 0 && !f.fuenteInicial) {
             return errorFormulario('Elige de qué activo sale lo que ya tienes apartado.');
         }
+        if (f.ahorro.activo && !(numero(f.planMensual) > 0)) {
+            return errorFormulario('Para el ahorro programado pon un plan mensual mayor que cero.');
+        }
+        if (f.ahorro.activo && !f.ahorro.fuente) {
+            return errorFormulario('Elige de qué cuenta sale el ahorro programado.');
+        }
+        function cfgAhorro(anterior) {
+            var hoy = hoyLocal();
+            var venc = fechaVencimientoAhorro(f.ahorro.dia, hoy.getFullYear(), hoy.getMonth());
+            var desde = venc >= hoy ? periodoDe(hoy) : sumarPeriodo(periodoDe(hoy), 1);
+            var cambiado = !anterior || !anterior.activo ||
+                String(anterior.dia) !== String(f.ahorro.dia) ||
+                (anterior.activoNombre || '') !== (f.ahorro.fuente ? f.ahorro.fuente.activoNombre : '');
+            return {
+                activo: !!f.ahorro.activo, dia: f.ahorro.dia,
+                activoId: f.ahorro.fuente ? f.ahorro.fuente.activoId : null,
+                activoTipo: f.ahorro.fuente ? f.ahorro.fuente.activoTipo : null,
+                activoNombre: f.ahorro.fuente ? f.ahorro.fuente.activoNombre : null,
+                desde: (anterior && !cambiado && anterior.desde) ? anterior.desde : desde,
+                periodos: (anterior && anterior.periodos) || {}
+            };
+        }
         if (f.id) {
             var h = d.huchas.find(function (x) { return String(x.id) === String(f.id); });
             if (!h) return;
@@ -857,10 +1153,11 @@
                 nombre: f.nombre, tipo: f.tipo, objetivo: redondear(f.objetivo),
                 planMensual: redondear(f.planMensual), fechaObjetivo: f.fechaObjetivo || '',
                 icono: f.icono, color: f.color, iconColor: f.iconColor,
-                bgGradient: f.bgGradient, svgData: f.svgData, nota: f.nota,
+                bgGradient: f.bgGradient, svgData: f.svgData, foto: f.foto || null,
+                ahorroProg: cfgAhorro(h.ahorroProg), nota: f.nota,
                 updatedAt: ahora
             });
-            guardar(); renderHuchas(); abrirDetalleHucha(h.id);
+            guardar(); procesarAhorroProgramado(); renderHuchas(); abrirDetalleHucha(h.id);
             toast('savings', '#38bdf8', 'Hucha actualizada');
             return;
         }
@@ -869,7 +1166,8 @@
             objetivo: redondear(f.objetivo), planMensual: redondear(f.planMensual),
             fechaObjetivo: f.fechaObjetivo || '', fechaInicio: fechaISO(hoyLocal()),
             icono: f.icono, color: f.color, iconColor: f.iconColor,
-            bgGradient: f.bgGradient, svgData: f.svgData, nota: f.nota,
+            bgGradient: f.bgGradient, svgData: f.svgData, foto: f.foto || null,
+            ahorroProg: cfgAhorro(null), nota: f.nota,
             estado: 'activa', createdAt: ahora, updatedAt: ahora
         };
         d.huchas.push(nueva);
@@ -883,7 +1181,7 @@
                 createdAt: ahora, updatedAt: ahora
             });
         }
-        guardar(); renderHuchas(); abrirDetalleHucha(nueva.id);
+        guardar(); procesarAhorroProgramado(); renderHuchas(); abrirDetalleHucha(nueva.id);
         toast('savings', '#38bdf8', 'Hucha creada');
     }
 
@@ -956,6 +1254,7 @@
                         '<span style="width:36px;height:36px;border-radius:11px;background:rgba(30,41,59,0.85);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 36) + '</span>' +
                         '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                         esc(m.tipo === 'inicial' ? 'Ya apartado' : m.tipo === 'retirada' ? 'Retirada' : 'Aportación') +
+                        (m.automatico ? ' · Automático' : '') +
                         ' · ' + esc(m.activoNombre || 'Sin activo') + '</div>' +
                         '<div style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                         fmtFecha(m.fecha) + (m.nota ? ' · ' + esc(m.nota) : '') + '</div></div>' +
@@ -1036,6 +1335,8 @@
                     '<div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">' + s[0] + '</div>' +
                     '<div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(s[1]) + '</div></div>';
             }).join('') + '</div>' +
+            (lineaAhorroProgramado(h, calc)
+                ? '<div style="margin-top:16px;">' + lineaAhorroProgramado(h, calc) + '</div>' : '') +
             '<div style="margin-top:20px;">' +
             htmlFuentes(h, calc, false) + '</div>' +
             marcadorTemporal(h, calc) +
@@ -1284,6 +1585,13 @@
             activoNombre: f.fuente.activoNombre,
             createdAt: ahora, updatedAt: ahora
         };
+        if (f.id) {
+            var previo = d.huchaMovimientos.find(function (m) { return String(m.id) === String(f.id); });
+            if (previo && previo.automatico) {
+                candidato.automatico = true;
+                candidato.periodoAutomatico = previo.periodoAutomatico;
+            }
+        }
         var resultantes = d.huchaMovimientos.filter(function (m) {
             return String(m.id) !== String(candidato.id);
         }).concat([candidato]);
@@ -1317,6 +1625,14 @@
             return;
         }
         var copia = JSON.parse(JSON.stringify(mov));
+        if (mov.automatico && mov.periodoAutomatico) {
+            var huchaMov = d.huchas.find(function (x) { return String(x.id) === String(mov.huchaId); });
+            if (huchaMov && huchaMov.ahorroProg) {
+                huchaMov.ahorroProg.periodos = huchaMov.ahorroProg.periodos || {};
+                huchaMov.ahorroProg.periodos[mov.periodoAutomatico] = 'borrado';
+                huchaMov.updatedAt = Date.now();
+            }
+        }
         d.huchaMovimientos = resultantes;
         guardar(); renderHuchas(); pintarDetalleHucha();
         mostrarDeshacer('Movimiento borrado', function () {
@@ -1415,6 +1731,7 @@
     root.abrirNuevaHucha = function () { abrirFormularioHucha(null); };
     root.abrirDetalleHucha = abrirDetalleHucha;
     root.renderHuchas = renderHuchas;
+    root._procesarAhorroProgramado = procesarAhorroProgramado;
     root._huchasEstadoLibre = estadoLibre;
     root._huchasAvisarLibre = avisarLibreNegativo;
 
@@ -1434,9 +1751,20 @@
             };
             root.calculate._huchasEnvuelto = true;
         }
+        procesarAhorroProgramado();
         renderHuchas();
-        setTimeout(renderHuchas, 600);
-        setTimeout(renderHuchas, 1800);
+        setTimeout(function () { procesarAhorroProgramado(); renderHuchas(); }, 600);
+        setTimeout(function () { procesarAhorroProgramado(); renderHuchas(); }, 1800);
+        if (!root._huchasAhorroEscuchando) {
+            root._huchasAhorroEscuchando = true;
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) { procesarAhorroProgramado(); renderHuchas(); }
+            });
+            window.addEventListener('focus', function () {
+                procesarAhorroProgramado(); renderHuchas();
+            });
+            setInterval(function () { procesarAhorroProgramado(); }, 60000);
+        }
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', iniciar);

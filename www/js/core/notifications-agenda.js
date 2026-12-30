@@ -343,6 +343,47 @@
             });
         });
 
+        // Ahorro programado de huchas: aviso a las 09:00 del día de
+        // apartado (el apartado virtual se hace al abrir la app).
+        ((window.finanzasData && window.finanzasData.huchas) || []).forEach(function (h) {
+            var cfg = h && h.ahorroProg;
+            if (!cfg || !cfg.activo || h.estado !== 'activa' || !(Number(h.planMensual) > 0)) return;
+            var movs = (window.finanzasData && window.finanzasData.huchaMovimientos) || [];
+            for (var k = 0; k < 2; k++) {
+                var base = new Date(now.getFullYear(), now.getMonth() + k, 1);
+                var ultimo = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+                var dia = cfg.dia === 'ultimo' ? ultimo
+                    : Math.min(Math.max(1, Number(cfg.dia) || 1), ultimo);
+                var dt = new Date(base.getFullYear(), base.getMonth(), dia, 9, 0);
+                var periodo = base.getFullYear() + '-' + String(base.getMonth() + 1).padStart(2, '0');
+                if (cfg.periodos && cfg.periodos[periodo]) continue;
+                if (movs.some(function (m) {
+                    return m && String(m.huchaId) === String(h.id) &&
+                        m.periodoAutomatico === periodo;
+                })) continue;
+                if (dt <= now || dt > limiteProg) continue;
+                var importeH = Number(h.planMensual)
+                    .toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                notifs.push({
+                    id:        _hashId('hucha_ahorro_' + h.id + '_' + periodo),
+                    titulo:    'Ahorro programado',
+                    cuerpo:    'Hoy tocan ' + importeH + ' € para «' + (h.nombre || 'tu hucha') + '»' +
+                               (cfg.activoNombre ? ' desde ' + cfg.activoNombre : ''),
+                    colorHex:  '#0ea5e9',
+                    itemId:    h.id,
+                    tipo:      'hucha-ahorro',
+                    channelId: 'huchas',
+                    iconName:  'savings',
+                    svgVb: '', svgContent: '', iconBitmapDataUrl: '',
+                    fotoUrl: '', fotoBase64: '',
+                    horaOriginal: '09:00',
+                    puntual: true,
+                    timestamp: dt.getTime()
+                });
+                break;
+            }
+        });
+
         return notifs;
     }
 
@@ -445,6 +486,13 @@
                 p.accountName || p.fromAccountName || '',
                 p.categoryId || '', p.note || '', p.comment || '', p.subtag || '');
         });
+        ((window.finanzasData && window.finanzasData.huchas) || []).forEach(function (h) {
+            var cfg = h && h.ahorroProg;
+            if (!cfg || !cfg.activo) return;
+            puntuales.push('hucha', h.id || '', h.nombre || '', String(h.planMensual || ''),
+                String(cfg.dia || ''), cfg.activoNombre || '', h.estado || '',
+                JSON.stringify(cfg.periodos || {}));
+        });
         var recurrentes = [hoy];
         var items = (data.habitos || []).concat(data.tareasRecurrentes || []);
         items.forEach(function (item) {
@@ -504,6 +552,11 @@
                     await ln.createChannel({
                         id: 'programados', name: 'Pagos programados',
                         description: 'Aviso al ejecutarse un pago programado',
+                        importance: 5, visibility: 1, vibration: true
+                    });
+                    await ln.createChannel({
+                        id: 'huchas', name: 'Huchas',
+                        description: 'Aviso del ahorro programado de tus huchas',
                         importance: 5, visibility: 1, vibration: true
                     });
                 }

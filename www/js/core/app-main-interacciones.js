@@ -1763,7 +1763,12 @@
             if (window._huchaIconPickerCallback) {
                 const _cbHucha = window._huchaIconPickerCallback;
                 window._huchaIconPickerCallback = null;
-                if (tipoSeleccionado === 'icono' && iconoTemporal) {
+                if (tipoSeleccionado === 'imagen') {
+                    const _imgHucha = document.getElementById('imgPreviewMiniatura');
+                    if (_imgHucha && _imgHucha.src && _imgHucha.src !== window.location.href) {
+                        _cbHucha({ imagen: _imgHucha.src });
+                    }
+                } else if (tipoSeleccionado === 'icono' && iconoTemporal) {
                     _cbHucha({
                         icon: iconoTemporal,
                         color: bgColorTemporal,
