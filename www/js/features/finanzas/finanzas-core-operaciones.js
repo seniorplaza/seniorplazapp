@@ -1723,9 +1723,9 @@
         const expBtn = document.getElementById('tab-cat-expense');
         const incBtn = document.getElementById('tab-cat-income');
         const todasBtn = document.getElementById('tab-cat-todas');
-        var expActive = { background:'linear-gradient(135deg,rgba(127,29,29,0.8) 0%,rgba(185,28,28,0.7) 50%,rgba(220,38,38,0.8) 100%)', boxShadow:'0 0 20px rgba(239,68,68,0.5)', border:'1px solid rgba(239,68,68,0.4)', color:'white' };
-        var incActive = { background:'linear-gradient(135deg,rgba(6,78,59,0.8) 0%,rgba(5,150,105,0.7) 50%,rgba(16,185,129,0.8) 100%)', boxShadow:'0 0 20px rgba(16,185,129,0.5)', border:'1px solid rgba(16,185,129,0.4)', color:'white' };
-        var allActive = { background:'linear-gradient(135deg,rgba(30,41,59,0.9) 0%,rgba(51,65,85,0.8) 100%)', boxShadow:'0 0 12px rgba(148,163,184,0.2)', border:'1px solid rgba(148,163,184,0.3)', color:'white' };
+        var expActive = { background:'linear-gradient(135deg,rgba(127,29,29,0.32) 0%,rgba(185,28,28,0.32) 50%,rgba(220,38,38,0.8) 100%)', boxShadow:'0 0 20px rgba(239,68,68,0.5)', border:'1px solid rgba(239,68,68,0.4)', color:'white' };
+        var incActive = { background:'linear-gradient(135deg,rgba(6,78,59,0.32) 0%,rgba(5,150,105,0.32) 50%,rgba(16,185,129,0.8) 100%)', boxShadow:'0 0 20px rgba(16,185,129,0.5)', border:'1px solid rgba(16,185,129,0.4)', color:'white' };
+        var allActive = { background:'linear-gradient(135deg,rgba(30,41,59,0.32) 0%,rgba(51,65,85,0.32) 100%)', boxShadow:'0 0 12px rgba(148,163,184,0.2)', border:'1px solid rgba(148,163,184,0.3)', color:'white' };
         var off = { background:'transparent', boxShadow:'none', border:'1px solid transparent', color:'#64748b' };
         const applyStyle = (el, s) => { if(!el) return; el.style.background=s.background; el.style.boxShadow=s.boxShadow; el.style.border=s.border; el.style.color=s.color; el.style.height='100%'; };
         applyStyle(expBtn,   tipo==='EXPENSE' ? expActive : off);
@@ -1745,8 +1745,8 @@
         var expB = document.getElementById(prefix + '-expense');
         var incB = document.getElementById(prefix + '-income');
 
-        var expActive = { border:'1px solid rgba(239,68,68,0.4)', background:'linear-gradient(135deg,rgba(127,29,29,0.8) 0%,rgba(185,28,28,0.7) 50%,rgba(220,38,38,0.8) 100%)', boxShadow:'0 0 20px rgba(239,68,68,0.5)', color:'white' };
-        var incActive = { border:'1px solid rgba(16,185,129,0.4)', background:'linear-gradient(135deg,rgba(6,78,59,0.8) 0%,rgba(5,150,105,0.7) 50%,rgba(16,185,129,0.8) 100%)', boxShadow:'0 0 20px rgba(16,185,129,0.5)', color:'white' };
+        var expActive = { border:'1px solid rgba(239,68,68,0.4)', background:'linear-gradient(135deg,rgba(127,29,29,0.32) 0%,rgba(185,28,28,0.32) 50%,rgba(220,38,38,0.8) 100%)', boxShadow:'0 0 20px rgba(239,68,68,0.5)', color:'white' };
+        var incActive = { border:'1px solid rgba(16,185,129,0.4)', background:'linear-gradient(135deg,rgba(6,78,59,0.32) 0%,rgba(5,150,105,0.32) 50%,rgba(16,185,129,0.8) 100%)', boxShadow:'0 0 20px rgba(16,185,129,0.5)', color:'white' };
         var off      = { border:'1px solid transparent', background:'transparent', boxShadow:'none', color:'#64748b' };
 
         var sExp = tipo === 'EXPENSE' ? expActive : off;

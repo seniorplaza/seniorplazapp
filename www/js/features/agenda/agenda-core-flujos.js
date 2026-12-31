@@ -466,7 +466,7 @@ function _ensureNuevoRecordatorioModal() {
             <span style="color:#475569;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">Visible siempre en recordatorios</span>
             <div style="display:flex;align-items:center;gap:8px;">
                 <button onclick="cerrarNuevoRecordatorio()" style="height:40px;padding:0 16px;border-radius:12px;background:transparent;border:1px solid rgba(71,85,105,0.45);color:#94a3b8;font-size:13px;font-weight:700;cursor:pointer;">Cancelar</button>
-                <button onclick="guardarNuevoRecordatorio()" style="height:40px;padding:0 16px;border-radius:12px;background:linear-gradient(135deg,rgba(8,47,73,0.95) 0%,rgba(14,116,144,0.9) 55%,rgba(34,211,238,0.92) 100%);border:1px solid rgba(34,211,238,0.3);color:white;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(34,211,238,0.18);">Guardar</button>
+                <button onclick="guardarNuevoRecordatorio()" style="height:40px;padding:0 16px;border-radius:12px;background:rgba(14,116,144,0.22);border:1px solid rgba(34,211,238,0.65);color:#a5f3fc;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(34,211,238,0.18);">Guardar</button>
             </div>
         </div>
     </div>`;

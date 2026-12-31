@@ -435,7 +435,7 @@
   window.compraModalQuitarFoto=function(){ modalFoto=''; var img=document.getElementById('compra-modal-foto-img'),ic=document.getElementById('compra-modal-foto-icono'),q=document.getElementById('compra-modal-quitar-foto'); if(img){img.src='';img.style.display='none';} if(ic)ic.style.display='flex'; if(q)q.style.display='none'; };
   function botonesModal(guardarFn,guardarTxt){
     return '<button onclick="compraCerrarModal()" style="flex:1;height:46px;border-radius:14px;cursor:pointer;background:rgba(71,85,105,.18);border:1px solid rgba(100,116,139,.4);color:#cbd5e1;font-weight:800;font-size:14px;">Cancelar</button>'
-      +'<button onclick="'+guardarFn+'" style="flex:1;height:46px;border-radius:14px;cursor:pointer;background:linear-gradient(135deg,rgba(13,84,74,.95),rgba(20,120,105,.95));border:1px solid rgba(45,212,191,.6);color:#fff;font-weight:900;font-size:14px;">'+guardarTxt+'</button>';
+      +'<button onclick="'+guardarFn+'" style="flex:1;height:46px;border-radius:14px;cursor:pointer;background:rgba(20,120,105,.22);border:1px solid rgba(45,212,191,.65);color:#99f6e4;font-weight:900;font-size:14px;">'+guardarTxt+'</button>';
   }
   function modalSuper(sp){
     modalFoto=sp?sp.foto||'':'';

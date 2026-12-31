@@ -97,10 +97,10 @@
         }
         
         .filtro-btn-active {
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-            border-color: rgba(59, 130, 246, 0.5);
-            color: white;
-            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+            background: rgba(59, 130, 246, 0.18);
+            border-color: rgba(96, 165, 250, 0.65);
+            color: #bfdbfe;
+            box-shadow: none;
         }
         
         .operacion-item-card {

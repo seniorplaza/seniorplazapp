@@ -2269,7 +2269,7 @@
             _actualizarHeaderPreview('icono');
             const btnIcono = document.getElementById('btnOpcionIcono');
             const btnImagen = document.getElementById('btnOpcionImagen');
-            btnIcono.style.cssText = 'width:44px;height:36px;border:none;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:rgba(59,130,246,0.9);box-shadow:0 2px 8px rgba(59,130,246,0.35);';
+            btnIcono.style.cssText = 'width:44px;height:36px;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:rgba(59,130,246,0.28);border:1px solid rgba(96,165,250,0.65);box-shadow:none;';
             btnIcono.querySelector('span').style.color = '#fff';
             btnImagen.style.cssText = 'width:44px;height:36px;border:none;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:transparent;';
             btnImagen.querySelector('span').style.color = '#475569';
@@ -2285,7 +2285,7 @@
             const btnImagen = document.getElementById('btnOpcionImagen');
             btnIcono.style.cssText = 'width:44px;height:36px;border:none;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:transparent;';
             btnIcono.querySelector('span').style.color = '#475569';
-            btnImagen.style.cssText = 'width:44px;height:36px;border:none;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:rgba(59,130,246,0.9);box-shadow:0 2px 8px rgba(59,130,246,0.35);';
+            btnImagen.style.cssText = 'width:44px;height:36px;border-radius:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;background:rgba(59,130,246,0.28);border:1px solid rgba(96,165,250,0.65);box-shadow:none;';
             btnImagen.querySelector('span').style.color = '#fff';
         }
 
@@ -4837,7 +4837,7 @@
                 + '      </button>'
                 + '    </div>'
                 + '  </div>'
-                + '  <div id="pdfViewerBody" style="flex:1;overflow:auto;background:linear-gradient(180deg,rgba(15,23,42,0.98),rgba(2,6,23,0.98));padding:18px;">'
+                + '  <div id="pdfViewerBody" style="flex:1;overflow:auto;background:linear-gradient(180deg,rgba(15,23,42,0.32),rgba(2,6,23,0.32));padding:18px;">'
                 + '    <div id="pdfViewerContent" style="display:flex;flex-direction:column;align-items:center;gap:16px;min-height:100%;"></div>'
                 + '  </div>'
                 + '</div>';
@@ -7591,7 +7591,7 @@
                 var activo = (p === vista);
                 panel.style.display = activo ? '' : 'none';
                 if (activo) {
-                    btn.style.background  = 'linear-gradient(135deg,rgba(113,63,18,0.8) 0%,rgba(161,98,7,0.7) 50%,rgba(202,138,4,0.8) 100%)';
+                    btn.style.background  = 'linear-gradient(135deg,rgba(113,63,18,0.35) 0%,rgba(161,98,7,0.28) 50%,rgba(202,138,4,0.35) 100%)';
                     btn.style.boxShadow   = '0 0 20px rgba(234,179,8,0.4)';
                     btn.style.border      = '1px solid rgba(234,179,8,0.4)';
                     btn.style.color       = 'white';
@@ -7623,7 +7623,7 @@
                                 btn.dataset.completado = shouldBeCompleted ? '1' : '0';
                                 var icon = btn.querySelector('.material-symbols-rounded');
                                 if (shouldBeCompleted) {
-                                    btn.style.background = '#10b981';
+                                    btn.style.background = 'rgba(16,185,129,0.28)';
                                     btn.style.border = '2px solid #10b981';
                                     if (icon) { icon.textContent = 'check'; icon.style.color = 'white'; icon.style.fontWeight = '700'; }
                                 } else {
@@ -7755,8 +7755,8 @@
                     <!-- Dial rueda -->
                     <div style="position:relative;width:100%;height:220px;overflow:hidden;border-radius:18px;background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.06);">
                         <!-- Gradientes arriba/abajo -->
-                        <div style="position:absolute;top:0;left:0;right:0;height:70px;background:linear-gradient(to bottom,rgba(15,23,42,0.95),transparent);z-index:2;pointer-events:none;"></div>
-                        <div style="position:absolute;bottom:0;left:0;right:0;height:70px;background:linear-gradient(to top,rgba(15,23,42,0.95),transparent);z-index:2;pointer-events:none;"></div>
+                        <div style="position:absolute;top:0;left:0;right:0;height:70px;background:linear-gradient(to bottom,rgba(15,23,42,0.32),transparent);z-index:2;pointer-events:none;"></div>
+                        <div style="position:absolute;bottom:0;left:0;right:0;height:70px;background:linear-gradient(to top,rgba(15,23,42,0.32),transparent);z-index:2;pointer-events:none;"></div>
                         <!-- Indicador central -->
                         <div style="position:absolute;top:50%;left:12px;right:12px;transform:translateY(-50%);height:52px;background:rgba(${_dialColorRgb},0.1);border:1px solid rgba(${_dialColorRgb},0.35);border-radius:12px;z-index:1;pointer-events:none;"></div>
                         <!-- Lista scrollable -->
@@ -7903,7 +7903,7 @@
             var offset = elIntervalo ? parseInt(elIntervalo.dataset.offset || 0) : 0;
             var fechaKey = _gymFechaKey(offset);
             if (completado) {
-                btn.style.background = '#10b981';
+                btn.style.background = 'rgba(16,185,129,0.28)';
                 btn.style.border = '2px solid #10b981';
                 icon.textContent = 'check';
                 icon.style.color = 'white';
@@ -11586,8 +11586,8 @@
             if (panelReformas) panelReformas.style.display = vista === 'reforma' ? '' : 'none';
             if (panelMobiliario) panelMobiliario.style.display = vista === 'mobiliario' ? '' : 'none';
 
-            var activeStyleReforma = { background: 'linear-gradient(135deg, rgba(154,52,18,0.8) 0%, rgba(194,65,12,0.7) 50%, rgba(234,88,12,0.8) 100%)', boxShadow: '0 0 20px rgba(249,115,22,0.5)', border: '1px solid rgba(249,115,22,0.4)', color: 'white' };
-            var activeStyleMobiliario = { background: 'linear-gradient(135deg, rgba(30,58,138,0.8) 0%, rgba(29,78,216,0.7) 50%, rgba(37,99,235,0.8) 100%)', boxShadow: '0 0 20px rgba(59,130,246,0.5)', border: '1px solid rgba(59,130,246,0.3)', color: 'white' };
+            var activeStyleReforma = { background: 'linear-gradient(135deg, rgba(154,52,18,0.32) 0%, rgba(194,65,12,0.32) 50%, rgba(234,88,12,0.8) 100%)', boxShadow: '0 0 20px rgba(249,115,22,0.5)', border: '1px solid rgba(249,115,22,0.4)', color: 'white' };
+            var activeStyleMobiliario = { background: 'linear-gradient(135deg, rgba(30,58,138,0.32) 0%, rgba(29,78,216,0.32) 50%, rgba(37,99,235,0.8) 100%)', boxShadow: '0 0 20px rgba(59,130,246,0.5)', border: '1px solid rgba(59,130,246,0.3)', color: 'white' };
             var inactiveStyle = { background: 'transparent', boxShadow: 'none', border: '1px solid transparent', color: '#64748b' };
 
             [btnReforma, btnMobiliario].forEach(function(btn, i) {
@@ -11644,7 +11644,7 @@
                 if (_filtroFavoritosActivo) {
                     btn.style.setProperty('border-color', 'rgba(220,38,38,0.7)', 'important');
                     btn.style.setProperty('color', 'white', 'important');
-                    btn.style.setProperty('background', 'linear-gradient(135deg,rgba(185,28,28,0.9) 0%,rgba(220,38,38,0.85) 50%,rgba(239,68,68,0.9) 100%)', 'important');
+                    btn.style.setProperty('background', 'linear-gradient(135deg,rgba(185,28,28,0.32) 0%,rgba(220,38,38,0.32) 50%,rgba(239,68,68,0.9) 100%)', 'important');
                     btn.style.boxShadow = '0 0 18px rgba(220,38,38,0.5)';
                     if (icon) { icon.style.fontVariationSettings = "'FILL' 1,'wght' 700,'GRAD' 0,'opsz' 24"; icon.style.setProperty('color', 'white', 'important'); }
                 } else {
