@@ -1127,13 +1127,13 @@ function _nutriActualizarBtns() {
     if (bMenor) { bMenor.style.borderColor = window._nutriOrden === 'menor' ? act : inact; bMenor.style.color = window._nutriOrden === 'menor' ? '#10b981' : '#94a3b8'; }
     if (bFav)   { bFav.style.borderColor   = window._nutriSoloFav ? 'rgba(248,113,113,0.6)' : inact; bFav.style.color = window._nutriSoloFav ? '#f87171' : '#94a3b8'; }
     if (bCom)  {
-        bCom.style.background   = window._nutriVista === 'comidas' ? 'linear-gradient(135deg,rgba(5,78,22,0.8) 0%,rgba(6,95,70,0.7) 50%,rgba(4,120,87,0.8) 100%)' : 'transparent';
+        bCom.style.background   = window._nutriVista === 'comidas' ? 'linear-gradient(135deg,rgba(5,78,22,0.35) 0%,rgba(6,95,70,0.28) 50%,rgba(4,120,87,0.35) 100%)' : 'transparent';
         bCom.style.borderColor  = window._nutriVista === 'comidas' ? 'rgba(16,185,129,0.4)' : 'transparent';
         bCom.style.boxShadow    = window._nutriVista === 'comidas' ? '0 0 20px rgba(16,185,129,0.5)' : 'none';
         bCom.style.color        = window._nutriVista === 'comidas' ? 'white' : '#64748b';
     }
     if (bPeso) {
-        bPeso.style.background  = window._nutriVista === 'peso' ? 'linear-gradient(135deg,rgba(5,78,22,0.8) 0%,rgba(6,95,70,0.7) 50%,rgba(4,120,87,0.8) 100%)' : 'transparent';
+        bPeso.style.background  = window._nutriVista === 'peso' ? 'linear-gradient(135deg,rgba(5,78,22,0.35) 0%,rgba(6,95,70,0.28) 50%,rgba(4,120,87,0.35) 100%)' : 'transparent';
         bPeso.style.borderColor = window._nutriVista === 'peso' ? 'rgba(16,185,129,0.4)' : 'transparent';
         bPeso.style.boxShadow   = window._nutriVista === 'peso' ? '0 0 20px rgba(16,185,129,0.5)' : 'none';
         bPeso.style.color       = window._nutriVista === 'peso' ? 'white' : '#64748b';

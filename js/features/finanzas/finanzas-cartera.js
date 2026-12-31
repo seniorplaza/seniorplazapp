@@ -585,6 +585,103 @@
         var prev = document.getElementById('carteraFotoReversoPreview');
         if (prev) prev.innerHTML = '<span class="material-symbols-rounded">add_photo_alternate</span>';
     };
+
+    // Selector de color propio (oscuro, estilo app): sustituye al input
+    // type=color nativo, que en Android sale blanco. Reutilizable:
+    // window.abrirSelectorColorPropio('#7c3aed', function(hex){...})
+    var _pickerColorCb = null, _pickerHsv = { h: 262, s: 83, v: 93 };
+    function _hexAHsv(hex) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+        var n = m ? parseInt(m[1], 16) : 0x7c3aed;
+        var r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+        if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+        return { h: Math.round(h), s: Math.round(mx ? d / mx * 100 : 0), v: Math.round(mx * 100) };
+    }
+    function _hsvAHex(h, s, v) {
+        h = ((h % 360) + 360) % 360; s /= 100; v /= 100;
+        var c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+        function p(n) { var t = Math.round((n + m) * 255).toString(16); return t.length === 1 ? '0' + t : t; }
+        return '#' + p(r) + p(g) + p(b);
+    }
+    function _pintarPickerColor() {
+        var area = document.getElementById('pickerColorArea'), thumb = document.getElementById('pickerColorThumb');
+        var hue = document.getElementById('pickerColorHue'), hexIn = document.getElementById('pickerColorHex');
+        var muestra = document.getElementById('pickerColorMuestra');
+        if (!area) return;
+        var hex = _hsvAHex(_pickerHsv.h, _pickerHsv.s, _pickerHsv.v);
+        area.style.background = 'linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(' + _pickerHsv.h + ',100%,50%))';
+        thumb.style.left = _pickerHsv.s + '%'; thumb.style.top = (100 - _pickerHsv.v) + '%'; thumb.style.background = hex;
+        hue.value = String(_pickerHsv.h);
+        if (document.activeElement !== hexIn) hexIn.value = hex.replace('#', '').toUpperCase();
+        muestra.style.background = hex;
+    }
+    function _cerrarPickerColor() {
+        var m = document.getElementById('modalPickerColor');
+        if (m) m.style.display = 'none';
+        _pickerColorCb = null;
+    }
+    window.abrirSelectorColorPropio = function (colorActual, cb) {
+        _pickerColorCb = typeof cb === 'function' ? cb : null;
+        _pickerHsv = _hexAHsv(colorActual || '#7c3aed');
+        var m = document.getElementById('modalPickerColor');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'modalPickerColor';
+            m.style.cssText = 'display:none;position:fixed;inset:0;z-index:14000;background:rgba(2,6,23,0.78);align-items:center;justify-content:center;padding:16px;';
+            m.innerHTML = '<div style="background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(167,139,250,0.45);border-radius:24px;padding:20px;width:100%;max-width:380px;box-sizing:border-box;">' +
+                '<h3 style="font-weight:800;color:#fff;font-size:16px;margin:0 0 14px;">Color personalizado</h3>' +
+                '<div id="pickerColorArea" style="position:relative;width:100%;height:180px;border-radius:14px;border:1px solid rgba(148,163,184,0.3);cursor:crosshair;overflow:hidden;touch-action:none;">' +
+                '<div id="pickerColorThumb" style="position:absolute;width:20px;height:20px;border-radius:999px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(148,163,184,0.6),0 4px 12px rgba(2,6,23,0.75);transform:translate(-50%,-50%);pointer-events:none;"></div></div>' +
+                '<input id="pickerColorHue" type="range" min="0" max="360" value="262" aria-label="Tono" style="-webkit-appearance:none;appearance:none;width:100%;height:12px;border-radius:999px;border:1px solid rgba(148,163,184,0.3);margin-top:14px;background:linear-gradient(to right,hsl(0,100%,50%),hsl(60,100%,50%),hsl(120,100%,50%),hsl(180,100%,50%),hsl(240,100%,50%),hsl(300,100%,50%),hsl(360,100%,50%));outline:none;">' +
+                '<div style="display:flex;align-items:center;gap:10px;margin-top:14px;">' +
+                '<div id="pickerColorMuestra" style="width:42px;height:42px;border-radius:12px;border:1.5px solid rgba(148,163,184,0.45);flex-shrink:0;"></div>' +
+                '<div style="position:relative;flex:1;"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#64748b;font-size:13px;font-weight:800;pointer-events:none;">#</span>' +
+                '<input id="pickerColorHex" type="text" maxlength="6" placeholder="RRGGBB" aria-label="Color en hexadecimal" style="width:100%;height:42px;box-sizing:border-box;background:rgba(2,6,23,0.55);border:1px solid rgba(148,163,184,0.3);border-radius:12px;color:#e2e8f0;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:0 12px 0 30px;outline:none;"></div></div>' +
+                '<div style="display:flex;gap:10px;margin-top:18px;">' +
+                '<button type="button" id="pickerColorCancelar" style="flex:0 0 34%;padding:13px;border-radius:14px;border:1px solid rgba(148,163,184,0.4);background:rgba(148,163,184,0.08);color:#cbd5e1;font-size:14px;font-weight:800;cursor:pointer;">Cancelar</button>' +
+                '<button type="button" id="pickerColorAceptar" style="flex:1;padding:13px;border-radius:14px;border:1px solid rgba(167,139,250,0.7);background:rgba(124,58,237,0.18);color:#ddd6fe;font-size:14px;font-weight:800;cursor:pointer;">Aceptar</button></div></div>';
+            document.body.appendChild(m);
+            var area = document.getElementById('pickerColorArea');
+            var arrastrando = false;
+            function desdePunto(e) {
+                var r = area.getBoundingClientRect();
+                var x = Math.min(Math.max(e.clientX - r.left, 0), r.width);
+                var y = Math.min(Math.max(e.clientY - r.top, 0), r.height);
+                _pickerHsv.s = Math.round(x / r.width * 100);
+                _pickerHsv.v = 100 - Math.round(y / r.height * 100);
+                _pintarPickerColor();
+            }
+            area.addEventListener('pointerdown', function (e) { arrastrando = true; area.setPointerCapture(e.pointerId); desdePunto(e); });
+            area.addEventListener('pointermove', function (e) { if (arrastrando) desdePunto(e); });
+            area.addEventListener('pointerup', function () { arrastrando = false; });
+            area.addEventListener('pointercancel', function () { arrastrando = false; });
+            document.getElementById('pickerColorHue').addEventListener('input', function () {
+                _pickerHsv.h = Math.min(360, Math.max(0, Number(this.value || 0)));
+                _pintarPickerColor();
+            });
+            document.getElementById('pickerColorHex').addEventListener('input', function () {
+                var limpio = this.value.replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase();
+                this.value = limpio;
+                if (limpio.length === 6) { _pickerHsv = _hexAHsv('#' + limpio); _pintarPickerColor(); }
+            });
+            document.getElementById('pickerColorCancelar').addEventListener('click', _cerrarPickerColor);
+            document.getElementById('pickerColorAceptar').addEventListener('click', function () {
+                var hex = _hsvAHex(_pickerHsv.h, _pickerHsv.s, _pickerHsv.v);
+                var cb = _pickerColorCb;
+                _cerrarPickerColor();
+                if (cb) cb(hex);
+            });
+            m.addEventListener('click', function (e) { if (e.target === m) _cerrarPickerColor(); });
+        }
+        m.style.display = 'flex';
+        _pintarPickerColor();
+    };
+    window.abrirColorPersonalizadoCartera = function () {
+        window.abrirSelectorColorPropio(_colorTmp || '#7c3aed', function (hex) { elegirColorCartera(hex); });
+    };
     // Modal añadir/editar (creado una vez)
     function modal() {
         var m = document.getElementById('modalCartera');
@@ -602,7 +699,7 @@
             '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:14px;padding:10px;margin-bottom:16px;"><span id="carteraFotoReversoPreview" style="width:52px;height:52px;min-width:52px;max-width:52px;min-height:52px;max-height:52px;aspect-ratio:1/1;flex:0 0 52px;box-sizing:border-box;position:relative;border:1px solid rgba(255,255,255,.35);border-radius:12px;overflow:hidden;background:rgba(167,139,250,0.25);display:flex;align-items:center;justify-content:center;color:#ddd6fe;"><span class="material-symbols-rounded">add_photo_alternate</span></span><span style="color:#e2e8f0;font-size:13px;font-weight:800;">Fotocopia del reverso <span style="color:#94a3b8;font-weight:700;">(opcional)</span></span><input type="file" accept="image/*" style="display:none;" onchange="fotoReversoCarteraSeleccionada(this)"></label><button type="button" onclick="quitarFotoReversoCartera()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:12px;font-weight:700;padding:0 0 14px;">Quitar reverso</button>' +
             '<div id="carteraColores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>' +
             '<div id="carteraCampos"></div>' +
-            '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;cursor:pointer;border:none;box-shadow:0 8px 24px rgba(124,58,237,0.35);">Guardar en la cartera</button></form>';
+            '<button type="submit" style="width:100%;padding:13px;border-radius:14px;font-weight:800;font-size:14px;background:rgba(124,58,237,0.18);color:#ddd6fe;cursor:pointer;border:1px solid rgba(167,139,250,0.7);">Guardar en la cartera</button></form>';
         document.body.appendChild(m);
         return m;
     }
@@ -663,7 +760,7 @@
         var colores = ['#1d4ed8', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#d97706', '#059669', '#0f766e', '#0891b2', '#334155', '#111827'];
         document.getElementById('carteraColores').innerHTML = '<span style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-right:2px;">Color</span>' + colores.map(function (c) {
             return '<button type="button" onclick="elegirColorCartera(\'' + c + '\')" aria-label="Color ' + c + '" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:' + c + ';border:3px solid ' + (_colorTmp === c ? '#fff' : 'rgba(255,255,255,0.18)') + ';"></button>';
-        }).join('') + '<label title="Color personalizado" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:3px solid rgba(255,255,255,0.18);display:inline-flex;overflow:hidden;"><input type="color" value="' + esc(_colorTmp || '#7c3aed') + '" oninput="elegirColorCartera(this.value)" style="opacity:0;width:100%;height:100%;cursor:pointer;border:none;padding:0;"></label>';
+        }).join('') + '<button type="button" title="Color personalizado" aria-label="Color personalizado" onclick="abrirColorPersonalizadoCartera()" style="width:30px;height:30px;border-radius:999px;cursor:pointer;background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:3px solid rgba(255,255,255,0.18);padding:0;flex-shrink:0;"></button>';
         var estiloInput = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(167,139,250,0.5);border-radius:12px;padding:12px;color:#fff;font-size:14px;outline:none;';
         var estiloEtiqueta = 'display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;';
         var html = [['nombre', 'Nombre', 'Ej.: entrada de cine'], ['titular', 'Titular', 'Tu nombre']].map(function (c) {

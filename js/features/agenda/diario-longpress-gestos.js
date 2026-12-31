@@ -56,19 +56,19 @@
         var activeStyles = {
             tarea: {
                 border: '1px solid rgba(245,158,11,0.4)',
-                background: 'linear-gradient(135deg,rgba(120,53,15,0.8) 0%,rgba(180,83,9,0.7) 50%,rgba(217,119,6,0.8) 100%)',
+                background: 'linear-gradient(135deg,rgba(120,53,15,0.32) 0%,rgba(180,83,9,0.32) 50%,rgba(217,119,6,0.8) 100%)',
                 boxShadow: '0 0 16px rgba(245,158,11,0.3)',
                 color: 'white'
             },
             recurrente: {
                 border: '1px solid rgba(96,165,250,0.4)',
-                background: 'linear-gradient(135deg,rgba(30,64,175,0.78) 0%,rgba(37,99,235,0.72) 50%,rgba(96,165,250,0.8) 100%)',
+                background: 'linear-gradient(135deg,rgba(30,64,175,0.32) 0%,rgba(37,99,235,0.32) 50%,rgba(96,165,250,0.8) 100%)',
                 boxShadow: '0 0 16px rgba(96,165,250,0.28)',
                 color: 'white'
             },
             recordatorio: {
                 border: '1px solid rgba(34,211,238,0.38)',
-                background: 'linear-gradient(135deg,rgba(8,47,73,0.82) 0%,rgba(14,116,144,0.74) 50%,rgba(34,211,238,0.75) 100%)',
+                background: 'linear-gradient(135deg,rgba(8,47,73,0.32) 0%,rgba(14,116,144,0.32) 50%,rgba(34,211,238,0.75) 100%)',
                 boxShadow: '0 0 16px rgba(34,211,238,0.22)',
                 color: 'white'
             }

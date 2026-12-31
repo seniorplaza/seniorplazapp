@@ -412,12 +412,12 @@
         const titulo = document.getElementById('modalAddGastoTitulo');
         const actDiv = document.getElementById('modalAddGastoActividadDiv');
         if (btnEuro) {
-            btnEuro.style.background = modo === 'euro' ? 'rgba(59,130,246,0.9)' : 'transparent';
+            btnEuro.style.background = modo === 'euro' ? 'rgba(59,130,246,0.28)' : 'transparent';
             btnEuro.style.boxShadow = modo === 'euro' ? '0 2px 8px rgba(59,130,246,0.35)' : 'none';
             btnEuro.querySelector('span').style.color = modo === 'euro' ? '#fff' : '#475569';
         }
         if (btnBook) {
-            btnBook.style.background = modo === 'book' ? 'rgba(59,130,246,0.9)' : 'transparent';
+            btnBook.style.background = modo === 'book' ? 'rgba(59,130,246,0.28)' : 'transparent';
             btnBook.style.boxShadow = modo === 'book' ? '0 2px 8px rgba(59,130,246,0.35)' : 'none';
             btnBook.querySelector('span').style.color = modo === 'book' ? '#fff' : '#475569';
         }
