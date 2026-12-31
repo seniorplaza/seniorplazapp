@@ -1111,22 +1111,39 @@
         };
         pintarFormularioHucha();
     }
-    function resumenFormularioHucha() {
+    function resumenFormularioHuchaHTML() {
         var f = formHucha;
         var falta = Math.max(0, numero(f.objetivo) - numero(f.inicial));
-        var meses = falta <= 0 ? 0 : (numero(f.planMensual) > 0 ? Math.ceil(falta / numero(f.planMensual)) : null);
-        var necesario = '';
-        if (f.fechaObjetivo && falta > 0) {
+        var plan = numero(f.planMensual);
+        var meses = falta <= 0 ? 0 : (plan > 0 ? Math.ceil(falta / plan) : null);
+        var fila = function (etiquetaTxt, valor) {
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;white-space:nowrap;">' +
+                '<span>' + etiquetaTxt + '</span><b>' + valor + '</b></div>';
+        };
+        if (falta <= 0) return fila('Meta alcanzada', fmt(numero(f.objetivo)));
+        var html = fila('Faltan', fmt(falta));
+        if (f.fechaObjetivo) {
             var dias = Math.round((parseFecha(f.fechaObjetivo) - hoyLocal()) / 86400000);
-            necesario = ' · Necesitas ' + fmt(falta / Math.max(1, Math.ceil(dias / 30.4375))) + '/mes';
+            html += '<div style="margin-top:8px;">' +
+                fila('Necesitas', fmt(falta / Math.max(1, Math.ceil(dias / 30.4375))) + '/mes') + '</div>';
         }
-        if (falta <= 0) return 'Meta alcanzada' + necesario;
-        if (meses == null) {
-            return 'Faltan ' + fmt(falta) +
-                ' · Sin plan mensual: añade uno para ver la fecha estimada' + necesario;
+        if (meses != null) {
+            html += '<div style="margin-top:8px;">' +
+                fila('Llegas el', fmtFecha(fechaISO(sumarMeses(hoyLocal(), meses))) + ' aprox.') + '</div>';
+        } else {
+            html += '<button type="button" id="hucha-resumen-plan-btn" style="width:100%;height:44px;margin-top:12px;border-radius:12px;border:1.5px solid rgba(56,189,248,0.9);background:rgba(14,165,233,0.14);color:#e0f2fe;font-size:13px;font-weight:900;cursor:pointer;">Añadir plan mensual</button>';
         }
-        return 'Faltan ' + fmt(falta) + ' · Llegas el ' +
-            fmtFecha(fechaISO(sumarMeses(hoyLocal(), meses))) + ' aprox.' + necesario;
+        return html;
+    }
+    function conectarBotonResumenPlan() {
+        var btn = document.getElementById('hucha-resumen-plan-btn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var plan = document.getElementById('hucha-plan');
+            if (!plan) return;
+            plan.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(function () { plan.focus({ preventScroll: true }); }, 350);
+        });
     }
     function proximaFechaFormulario(f) {
         var hoy = hoyLocal();
@@ -1197,21 +1214,21 @@
             '<input id="hucha-nombre" type="text" value="' + esc(f.nombre) + '" placeholder="Ej. Viaje a Japón" style="' + estiloInput() + '"></div></div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;">' +
             '<div style="min-width:0;">' + etiqueta('Objetivo') +
-            '<div class="hucha-importe-box"><input id="hucha-objetivo" class="importe-grande" type="text" inputmode="decimal" value="' +
-            (f.objetivo ? esc(String(f.objetivo).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
+            '<div class="hucha-importe-box" style="display:flex;justify-content:center;align-items:center;gap:6px;"><input id="hucha-objetivo" class="importe-grande" type="text" inputmode="decimal" value="' +
+            (f.objetivo ? esc(String(f.objetivo).replace('.', ',')) : '') + '" placeholder="0,00" style="flex:none;min-width:0;text-align:right;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="min-width:0;">' + etiqueta(editando ? 'Ya apartado' : 'Ya apartado (opcional)') +
-            '<div class="hucha-importe-box"><input id="hucha-inicial" class="importe-grande" type="text" inputmode="decimal" ' +
+            '<div class="hucha-importe-box" style="display:flex;justify-content:center;align-items:center;gap:6px;"><input id="hucha-inicial" class="importe-grande" type="text" inputmode="decimal" ' +
             (editando ? 'readonly ' : '') + 'value="' + (f.inicial ? esc(String(f.inicial).replace('.', ',')) : '') +
-            '" placeholder="0,00" style="flex:1;min-width:0;' + (editando ? 'opacity:0.65;' : '') + '">' +
+            '" placeholder="0,00" style="flex:none;min-width:0;text-align:right;' + (editando ? 'opacity:0.65;' : '') + '">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div></div>' +
             '<div id="hucha-fuente-inicial-wrap" style="margin-top:14px;display:' +
             (!editando && numero(f.inicial) > 0 ? 'block' : 'none') + ';">' +
             htmlSelectorActivo(f.fuenteInicial, '¿De qué activo sale lo ya apartado?') + '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px;">' +
             '<div style="min-width:0;">' + etiqueta('Plan mensual') +
-            '<div class="hucha-importe-box"><input id="hucha-plan" class="importe-grande" type="text" inputmode="decimal" value="' +
-            (f.planMensual ? esc(String(f.planMensual).replace('.', ',')) : '') + '" placeholder="0,00" style="width:100%;flex:1;min-width:0;">' +
+            '<div class="hucha-importe-box" style="display:flex;justify-content:center;align-items:center;gap:6px;"><input id="hucha-plan" class="importe-grande" type="text" inputmode="decimal" value="' +
+            (f.planMensual ? esc(String(f.planMensual).replace('.', ',')) : '') + '" placeholder="0,00" style="flex:none;min-width:0;text-align:right;">' +
             '<span class="importe-grande-euro" style="flex-shrink:0;">€</span></div></div>' +
             '<div style="min-width:0;">' + etiqueta('Fecha objetivo (opcional)') + botonFecha('hucha-fecha-objetivo-btn', f.fechaObjetivo, 'Sin fecha') +
             (f.fechaObjetivo ? '<button type="button" id="hucha-quitar-fecha" style="border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:800;cursor:pointer;padding:6px 0 0;">Quitar fecha</button>' : '') +
@@ -1219,8 +1236,8 @@
             htmlAhorroFormulario(f) +
             '<div style="margin-top:14px;">' + etiqueta('Nota (opcional)') +
             '<input id="hucha-nota" type="text" value="' + esc(f.nota) + '" placeholder="Para qué es esta hucha" style="' + estiloInput() + '"></div>' +
-            '<div id="hucha-form-resumen" style="margin-top:16px;background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.28);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:800;color:#bae6fd;line-height:1.45;">' +
-            esc(resumenFormularioHucha()) + '</div>' +
+            '<div id="hucha-form-resumen" style="margin-top:16px;background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.28);border-radius:14px;padding:14px 16px;font-size:13px;font-weight:800;color:#bae6fd;line-height:1.45;">' +
+            resumenFormularioHuchaHTML() + '</div>' +
             '<div id="hucha-form-error" style="display:none;margin-top:12px;color:#fca5a5;font-size:13px;font-weight:800;line-height:1.45;"></div>' +
             '<div style="display:flex;gap:10px;margin-top:18px;">' + botonSecundario('hucha-cancelar', 'Cancelar') +
             botonPrincipal('hucha-guardar', editando ? 'Guardar cambios' : 'Crear hucha', 'savings') + '</div>';
@@ -1241,6 +1258,11 @@
     }
     function conectarFormularioHucha() {
         var f = formHucha;
+        conectarBotonResumenPlan();
+        ['hucha-objetivo', 'hucha-inicial', 'hucha-plan'].forEach(function (id) {
+            var inp = document.getElementById(id);
+            if (inp) inp.style.width = Math.max(4, inp.value.length) + 'ch';
+        });
         document.querySelectorAll('[data-hucha-tipo]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 leerFormularioHucha(); f.tipo = btn.getAttribute('data-hucha-tipo');
@@ -1251,11 +1273,12 @@
         ['hucha-nombre', 'hucha-objetivo', 'hucha-inicial', 'hucha-plan', 'hucha-nota'].forEach(function (id) {
             var input = document.getElementById(id);
             if (input) input.addEventListener('input', function () {
+                if (id === 'hucha-objetivo' || id === 'hucha-inicial' || id === 'hucha-plan') input.style.width = Math.max(4, input.value.length) + 'ch';
                 leerFormularioHucha();
                 var wrap = document.getElementById('hucha-fuente-inicial-wrap');
                 if (wrap) wrap.style.display = (!f.id && numero(f.inicial) > 0) ? 'block' : 'none';
                 var resumen = document.getElementById('hucha-form-resumen');
-                if (resumen) resumen.textContent = resumenFormularioHucha();
+                if (resumen) { resumen.innerHTML = resumenFormularioHuchaHTML(); conectarBotonResumenPlan(); }
             });
         });
         var iconoBtn = document.getElementById('hucha-icono-btn');
