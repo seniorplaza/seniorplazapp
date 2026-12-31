@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261230-huchas-libre1';
+const VERSION = '20261231-programados-7h1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -60,7 +60,7 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20261230-huchas-libre1',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20261231-programados-7h1',
     'js/features/finanzas/finanzas-huchas.js?v=20261230-huchas-libre1',
     'css/core/modal-importes-inputs.css?v=20261230-scroll-dia1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
@@ -85,7 +85,7 @@ const SHELL = [
     'js/core/cloudinary-lazy-loading.js?v=20261210-cache1',
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
-    'js/core/notifications-agenda.js?v=20261230-scroll-dia1',
+    'js/core/notifications-agenda.js?v=20261231-programados-7h1',
     'js/core/supabase-sync.js?v=20261222-noop-apertura1',
     'js/features/horario/horario-laboral.js?v=20261218-privacidad-sesion1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
