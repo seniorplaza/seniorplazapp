@@ -1856,10 +1856,13 @@
                 window._huchaIconPickerCallback = null;
                 if (tipoSeleccionado === 'imagen') {
                     const _imgHucha = document.getElementById('imgPreviewMiniatura');
-                    if (_imgHucha && _imgHucha.src && _imgHucha.src !== window.location.href) {
-                        _cbHucha({ imagen: _imgHucha.src });
+                    const _srcHucha = (_imgHucha && (_imgHucha.getAttribute('src') || _imgHucha.src)) ||
+                        document.querySelector('#iconoPreviewBg img')?.getAttribute('src') || '';
+                    if (_srcHucha && _srcHucha !== window.location.href) {
+                        _cbHucha({ imagen: _srcHucha });
                     }
-                } else if (tipoSeleccionado === 'icono' && iconoTemporal) {
+                } else if (tipoSeleccionado === 'icono' && (iconoTemporal || document.getElementById('iconoPreviewBg')?._iconName)) {
+                    iconoTemporal = iconoTemporal || document.getElementById('iconoPreviewBg')._iconName;
                     _cbHucha({
                         icon: iconoTemporal,
                         color: bgColorTemporal,
