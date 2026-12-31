@@ -455,9 +455,9 @@
             div.style.cssText = 'width:100%;margin-top:14px;box-sizing:border-box;';
             div.innerHTML =
                 '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
-                '<div style="background:rgba(14,116,233,0.12);border:1px solid rgba(244,114,182,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#f9a8d4;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
+                '<div style="background:rgba(236,72,153,0.11);border:1px solid rgba(244,114,182,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#f9a8d4;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
                 '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
-                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:12px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#2563eb,#f472b6);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
+                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:12px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#ec4899,#f472b6);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
                 (filas ? '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' + filas + '</div>' : '') +
                 (libreNegativo ? '<div style="margin-top:12px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
             card.appendChild(div);
@@ -601,8 +601,8 @@
             '<div style="font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
             (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) + '</div>';
         var botones = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
-            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:44px;border:1.5px solid rgba(244,114,182,0.75);border-radius:12px;background:rgba(236,72,153,0.10);color:#fce7f3;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-            '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:auto;">add</span>Aportar</button>' +
+            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:44px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
+            '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:0;">add</span>Aportar</button>' +
             '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:44px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
             '</div>';
         if (movil) {
@@ -876,7 +876,7 @@
             wrapGast.style.display = gastadas.length ? '' : 'none';
             wrapGast.innerHTML = gastadas.length ?
                 '<button type="button" id="huchas-toggle-gastadas" style="width:100%;height:42px;border:1.5px solid rgba(71,85,105,0.85);border-radius:12px;background:transparent;color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
-                '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:auto;">inventory_2</span>' +
+                '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:0;">inventory_2</span>' +
                 (mostrarGastadas ? 'Ocultar gastadas' : 'Gastadas (' + gastadas.length + ')') + '</button>' +
                 (mostrarGastadas ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;align-items:start;">' +
                     gastadas.map(tarjetaHucha).join('') + '</div>' : '') : '';
@@ -947,7 +947,7 @@
     }
     function botonPrincipal(id, texto, icono, estiloExtra) {
         return '<button type="button" id="' + id + '" style="flex:1;min-width:0;height:46px;box-sizing:border-box;white-space:nowrap;border:1.5px solid rgba(244,114,182,0.75);border-radius:13px;background:rgba(236,72,153,0.10);color:#fce7f3;font-size:14px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;' + (estiloExtra || '') + '">' +
-            (icono ? '<span class="material-symbols-rounded" style="font-size:20px;display:flex;align-items:center;justify-content:center;width:20px;height:20px;line-height:1;flex-shrink:0;margin:auto;">' + icono + '</span>' : '') + esc(texto) + '</button>';
+            (icono ? '<span class="material-symbols-rounded" style="font-size:20px;display:flex;align-items:center;justify-content:center;width:20px;height:20px;line-height:1;flex-shrink:0;margin:0;">' + icono + '</span>' : '') + esc(texto) + '</button>';
     }
     function botonSecundario(id, texto, peligro, estiloExtra) {
         return '<button type="button" id="' + id + '" style="flex:1;min-width:0;height:46px;box-sizing:border-box;white-space:nowrap;border:1.5px solid ' +
@@ -1207,7 +1207,7 @@
                     (activo ? 'rgba(244,114,182,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
                     (activo ? 'rgba(236,72,153,0.14)' : 'transparent') +
                     ';color:' + (activo ? '#fbcfe8' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-                    '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:auto;">' + t[2] + '</span>' + t[1] + '</button>';
+                    '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:0;">' + t[2] + '</span>' + t[1] + '</button>';
             }).join('') + '</div>' +
             '<div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;">' +
             '<div>' + etiqueta('Icono / foto') + '<button type="button" id="hucha-icono-btn" data-color-icono="' + esc(f.iconColor) + '" data-bg-color="' + esc(f.color) + '" aria-label="Elegir icono o foto" style="border:none;background:transparent;padding:0;cursor:pointer;">' +
@@ -1560,7 +1560,7 @@
                     (activo ? 'rgba(244,114,182,0.9)' : 'rgba(71,85,105,0.95)') + ';background:' +
                     (activo ? 'rgba(236,72,153,0.14)' : 'transparent') +
                     ';color:' + (activo ? '#fbcfe8' : '#e2e8f0') + ';font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;">' +
-                    '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:auto;">' + p[2] + '</span>' + p[1] + '</button>';
+                    '<span class="material-symbols-rounded" style="font-size:19px;display:flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;flex-shrink:0;margin:0;">' + p[2] + '</span>' + p[1] + '</button>';
             }).join('') + '</div>';
         var cabecera = '<div style="display:flex;align-items:flex-start;gap:13px;margin-bottom:18px;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
