@@ -2463,14 +2463,9 @@ function _renderTareasSectionReal() {
         return (!desdeIso || f >= desdeIso) && (!hastaIso || f <= hastaIso);
     });
     const tareasSinFiltro = tareasFiltradas.filter(t => !t.esRecordatorio);
-    // Recordatorios: tambien respetan el intervalo (antes salian todos).
-    // Sin fecha de objetivo se ubican por su fecha de creacion.
-    const recordatoriosSinFiltro = todasTareas.filter(t => {
-        if (!t.esRecordatorio) return false;
-        if (filtro === 'todo' || !desdeIso) return true;
-        const f = t.fecha || (t.creadoEn || '').slice(0, 10) || hoyIso;
-        return f >= desdeIso && f <= hastaIso;
-    });
+    // Recordatorios: el intervalo no les aplica; activos y en espera
+    // (reutilizables) siempre visibles.
+    const recordatoriosSinFiltro = todasTareas.filter(t => t.esRecordatorio);
     const tareas = _aplicarFiltroTareas(tareasSinFiltro, 'tarea');
     const recordatorios = _aplicarFiltroTareas(recordatoriosSinFiltro, 'recordatorio');
     const recurrentesFiltradas = _aplicarFiltroTareas(recurrentes, 'recurrente');
@@ -2478,7 +2473,7 @@ function _renderTareasSectionReal() {
     const vistaActiva = window._vistaTareasActiva || 'tarea';
     const intervaloWrap = document.getElementById('tareas-intervalo-wrapper');
     if (intervaloWrap) {
-        const desactivado = vistaActiva === 'recurrente';
+        const desactivado = vistaActiva !== 'tarea';
         intervaloWrap.style.opacity = desactivado ? '0.45' : '';
         intervaloWrap.style.pointerEvents = desactivado ? 'none' : '';
         intervaloWrap.setAttribute('aria-disabled', desactivado ? 'true' : 'false');
@@ -2502,7 +2497,7 @@ function _renderTareasSectionReal() {
     }
     if (mostrarRecordatorios && recordatorios.length === 0) {
         container.innerHTML = _filtroTareasActivo() ? _vacioFiltro('notifications_active')
-            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">notifications_active</span><p style="color:#475569;font-size:14px;margin:0;">No hay recordatorios en este periodo</p></div>`;
+            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">notifications_active</span><p style="color:#475569;font-size:14px;margin:0;">No hay recordatorios</p></div>`;
         return;
     }
     if (!mostrarRecurrentes && !mostrarTareas && !mostrarRecordatorios) { container.innerHTML = ''; return; }
@@ -2541,14 +2536,18 @@ function _renderTareasSectionReal() {
         tareasListFlat = tareas;
     }
     if (mostrarRecordatorios && recordatorios.length > 0) {
-        const fechaDe = t => t.fecha || (t.creadoEn || '').slice(0, 10) || hoyIso;
-        const ordenados = [...recordatorios].sort((a, b) => fechaDe(a).localeCompare(fechaDe(b)) || (a.hora || '').localeCompare(b.hora || ''));
-        const grupos = {};
-        ordenados.forEach(t => { const f = fechaDe(t); if (!grupos[f]) grupos[f] = []; grupos[f].push(t); });
-        Object.keys(grupos).sort().forEach((fecha, fi) => {
-            const isPast = fecha < hoyIso;
-            html += `<div class="op-date-header" style="margin:${fi > 0 ? '20px' : '0'} 0 12px;color:${isPast ? '#475569' : '#f1f5f9'}">${_formatFechaTareaHeader(fecha)}</div>`;
-            html += grupos[fecha].map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, grupos[fecha].length)).join('');
+        const objetivo = t => (t.timerData && t.timerData.targetTime) || 0;
+        const ahoraMs = Date.now();
+        const activos = recordatorios.filter(t => !t.completada && objetivo(t) > ahoraMs)
+            .sort((a, b) => objetivo(a) - objetivo(b));
+        const enEspera = recordatorios.filter(t => !activos.includes(t))
+            .sort((a, b) => objetivo(b) - objetivo(a));
+        let fi = 0;
+        [['ACTIVOS', activos], ['EN ESPERA', enEspera]].forEach(([titulo, lista]) => {
+            if (!lista.length) return;
+            html += `<div class="op-date-header" style="margin:${fi > 0 ? '20px' : '0'} 0 12px;">${titulo}</div>`;
+            html += lista.map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, lista.length)).join('');
+            fi++;
         });
         tareasListFlat = recordatorios;
     }

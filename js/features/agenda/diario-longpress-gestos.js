@@ -84,7 +84,7 @@
         });
         var intervaloWrap = document.getElementById('tareas-intervalo-wrapper');
         if (intervaloWrap) {
-            var desactivado = vista === 'recurrente';
+            var desactivado = vista !== 'tarea';
             intervaloWrap.style.opacity = desactivado ? '0.45' : '';
             intervaloWrap.style.pointerEvents = desactivado ? 'none' : '';
             intervaloWrap.setAttribute('aria-disabled', desactivado ? 'true' : 'false');
