@@ -6093,13 +6093,24 @@
             .map(x => x.id);
         _progConfirmarEliminar(ids, () => cerrarModalEditarProgramado());
     }
-    function _ejecutarProgramadosVencidos() {
-        if (!window.finanzasData || !Array.isArray(window.finanzasData.programados)) return;
-        const hoy = new Date(); hoy.setHours(0,0,0,0);
+    // Ejecución y aviso a las 07:00 locales del día programado
+    // (David, 2026-12-31). Antes de esa hora sigue siendo previsto en
+    // Operaciones/Estadísticas; desde las 07:00, o al abrir si ya
+    // venció en días anteriores, se ejecuta una sola vez.
+    function _instanteEjecucionProgramado(p) {
+        if (!p || !p.scheduledDate) return null;
+        const d = new Date(p.scheduledDate + 'T07:00:00');
+        return isNaN(d.getTime()) ? null : d;
+    }
+    function _ejecutarProgramadosVencidos(ahora) {
+        if (!window.finanzasData || !Array.isArray(window.finanzasData.programados)) return 0;
+        const ahoraMs = (ahora && typeof ahora.getTime === 'function') ? ahora.getTime()
+            : (typeof ahora === 'number' ? ahora : Date.now());
         const vencidos = window.finanzasData.programados.filter(p => {
-            const d = new Date(p.scheduledDate + 'T00:00:00'); return d <= hoy;
+            const d = _instanteEjecucionProgramado(p);
+            return !!d && d.getTime() <= ahoraMs;
         });
-        if (vencidos.length === 0) return;
+        if (vencidos.length === 0) return 0;
         if (!Array.isArray(window.finanzasData.operaciones)) window.finanzasData.operaciones = [];
         // Primero fuera de programados: si aplicar el saldo dispara un
         // guardado por el evento input, nunca se guarda un estado con
@@ -6129,7 +6140,7 @@
             if (p.subtag) op.subtag = p.subtag;
             _sellarNombresOp(op);
             window.finanzasData.operaciones.push(op);
-            // El saldo se mueve solo ahora, al llegar el día, una vez.
+            // El saldo se mueve solo ahora, desde las 07:00, una vez.
             // Sin cuenta (series antiguas) no se inventa ningún cargo.
             _aplicarEfectosOperacion(op, 1);
             ejecutados++;
@@ -6138,6 +6149,84 @@
         guardarDatos && guardarDatos();
         if (ejecutados > 0) _mostrarToast && _mostrarToast('check_circle', '#10b981', ejecutados === 1 ? '1 pago ejecutado' : ejecutados + ' pagos ejecutados');
         if (ejecutados > 0 && _libreAntesProg && window._huchasAvisarLibre) setTimeout(() => window._huchasAvisarLibre(_indicesProg, _libreAntesProg), 900);
+        return ejecutados;
+    }
+    // Si la app está abierta antes de las 07:00, ejecutar al llegar la
+    // hora sin esperar a entrar en Operaciones/Estadísticas. Al volver
+    // a primer plano, recibir sync o confirmarse la sesión se revisa
+    // también lo vencido y se rearma el temporizador con la lista viva
+    // (crear/editar/borrar/deshacer pasa por guardarFinanzasData, que
+    // reprograma avisos; aquí se rearma en cada revisión y guardado
+    // de finanzas mediante el envoltorio de abajo).
+    let _timerProgramados7 = null;
+    let _revisandoProgramados7 = false;
+    let _revisarProgramados7Pendiente = false;
+    function _revisarProgramados7() {
+        if (_revisandoProgramados7) { _revisarProgramados7Pendiente = true; return 0; }
+        _revisandoProgramados7 = true;
+        let totalEjecutados = 0;
+        try {
+            do {
+                _revisarProgramados7Pendiente = false;
+                if (_timerProgramados7) { clearTimeout(_timerProgramados7); _timerProgramados7 = null; }
+                if (!window._sesionConfirmada || !window.finanzasData
+                        || !Array.isArray(window.finanzasData.programados)) break;
+                const ejecutados = _ejecutarProgramadosVencidos();
+                totalEjecutados += ejecutados;
+                if (ejecutados > 0) {
+                    if (typeof renderHistorialOperaciones === 'function') try { renderHistorialOperaciones(); } catch (e) {}
+                    if (typeof renderEstadisticas === 'function') try { renderEstadisticas(); } catch (e) {}
+                    if (typeof window._huchasRender === 'function') try { window._huchasRender(); } catch (e) {}
+                }
+                const ahora = Date.now();
+                let proximo = Infinity;
+                (window.finanzasData.programados || []).forEach(p => {
+                    const d = _instanteEjecucionProgramado(p);
+                    if (d && d.getTime() > ahora && d.getTime() < proximo) proximo = d.getTime();
+                });
+                if (isFinite(proximo)) {
+                    _timerProgramados7 = setTimeout(_revisarProgramados7,
+                        Math.min(proximo - ahora + 50, 2147483647));
+                }
+            } while (_revisarProgramados7Pendiente);
+        } finally {
+            _revisandoProgramados7 = false;
+        }
+        return totalEjecutados;
+    }
+    // Crear/editar/borrar/deshacer un programado guarda finanzas:
+    // rearmar el temporizador con la lista resultante. Diferido para
+    // no reentrar en el guardado que dispara la propia ejecución.
+    const _origGuardarFinanzas7 = window.guardarFinanzasData;
+    if (typeof _origGuardarFinanzas7 === 'function' && !_origGuardarFinanzas7._programados7) {
+        const _guardarFinanzas7 = function () {
+            const r = _origGuardarFinanzas7.apply(this, arguments);
+            setTimeout(_revisarProgramados7, 0);
+            return r;
+        };
+        _guardarFinanzas7._programados7 = true;
+        window.guardarFinanzasData = _guardarFinanzas7;
+    }
+    window._revisarProgramados7 = _revisarProgramados7;
+    window._programados7Internals = {
+        instante: _instanteEjecucionProgramado,
+        ejecutar: _ejecutarProgramadosVencidos,
+        revisar: _revisarProgramados7
+    };
+    document.addEventListener('seniorplazapp:sesion-confirmada', function () {
+        setTimeout(_revisarProgramados7, 0);
+    });
+    document.addEventListener('seniorplazapp:datos-sync-aplicados', function () {
+        setTimeout(_revisarProgramados7, 0);
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) _revisarProgramados7();
+    });
+    document.addEventListener('resume', _revisarProgramados7);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(_revisarProgramados7, 0); });
+    } else {
+        setTimeout(_revisarProgramados7, 0);
     }
     function _renderProgSubtags(cat, sectionId, gridId, subtagVar) {
         const section = document.getElementById(sectionId);

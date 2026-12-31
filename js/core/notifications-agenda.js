@@ -312,14 +312,17 @@
             }
         });
 
-        // Pagos programados: un aviso por pago a las 00:00 del día de
-        // ejecución (David, 2026-12-29), solo los de la ventana de 30
-        // días; la ventana se renueva al abrir/cambiar de día/sincronizar.
-        // Tipo propio sin temporizador: el contador nativo ni lo mira.
-        var limiteProg = new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS_AHEAD);
+        // Pagos programados: un aviso por pago a las 07:00 del día de
+        // ejecución (David, 2026-12-31; antes 00:00), solo los de la
+        // ventana de 30 días; la ventana se renueva al abrir/cambiar
+        // de día/sincronizar. Mismo id determinista por pago: al abrir
+        // la APK nueva, el lote de las 07:00 sustituye en el SO al de
+        // las 00:00 ya agendado. Tipo propio sin temporizador: el
+        // contador nativo ni lo mira.
+        var limiteProg = new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS_AHEAD, 23, 59, 59);
         ((window.finanzasData && window.finanzasData.programados) || []).forEach(function (p) {
             if (!p || !p.scheduledDate) return;
-            var dt = new Date(p.scheduledDate + 'T00:00:00');
+            var dt = new Date(p.scheduledDate + 'T07:00:00');
             if (isNaN(dt.getTime()) || dt <= now || dt > limiteProg) return;
             var esIngreso = p.type === 'INCOME';
             var importe = Math.abs(Number(p.amount) || 0)
@@ -337,7 +340,7 @@
                 iconName:  'schedule_send',
                 svgVb: '', svgContent: '', iconBitmapDataUrl: '',
                 fotoUrl: '', fotoBase64: '',
-                horaOriginal: '00:00',
+                horaOriginal: '07:00',
                 puntual: true,
                 timestamp: dt.getTime()
             });
@@ -458,7 +461,7 @@
         var completo = !!_getAndroid();
         var hoy = _hoyStr();
         var ahora = Date.now();
-        var puntuales = [hoy];
+        var puntuales = [hoy, 'programados-07'];
         (data.tareas || []).forEach(function (t) {
             if (!t || t.completada) return;
             var target = _parseReminderTimerTarget(t);
@@ -480,7 +483,7 @@
         limiteFirma.setDate(limiteFirma.getDate() + DAYS_AHEAD);
         var limiteFirmaStr = _dateToStr(limiteFirma);
         ((window.finanzasData && window.finanzasData.programados) || []).forEach(function (p) {
-            if (!p || !p.scheduledDate || p.scheduledDate <= hoy || p.scheduledDate > limiteFirmaStr) return;
+            if (!p || !p.scheduledDate || p.scheduledDate < hoy || p.scheduledDate > limiteFirmaStr) return;
             puntuales.push('prog', p.id || '', p.scheduledDate, p.type || '',
                 p.amount == null ? '' : String(p.amount),
                 p.accountName || p.fromAccountName || '',
