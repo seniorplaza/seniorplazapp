@@ -1453,6 +1453,8 @@
 
     // ---------------- detalle ----------------
     function marcadorTemporal(h, calc) {
+        var programadoActivo = !!(h.ahorroProg && h.ahorroProg.activo);
+        if (!(calc.ahorrado > 0) && !(calc.plan > 0) && !programadoActivo) return '';
         var hoy = hoyLocal();
         var inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
         var fin = parseFecha(h.fechaObjetivo || calc.fechaEstimada) || sumarMeses(hoy, 5);
