@@ -266,6 +266,10 @@
             #welcome-screen { justify-content: center; }
         }
         #welcome-screen.visible { opacity: 1; }
+        @media (max-width: 768px) {
+            /* Saludo y fecha un poco mas abajo en movil/APK (60 -> 78px) */
+            #welcome-screen .welcome-inner { padding-top: 78px !important; }
+        }
         #welcome-screen.hidden  { opacity: 0; pointer-events: none; }
         body:has(#welcome-screen.visible) .footer-text {
             display: none !important;
