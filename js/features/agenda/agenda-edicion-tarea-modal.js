@@ -213,10 +213,22 @@ function abrirEditarTarea(id, tipo) {
     window._editTareaCatObj = item.categoria || null;
     window._editTareaCatId = item.categoriaId || _editResolveCatId(item.categoria) || null;
     window._editTareaEtiqueta = item.etiqueta || null;
-    _editRenderCatDropdown('tarea');
     if (categoriaWrap) categoriaWrap.style.display = 'block';
     var _catLabel = categoriaWrap ? categoriaWrap.querySelector('label') : null;
     if (_catLabel) _catLabel.textContent = esRecordatorio ? 'Miniatura' : 'Categoría';
+    if (esRecordatorio) {
+        // Miniatura propia (icono+color o foto), sin selector de categorías.
+        window._editRecordatorioMiniatura = _miniaturaRecordatorioNormalizar(item.categoria);
+        if (categoriaWrap) {
+            categoriaWrap.innerHTML = (_catLabel ? _catLabel.outerHTML : '') +
+                '<div id="editRecordatorioMiniatura"></div>';
+            _renderBotonMiniaturaRecordatorio(
+                document.getElementById('editRecordatorioMiniatura'),
+                window._editRecordatorioMiniatura, 'editar');
+        }
+    } else {
+        _editRenderCatDropdown('tarea');
+    }
     if (subitemsWrap) subitemsWrap.style.display = esRecordatorio ? 'none' : 'block';
     if (recordatoriosWrap) recordatoriosWrap.style.display = esRecordatorio ? 'none' : 'block';
     if (recordatorioTimerWrap) recordatorioTimerWrap.style.display = esRecordatorio ? 'block' : 'none';
@@ -398,16 +410,10 @@ function guardarEditarTarea() {
         }
         delete item.subitems;
         delete item.etiqueta;
-        // Miniatura elegida como en categorías (icono/color/foto);
-        // sin elección se conserva la que ya tenía.
-        var _catsMini = (window.finanzasData && window.finanzasData.categorias) || [];
-        var _catMini = window._editTareaCatId ? _catsMini.find(c => c.id === window._editTareaCatId) : null;
-        if (_catMini) {
-            item.categoriaId = _catMini.id;
-            item.categoria = { icono: _catMini.icon, color: _catMini.color, nombre: _catMini.name, svgData: _catMini.svgData || null, iconoImagen: _catMini.iconoImagen || null, bgGradient: _catMini.bgGradient || null, iconColor: _catMini.iconColor || null };
-        } else if (!item.categoria) {
-            item.categoria = { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
-        }
+        // Miniatura propia elegida (icono+color o foto); nunca categoría.
+        item.categoriaId = null;
+        item.categoria = _miniaturaRecordatorioNormalizar(
+            window._editRecordatorioMiniatura || item.categoria);
         var timerData = null;
         if (window._editRecordatorioTimerTargetAt) {
             timerData = _editRecordatorioDataFromTarget(window._editRecordatorioTimerTargetAt, window._editRecordatorioTimerMinutes || 1);
