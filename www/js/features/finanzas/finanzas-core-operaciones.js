@@ -656,16 +656,16 @@
             ${activasHTML ? `<div id="vlActivasContainer">${activasHTML}</div>` : ''}
 
             <!-- Totales dinámicos -->
-            <div class="grid grid-cols-2 gap-3">
-                <div class="rounded-2xl p-4" style="background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.2);">
+            <div class="grid gap-3" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);">
+                <div class="rounded-2xl p-4" style="background:rgba(234,179,8,0.08);border:1px solid rgba(234,179,8,0.2);min-width:0;">
                     <span style="font-size:9px;color:#eab308;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:4px;">Días en Alta</span>
-                    <div class="font-mono font-black text-yellow-300" style="font-size:42px;line-height:1.1;margin:6px 0;" id="vlDiasAlta">${diasAlta.toLocaleString('es-ES')}</div>
-                    <div class="text-slate-500 mt-1" style="font-size:13px;white-space:nowrap;" id="vlDiasAltaFmt">${_VL.formatDias(diasAlta)}</div>
+                    <div class="font-mono font-black text-yellow-300" style="font-size:32px;line-height:1.1;margin:6px 0;" id="vlDiasAlta">${diasAlta.toLocaleString('es-ES')}</div>
+                    <div class="text-slate-500 mt-1" style="font-size:11px;white-space:nowrap;" id="vlDiasAltaFmt">${_VL.formatDias(diasAlta)}</div>
                 </div>
-                <div class="rounded-2xl p-4" style="background:rgba(234,179,8,0.05);border:1px solid rgba(234,179,8,0.15);">
+                <div class="rounded-2xl p-4" style="background:rgba(234,179,8,0.05);border:1px solid rgba(234,179,8,0.15);min-width:0;">
                     <span style="font-size:9px;color:#ca8a04;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:4px;">Días Computables</span>
-                    <div class="font-mono font-black text-white" style="font-size:42px;line-height:1.1;margin:6px 0;" id="vlDiasComp">${diasComp.toLocaleString('es-ES')}</div>
-                    <div class="text-slate-500 mt-1" style="font-size:13px;white-space:nowrap;" id="vlDiasCompFmt">${_VL.formatDias(diasComp)}</div>
+                    <div class="font-mono font-black text-white" style="font-size:32px;line-height:1.1;margin:6px 0;" id="vlDiasComp">${diasComp.toLocaleString('es-ES')}</div>
+                    <div class="text-slate-500 mt-1" style="font-size:11px;white-space:nowrap;" id="vlDiasCompFmt">${_VL.formatDias(diasComp)}</div>
                 </div>
             </div>
         </div>`;
