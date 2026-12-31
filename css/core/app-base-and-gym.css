@@ -2938,7 +2938,7 @@
             /* Ajustar navbar inferior según viewport - FLOTANTE */
             #mobileBottomNav {
                 height: max(70px, 10vh) !important;
-                bottom: 24px !important; /* Despegado del fondo */
+                bottom: calc(26px + env(safe-area-inset-bottom, 0px)) !important; /* Despegado del fondo */
                 left: 16px !important;
                 right: 16px !important;
                 border-radius: 24px !important;
@@ -3113,7 +3113,7 @@
             #mobileBottomNav {
                 display: flex !important;
                 position: fixed !important;
-                bottom: 20px !important;
+                bottom: calc(26px + env(safe-area-inset-bottom, 0px)) !important;
                 top: auto !important;
                 left: 16px !important;
                 right: 16px !important;
@@ -5071,7 +5071,7 @@
         /* Nav ocupa todo el ancho móvil */
         body.mobile-view nav {
             position: fixed !important;
-            bottom: 20px !important;
+            bottom: calc(26px + env(safe-area-inset-bottom, 0px)) !important;
             top: auto !important;
             left: 16px !important;
             right: 16px !important;
