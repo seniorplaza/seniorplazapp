@@ -2511,10 +2511,11 @@ function _renderTareasSectionReal() {
         html += `<div class="op-date-header" style="margin-bottom:12px;">${fechaUpper}</div>`;
         const total = recurrentesFiltradas.length;
         html += recurrentesConOcurrenciaFiltradas.map((x, idx) => {
-            // Fecha visible tambien en historico: desde cuando existe la serie.
-            const info = _actInfoRecurrente(x.t, x.ocurrencia);
-            // Color del chip de hora segun la proxima ocurrencia real, no hoy.
-            const proxima = (x.ocurrencia && x.ocurrencia >= hoy) ? x.ocurrencia : _actProximaOcurrencia(x.t);
+            // «Proxima» es siempre la proxima ocurrencia desde hoy,
+            // nunca una pasada del intervalo visible (en diciembre
+            // salia «miercoles 30» estando ya a 31).
+            const proxima = _actProximaOcurrencia(x.t);
+            const info = _actInfoRecurrente(x.t, proxima);
             return _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
         }).join('');
         tareasListFlat = recurrentesFiltradas;

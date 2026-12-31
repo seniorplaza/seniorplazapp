@@ -206,9 +206,10 @@ function abrirEditarTarea(id, tipo) {
         var targetAt = item.timerTargetAt || ((item.fecha && item.hora) ? (item.fecha + 'T' + item.hora + ':00') : '');
         var targetDate = targetAt ? new Date(targetAt) : null;
         var segundosRestantes = targetDate && !isNaN(targetDate.getTime()) && targetDate.getTime() > Date.now()
-            ? Math.round((targetDate.getTime() - Date.now()) / 1000) : 0;
+            ? Math.round((targetDate.getTime() - Date.now()) / 1000)
+            : Math.max(0, parseInt(item.timerSeconds, 10) || ((parseInt(item.timerMinutes, 10) || 0) * 60));
         window._editRecordatorioTimerMinutes = segundosRestantes > 0 ? Math.round(segundosRestantes / 60) : null;
-        window._editRecordatorioTimerTargetAt = segundosRestantes > 0 && targetDate ? targetDate.toISOString() : '';
+        window._editRecordatorioTimerTargetAt = segundosRestantes > 0 && targetDate && targetDate.getTime() > Date.now() ? targetDate.toISOString() : '';
         window._editRecordatorioTimerSegundos = segundosRestantes;
         window._editRecordatorioTimerSegundosInicial = segundosRestantes;
         window._editRecordatorioRuedas = (typeof _crearRuedasTimer === 'function')
@@ -376,6 +377,10 @@ function guardarEditarTarea() {
             timerData = _agendaBuildReminderTimerDataSegundos(window._editRecordatorioTimerSegundos);
         }
         if (timerData) {
+            // Reactivar un vencido/aceptado: sin desmarcar completada,
+            // notificaciones y pastilla SP lo siguen saltando.
+            item.completada = false;
+            if (item.estado === 'completada') item.estado = 'pendiente';
             item.fecha = timerData.fecha;
             item.hora = timerData.hora;
             item.recordatorios = [timerData.hora];
