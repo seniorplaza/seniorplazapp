@@ -7,7 +7,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "sync": "npx cap copy android",
     "watch": "chokidar \"www/**/*\" -c \"npm run sync\"",
-    "capacitor:sync:after": "node scripts/capacitor-oauth-manifest.js && node scripts/capacitor-contador-nativo.js && node scripts/capacitor-icono-nitido.js"
+    "capacitor:sync:after": "node scripts/capacitor-oauth-manifest.js && node scripts/capacitor-contador-nativo.js && node scripts/capacitor-icono-nitido.js && node scripts/capacitor-sin-overscroll.js"
   },
   "repository": {
     "type": "git",
@@ -22,13 +22,14 @@
   },
   "homepage": "https://github.com/seniorplaza/seniorplazapp#readme",
   "dependencies": {
-    "@capacitor/android": "^8.2.0",
-    "@capacitor/app": "^8.0.0",
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
     "@capacitor/browser": "^8.0.0",
-    "@capacitor/cli": "^8.2.0",
-    "@capacitor/core": "^8.2.0",
-    "@capacitor/local-notifications": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.1"
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/status-bar": "^8.0.6"
   },
   "devDependencies": {
     "chokidar-cli": "^3.0.0"

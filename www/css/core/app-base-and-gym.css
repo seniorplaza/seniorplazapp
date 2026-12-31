@@ -141,6 +141,12 @@
             background-color: #0a0f1e;
             overscroll-behavior: none; /* Evita el rebote/bounce de Android al llegar al final */
         }
+        /* Android estiraba/deformaba tarjetas al tirar desde arriba:
+           sin overscroll en raíz ni contenedor principal. El gesto
+           propio de refrescar sigue recibiendo los toques. */
+        html, body, #main-app, main {
+            overscroll-behavior-y: none !important;
+        }
 
         body { 
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; 
@@ -5703,10 +5709,10 @@
             #main-app { padding-bottom: 0 !important; }
             main {
                 margin-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px) !important;
-                padding: 0 16px calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px)) !important;
             }
             #main-app:has(#finanzas-cartera.active) main {
-                padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
             }
             html { scroll-padding-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px); }
         }
