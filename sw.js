@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20261231-toast-deshacer1';
+const VERSION = '20261231-toast-compacto1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -48,7 +48,7 @@ const SHELL = [
     'css/features/nutricion/nutricion-modal-mobile-hide-close.css?v=20261210-cache1',
     'js/core/cartera-fusion.js?v=20261218-cartera-fusion1',
     'js/core/snapshot-fusion.js?v=20261230-scroll-dia1',
-    'js/core/app-main-interacciones.js?v=20261231-toast-deshacer1',
+    'js/core/app-main-interacciones.js?v=20261231-toast-compacto1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
     'js/features/finanzas/finanzas-cartera.js?v=20261222-cartera-chip-cuadrado1',
     'js/features/finanzas/inversiones-tiempo-real.js?v=20261222-rollback-manana1',
@@ -60,8 +60,8 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20261231-toast-deshacer1',
-    'js/features/finanzas/finanzas-huchas.js?v=20261231-toast-deshacer1',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20261231-toast-compacto1',
+    'js/features/finanzas/finanzas-huchas.js?v=20261231-toast-compacto1',
     'css/core/modal-importes-inputs.css?v=20261230-scroll-dia1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
     'css/core/operaciones-filtro-accordion.css?v=20261210-cache1',

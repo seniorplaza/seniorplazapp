@@ -5726,9 +5726,9 @@
         const t = document.createElement('div');
         t.id = 'prog-toast-deshacer';
         const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
-        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:18px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:max-content;min-width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
+        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
         const txt = document.createElement('span');
-        txt.style.cssText = 'white-space:nowrap;';
+        txt.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;';
         txt.textContent = texto || (anteriores.length + ' programados actualizados');
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = 'Deshacer';
@@ -6055,9 +6055,9 @@
         const t = document.createElement('div');
         t.id = 'prog-toast-deshacer';
         const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
-        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(239,68,68,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:18px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:max-content;min-width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
+        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(239,68,68,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
         const txt = document.createElement('span');
-        txt.style.cssText = 'white-space:nowrap;';
+        txt.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;';
         txt.textContent = borrados.length + (borrados.length === 1 ? ' programado eliminado' : ' programados eliminados');
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = 'Deshacer';
