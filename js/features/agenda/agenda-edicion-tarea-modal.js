@@ -106,8 +106,27 @@ function editRecordatorioClearTimer() {
     window._editRecordatorioTimerMinutes = null;
     window._editRecordatorioTimerTargetAt = '';
     window._editRecordatorioTimerSegundos = 0;
+    window._editRecordatorioCustomAplicado = null;
+    var custom = document.getElementById('editRecordatorioTimerCustom');
+    if (custom) custom.value = '';
     if (window._editRecordatorioRuedas) window._editRecordatorioRuedas.setSegundos(0, true);
     _renderEditRecordatorioTimerUI();
+}
+
+// Botón Aplicar del campo Minutos: fija el timer y lo enseña en el
+// resumen. Antes esta función no existía y Aplicar no hacía nada.
+function editRecordatorioAplicarTimerCustom() {
+    var custom = document.getElementById('editRecordatorioTimerCustom');
+    var minutos = custom ? parseInt(custom.value, 10) : 0;
+    if (!minutos || minutos < 1) {
+        if (typeof _mostrarToast === 'function') _mostrarToast('warning', '#f59e0b', 'Pon los minutos del timer');
+        return false;
+    }
+    minutos = Math.min(10080, minutos);
+    if (custom) custom.value = String(minutos);
+    window._editRecordatorioCustomAplicado = minutos;
+    editRecordatorioSetTimer(minutos);
+    return true;
 }
 
 function _editTareaAddSubitem() {
@@ -195,7 +214,9 @@ function abrirEditarTarea(id, tipo) {
     window._editTareaCatId = item.categoriaId || _editResolveCatId(item.categoria) || null;
     window._editTareaEtiqueta = item.etiqueta || null;
     _editRenderCatDropdown('tarea');
-    if (categoriaWrap) categoriaWrap.style.display = esRecordatorio ? 'none' : 'block';
+    if (categoriaWrap) categoriaWrap.style.display = 'block';
+    var _catLabel = categoriaWrap ? categoriaWrap.querySelector('label') : null;
+    if (_catLabel) _catLabel.textContent = esRecordatorio ? 'Miniatura' : 'Categoría';
     if (subitemsWrap) subitemsWrap.style.display = esRecordatorio ? 'none' : 'block';
     if (recordatoriosWrap) recordatoriosWrap.style.display = esRecordatorio ? 'none' : 'block';
     if (recordatorioTimerWrap) recordatorioTimerWrap.style.display = esRecordatorio ? 'block' : 'none';
@@ -220,6 +241,9 @@ function abrirEditarTarea(id, tipo) {
                     _renderEditRecordatorioTimerUI();
                 })
             : null;
+        var _customIn = document.getElementById('editRecordatorioTimerCustom');
+        if (_customIn) _customIn.value = segundosRestantes > 0 ? String(Math.round(segundosRestantes / 60)) : '';
+        window._editRecordatorioCustomAplicado = segundosRestantes > 0 ? Math.round(segundosRestantes / 60) : null;
         _renderEditRecordatorioTimerUI();
     }
     if (!esRecordatorio) {
@@ -355,6 +379,14 @@ function guardarEditarTarea() {
     item.nota = notaVal;
     item.desc = notaVal;
     if (item.esRecordatorio) {
+        // Si escribió minutos y guardó sin pulsar Aplicar, se aplican
+        // igual: nunca guardar «sin aviso» con minutos escritos.
+        var _customPend = document.getElementById('editRecordatorioTimerCustom');
+        var _customMins = _customPend ? parseInt(_customPend.value, 10) : 0;
+        if (_customMins > 0 && _customMins !== window._editRecordatorioCustomAplicado
+                && _customMins * 60 !== (window._editRecordatorioTimerSegundos || 0)) {
+            editRecordatorioAplicarTimerCustom();
+        }
         // Lo que marquen las ruedas H:M:S es el temporizador. Si no
         // se han tocado, se conserva el objetivo original exacto.
         var segundosRuedas = window._editRecordatorioRuedas
@@ -365,9 +397,17 @@ function guardarEditarTarea() {
             window._editRecordatorioTimerTargetAt = '';
         }
         delete item.subitems;
-        delete item.categoriaId;
         delete item.etiqueta;
-        item.categoria = { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
+        // Miniatura elegida como en categorías (icono/color/foto);
+        // sin elección se conserva la que ya tenía.
+        var _catsMini = (window.finanzasData && window.finanzasData.categorias) || [];
+        var _catMini = window._editTareaCatId ? _catsMini.find(c => c.id === window._editTareaCatId) : null;
+        if (_catMini) {
+            item.categoriaId = _catMini.id;
+            item.categoria = { icono: _catMini.icon, color: _catMini.color, nombre: _catMini.name, svgData: _catMini.svgData || null, iconoImagen: _catMini.iconoImagen || null, bgGradient: _catMini.bgGradient || null, iconColor: _catMini.iconColor || null };
+        } else if (!item.categoria) {
+            item.categoria = { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
+        }
         var timerData = null;
         if (window._editRecordatorioTimerTargetAt) {
             timerData = _editRecordatorioDataFromTarget(window._editRecordatorioTimerTargetAt, window._editRecordatorioTimerMinutes || 1);

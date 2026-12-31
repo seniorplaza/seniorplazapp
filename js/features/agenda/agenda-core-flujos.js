@@ -458,6 +458,8 @@ function _ensureNuevoRecordatorioModal() {
             </div>
             <div id="_nuevoRecordatorioTimerSummary" style="margin-top:10px;color:#64748b;font-size:12px;font-weight:700;">Sin timer</div>
         </div>
+<div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:14px 0 8px;">Miniatura</div>
+        <div id="_nuevoRecordatorioMiniatura" style="margin-bottom:4px;"></div>
 <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:14px 0 8px;">Nombre</div>
         <input id="_nuevoRecordatorioTitulo" type="text" rows="1" maxlength="80" placeholder="Nombre del recordatorio" style="width:100%;background:#0f172a;border:1px solid rgba(34,211,238,0.16);border-radius:16px;color:#f1f5f9;font-size:14px;line-height:1.2;padding:14px 16px;outline:none;box-sizing:border-box;margin-bottom:10px;">
         <div style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin:2px 0 8px;">Descripción <span style="color:#475569;font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</span></div>
@@ -473,6 +475,38 @@ function _ensureNuevoRecordatorioModal() {
     document.body.appendChild(modal);
     return modal;
 }
+
+// Miniatura del recordatorio nuevo: misma elección que categorías
+// (icono/color/foto de una categoría). Sin elección, campana cian.
+function _renderNuevoRecordatorioMiniatura(abierto) {
+    var cont = document.getElementById('_nuevoRecordatorioMiniatura');
+    if (!cont) return;
+    var cats = (window.finanzasData && window.finanzasData.categorias) || [];
+    var sel = window._nuevoRecordatorioCatId ? cats.find(function (c) { return c.id === window._nuevoRecordatorioCatId; }) : null;
+    var thumb = function (c, size) {
+        if (c && c.iconoImagen) return '<img src="' + c.iconoImagen + '" style="width:100%;height:100%;object-fit:contain;display:block;background:transparent;">';
+        if (c && typeof _catIconHTML === 'function') return _catIconHTML(c, size);
+        return '<span class="material-symbols-rounded" style="color:white;font-size:' + size + 'px;">' + (c ? c.icon : 'notifications_active') + '</span>';
+    };
+    var bg = sel ? (sel.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(sel) : sel.color)) : 'rgba(34,211,238,0.14)';
+    var html = '<button type="button" onclick="_renderNuevoRecordatorioMiniatura(' + (abierto ? 'false' : 'true') + ')" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 14px;cursor:pointer;box-sizing:border-box;">' +
+        '<div style="width:40px;height:40px;border-radius:12px;background:' + bg + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + thumb(sel, 20) + '</div>' +
+        '<div style="flex:1;text-align:left;color:' + (sel ? sel.color : '#67e8f9') + ';font-size:14px;font-weight:800;">' + (sel ? sel.name : 'Recordatorio') + '</div>' +
+        '<span class="material-symbols-rounded" style="color:#64748b;font-size:20px;">' + (abierto ? 'expand_less' : 'expand_more') + '</span></button>';
+    if (abierto) {
+        html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(34,211,238,0.2);border-radius:14px;max-height:240px;overflow-y:auto;">' +
+            cats.map(function (c) {
+                return '<button type="button" onclick="_elegirMiniaturaRecordatorio(\'' + c.id + '\')" class="modal-cat-btn-item' + (sel && sel.id === c.id ? ' selected' : '') + '">' +
+                    '<div class="modal-cat-icon-sq" style="background:' + (c.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(c) : c.color)) + ';border:none;">' + thumb(c, 22) + '</div>' +
+                    '<div class="modal-cat-label">' + c.name + '</div></button>';
+            }).join('') + '</div>';
+    }
+    cont.innerHTML = html;
+}
+function _elegirMiniaturaRecordatorio(id) {
+    window._nuevoRecordatorioCatId = id;
+    _renderNuevoRecordatorioMiniatura(false);
+}
 function abrirNuevoRecordatorio() {
     const modal = _ensureNuevoRecordatorioModal();
     const inputTitulo = modal.querySelector('#_nuevoRecordatorioTitulo');
@@ -481,6 +515,8 @@ function abrirNuevoRecordatorio() {
     if (textarea) textarea.value = '';
     window._nuevoRecordatorioTimerMinutes = null;
     window._nuevoRecordatorioTimerSegundos = 0;
+    window._nuevoRecordatorioCatId = null;
+    _renderNuevoRecordatorioMiniatura(false);
     window._nuevoRecordatorioRuedas = _crearRuedasTimer(
         modal.querySelector('#_nuevoRecordatorioRuedas'), 0,
         function (segundos) {
@@ -496,6 +532,13 @@ function abrirNuevoRecordatorio() {
 function cerrarNuevoRecordatorio() {
     const modal = document.getElementById('_nuevoRecordatorioModal');
     if (modal) modal.style.display = 'none';
+}
+
+function _categoriaMiniaturaRecordatorio() {
+    var cats = (window.finanzasData && window.finanzasData.categorias) || [];
+    var c = window._nuevoRecordatorioCatId ? cats.find(function (x) { return x.id === window._nuevoRecordatorioCatId; }) : null;
+    if (!c) return { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
+    return { icono: c.icon, color: c.color, nombre: c.name, svgData: c.svgData || null, iconoImagen: c.iconoImagen || null, bgGradient: c.bgGradient || null, iconColor: c.iconColor || null };
 }
 function guardarNuevoRecordatorio() {
     const inputTitulo = document.getElementById('_nuevoRecordatorioTitulo');
@@ -528,8 +571,8 @@ function guardarNuevoRecordatorio() {
         nota: texto,
         desc: texto,
         completada: false,
-        categoria: { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' },
-        categoriaId: null,
+        categoria: _categoriaMiniaturaRecordatorio(),
+        categoriaId: window._nuevoRecordatorioCatId || null,
         creadoEn: new Date().toISOString(),
         esRecordatorio: true,
         recordatorios: timerData ? [timerData.hora] : [],
@@ -3066,7 +3109,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
     const _catImgD = _catFullD?.iconoImagen || item.categoria?.iconoImagen || null;
     const _catSvgD = item.categoria?.svgData || _catFullD?.svgData || null;
     const catMiniaturaD = _catImgD
-        ? `<img src="${_catImgD}" style="width:100%;height:100%;object-fit:cover;display:block;">`
+        ? `<img src="${_catImgD}" style="width:100%;height:100%;object-fit:${esRecordatorio ? 'contain' : 'cover'};display:block;background:transparent;">`
         : (_catSvgD?.vb && _catSvgD?.svg
             ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="${window._catSvgAlto ? _catSvgAlto(_catSvgD,21) : 21}" style="fill:white;display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
             : `<span class="material-symbols-rounded" style="color:white;font-size:21px;pointer-events:none;">${catIcono}</span>`);
