@@ -267,8 +267,11 @@
         }
         #welcome-screen.visible { opacity: 1; }
         @media (max-width: 768px) {
-            /* Saludo y fecha un poco mas abajo en movil/APK (60 -> 78px) */
-            #welcome-screen .welcome-inner { padding-top: 78px !important; }
+            /* Saludo y fecha 26px mas abajo en movil/APK (60 -> 86px);
+               el hueco fecha->tarjetas baja 52 -> 26px para que las
+               tarjetas queden exactamente en su posicion original */
+            #welcome-screen .welcome-inner { padding-top: 86px !important; }
+            #welcome-screen .welcome-fecha { margin-bottom: 26px; }
         }
         #welcome-screen.hidden  { opacity: 0; pointer-events: none; }
         body:has(#welcome-screen.visible) .footer-text {
