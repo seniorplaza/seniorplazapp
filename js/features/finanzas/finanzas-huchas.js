@@ -1564,8 +1564,8 @@
             }).join('') + '</div>';
         var cabecera = '<div style="display:flex;align-items:flex-start;gap:13px;margin-bottom:18px;">' + iconoHucha(h, 25) +
             '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:22px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
-            '<div style="font-size:13px;color:#94a3b8;margin-top:3px;">' + esc(h.nota || (h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo')) +
-            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) +
+            '<div style="font-size:13px;color:#94a3b8;margin-top:3px;">' + esc(h.nota || (h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo')) + '</div>' +
+            (h.fechaObjetivo ? '<div style="font-size:16px;font-weight:900;color:#f472b6;margin-top:2px;">' + fmtFecha(h.fechaObjetivo) + '</div>' : '') + '</div>' + chipPlan(calc) +
             '<button type="button" id="hucha-modal-cerrar" aria-label="Cerrar" style="width:38px;height:38px;border-radius:12px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
             '<span class="material-symbols-rounded" style="font-size:21px;display:flex;align-items:center;justify-content:center;width:21px;height:21px;line-height:1;flex-shrink:0;margin:auto;">close</span></button></div>';
         var contenido = detallePestana === 'financiar'
