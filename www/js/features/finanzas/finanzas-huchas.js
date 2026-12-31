@@ -1453,57 +1453,51 @@
 
     // ---------------- detalle ----------------
     function marcadorTemporal(h, calc) {
-        var inicio = parseFecha(calc.inicio) || hoyLocal();
-        var fin = parseFecha(h.fechaObjetivo || calc.fechaEstimada) || sumarMeses(hoyLocal(), 6);
-        if (fin < hoyLocal()) fin = hoyLocal();
-        var meses = [];
-        var cursor = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+        var hoy = hoyLocal();
+        var inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        var fin = parseFecha(h.fechaObjetivo || calc.fechaEstimada) || sumarMeses(hoy, 5);
         var finMes = new Date(fin.getFullYear(), fin.getMonth(), 1);
-        var acumulado = 0, indiceMov = 0;
-        var movs = calc.movimientos;
-        while (cursor <= finMes && meses.length < 36) {
-            var siguiente = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
-            var proyectado = siguiente > hoyLocal();
-            if (!proyectado) {
-                while (indiceMov < movs.length && parseFecha(movs[indiceMov].fecha) < siguiente) {
-                    acumulado = redondear(acumulado + importeMovimiento(movs[indiceMov]));
-                    indiceMov++;
-                }
-            } else {
-                acumulado = redondear(Math.min(calc.objetivo, acumulado + (calc.plan || calc.ritmoReal || 0)));
-            }
-            meses.push({ fecha: new Date(cursor), acumulado: acumulado, proyectado: proyectado });
-            cursor = siguiente;
+        if (finMes < inicio) finMes = inicio;
+        var mesesTotal = (finMes.getFullYear() - inicio.getFullYear()) * 12 +
+            (finMes.getMonth() - inicio.getMonth());
+        var puntos = Math.min(6, mesesTotal + 1);
+        var meses = [];
+        for (var i = 0; i < puntos; i++) {
+            var desplazamiento = puntos === 1 ? 0 :
+                Math.round(i * mesesTotal / (puntos - 1));
+            var fecha = new Date(inicio.getFullYear(), inicio.getMonth() + desplazamiento, 1);
+            var proyectado = desplazamiento > 0;
+            var acumulado = proyectado
+                ? redondear(Math.min(Math.max(calc.objetivo, calc.ahorrado),
+                    calc.ahorrado + Math.max(0, calc.plan || calc.ritmoReal || 0) * desplazamiento))
+                : calc.ahorrado;
+            meses.push({ fecha: fecha, acumulado: acumulado, proyectado: proyectado });
         }
-        if (meses.length > 10) {
-            var paso = Math.ceil(meses.length / 10);
-            meses = meses.filter(function (_, i) { return i % paso === 0 || i === meses.length - 1; });
-        }
+        var maximo = Math.max.apply(null, meses.map(function (m) { return m.acumulado; }).concat([1]));
         function fmtAcumulado(n) {
             var v = redondear(n);
             return Number.isInteger(v) ? v.toLocaleString('es-ES') + ' €' : fmt(v);
         }
-        return '<div style="margin-top:18px;"><div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;margin-bottom:9px;">MARCADOR TEMPORAL</div>' +
-            '<div style="position:relative;display:flex;align-items:stretch;gap:6px;padding:0 2px;">' +
-            '<div style="position:absolute;left:0;right:0;bottom:16px;border-bottom:1.5px solid rgba(71,85,105,0.8);"></div>' +
+        return '<div style="margin-top:18px;"><div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;margin-bottom:12px;">MARCADOR TEMPORAL</div>' +
+            '<div style="position:relative;display:flex;align-items:flex-end;gap:14px;padding:0 6px;">' +
+            '<div style="position:absolute;left:0;right:0;bottom:22px;border-bottom:1.5px solid rgba(71,85,105,0.8);"></div>' +
             meses.map(function (m) {
-                var alto = calc.objetivo > 0 ? Math.max(3, Math.min(100, m.acumulado / calc.objetivo * 100)) : 3;
+                var alto = Math.max(4, Math.round(m.acumulado / maximo * 96));
                 var mes = m.fecha.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
                 var etiquetaMes = mes.charAt(0).toUpperCase() + mes.slice(1) + ' ' + String(m.fecha.getFullYear()).slice(2);
                 return '<div title="' + esc(m.fecha.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) + ' · ' + fmt(m.acumulado) + (m.proyectado ? ' · previsto' : ' · apartado')) +
-                    '" style="position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;">' +
-                    '<div style="height:16px;display:flex;align-items:flex-end;justify-content:center;font-size:10px;line-height:1;font-weight:800;white-space:nowrap;color:' +
+                    '" style="position:relative;flex:1;min-width:0;height:148px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;">' +
+                    '<div style="margin-bottom:5px;font-size:11px;line-height:1;font-weight:900;white-space:nowrap;color:' +
                     (m.proyectado ? '#94a3b8' : '#f9a8d4') + ';">' + esc(fmtAcumulado(m.acumulado)) + '</div>' +
-                    '<div style="height:92px;width:100%;display:flex;align-items:flex-end;justify-content:center;">' +
-                    '<div style="width:100%;max-width:28px;height:' + alto + '%;border-radius:7px 7px 0 0;background:' +
+                    '<div style="width:100%;max-width:36px;height:' + alto + 'px;border-radius:8px 8px 0 0;background:' +
                     (m.proyectado
                         ? 'repeating-linear-gradient(45deg,rgba(148,163,184,0.55) 0 7px,rgba(71,85,105,0.45) 7px 14px)'
-                        : 'linear-gradient(180deg,#f472b6,#db2777)') + ';"></div></div>' +
-                    '<div style="padding-top:6px;font-size:10px;line-height:1;font-weight:700;color:#94a3b8;white-space:nowrap;">' + esc(etiquetaMes) + '</div></div>';
+                        : 'linear-gradient(180deg,#f472b6,#db2777)') + ';"></div>' +
+                    '<div style="height:22px;padding-top:7px;box-sizing:border-box;font-size:11px;line-height:1;font-weight:700;color:#94a3b8;white-space:nowrap;">' + esc(etiquetaMes) + '</div></div>';
             }).join('') + '</div>' +
-            '<div style="display:flex;align-items:center;gap:7px;font-size:12px;color:#94a3b8;margin-top:9px;">' +
+            '<div style="display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;color:#94a3b8;margin-top:10px;text-align:center;">' +
             '<span style="width:14px;height:10px;border-radius:3px;background:linear-gradient(180deg,#f472b6,#db2777);display:inline-block;"></span><span>Rosa: apartado</span>' +
-            '<span style="width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,rgba(148,163,184,0.55) 0 4px,rgba(71,85,105,0.45) 4px 8px);display:inline-block;margin-left:8px;"></span><span>Rayado: previsto</span></div></div>';
+            '<span style="width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,rgba(148,163,184,0.55) 0 4px,rgba(71,85,105,0.45) 4px 8px);display:inline-block;margin-left:10px;"></span><span>Rayado: previsto</span></div></div>';
     }
     function historialHtml(h, calc) {
         if (!calc.movimientos.length) {

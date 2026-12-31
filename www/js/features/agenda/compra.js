@@ -599,7 +599,10 @@
   window.renderCompra=function(){
     if(!window._sesionConfirmada) return;
     var cont=document.getElementById('compraContenido'); if(!cont) return;
-    var contador=document.getElementById('totalCompraPendientes'); if(contador) contador.textContent=datos().filter(function(x){return !x.comprado;}).length;
+    var contador=document.getElementById('totalCompraPendientes');
+    if(contador){ var _idsSuper={general:1}; supers().forEach(function(sp){_idsSuper[sp.id]=1;});
+      datos().forEach(function(x){_idsSuper[superDe(x)]=1;});
+      contador.textContent=Object.keys(_idsSuper).length; }
     var movil=esMovil(); var sec=document.getElementById('agenda-compra'); if(sec) sec.classList.toggle('compra-es-movil',movil);
     precios(); activarBuscador(); resolverFotosSbasset();
     var form=document.getElementById('compra-form'); if(form&&cont.contains(form)) cont.parentNode.insertBefore(form,cont); if(form) form.style.display=(superSel&&!seccionSel)?(movil?'grid':'flex'):'none';
