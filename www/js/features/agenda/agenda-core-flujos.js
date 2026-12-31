@@ -2447,19 +2447,15 @@ function _renderTareasSectionReal() {
 
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     const hoyIso = _localDateStr(hoy);
-    // Recurrentes: las que tengan alguna ocurrencia en el intervalo elegido
-    // (antes ignoraban el intervalo y solo salian las de hoy). En «Todo el
-    // tiempo» salen todas, tambien las antiguas sin dias marcados, para poder
-    // editarlas o borrarlas. Cada una lleva su primera ocurrencia del periodo
-    // (o la proxima desde hoy) para mostrar frecuencia y proxima fecha.
+    // Recurrentes: ignoran el intervalo (visible pero desactivado en
+    // esa pestaña). Siempre activas agrupadas por el mes de su proxima
+    // fecha real desde hoy; si la proxima cae en enero, van en
+    // «ENERO DE 2027» aunque el intervalo diga diciembre. Sin proxima
+    // (terminadas) al final, para poder editarlas o borrarlas.
     const recurrentesConOcurrencia = ((window.agendaData && window.agendaData.tareasRecurrentes) || [])
-        .map(t => {
-            const ocurrencia = filtro === 'todo' || !desdeFecha
-                ? _actProximaOcurrencia(t)
-                : _actPrimeraOcurrenciaEnRango(t, desdeFecha, hastaFecha);
-            return { t, ocurrencia };
-        })
-        .filter(x => filtro === 'todo' || !desdeFecha || x.ocurrencia);
+        .map(t => ({ t, ocurrencia: _actProximaOcurrencia(t) }))
+        .sort((a, b) => (a.ocurrencia ? a.ocurrencia.getTime() : Infinity)
+            - (b.ocurrencia ? b.ocurrencia.getTime() : Infinity));
     const recurrentes = recurrentesConOcurrencia.map(x => x.t);
     const todasTareas = (window.agendaData && window.agendaData.tareas) || [];
     const tareasFiltradas = filtro === 'todo' ? todasTareas : todasTareas.filter(t => {
@@ -2480,6 +2476,14 @@ function _renderTareasSectionReal() {
     const recurrentesFiltradas = _aplicarFiltroTareas(recurrentes, 'recurrente');
     const recurrentesConOcurrenciaFiltradas = recurrentesConOcurrencia.filter(x => recurrentesFiltradas.includes(x.t));
     const vistaActiva = window._vistaTareasActiva || 'tarea';
+    const intervaloWrap = document.getElementById('tareas-intervalo-wrapper');
+    if (intervaloWrap) {
+        const desactivado = vistaActiva === 'recurrente';
+        intervaloWrap.style.opacity = desactivado ? '0.45' : '';
+        intervaloWrap.style.pointerEvents = desactivado ? 'none' : '';
+        intervaloWrap.setAttribute('aria-disabled', desactivado ? 'true' : 'false');
+        intervaloWrap.querySelectorAll('button').forEach(b => { b.disabled = desactivado; });
+    }
     const mostrarRecurrentes = vistaActiva === 'recurrente';
     const mostrarTareas = vistaActiva === 'tarea';
     const mostrarRecordatorios = vistaActiva === 'recordatorio';
@@ -2488,7 +2492,7 @@ function _renderTareasSectionReal() {
     const _vacioFiltro = (icono) => `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">${icono}</span><p style="color:#475569;font-size:14px;margin:0 0 16px 0;">Nada con este filtro</p><button onclick="restablecerFiltroTareas()" style="padding:10px 22px;border-radius:20px;border:1px solid rgba(59,130,246,0.5);background:rgba(59,130,246,0.12);color:#60a5fa;font-size:13px;font-weight:700;cursor:pointer;">Restablecer</button></div>`;
     if (mostrarRecurrentes && recurrentesFiltradas.length === 0) {
         container.innerHTML = _filtroTareasActivo() ? _vacioFiltro('event_repeat')
-            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes en este periodo</p></div>`;
+            : `<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:40px;text-align:center;"><span class="material-symbols-rounded" style="font-size:48px;color:#334155;display:block;margin-bottom:12px;">event_repeat</span><p style="color:#475569;font-size:14px;margin:0;">No hay tareas recurrentes</p></div>`;
         return;
     }
     if (mostrarTareas && tareas.length === 0) {
@@ -2506,18 +2510,20 @@ function _renderTareasSectionReal() {
     let html = '';
     let tareasListFlat = []; // para contar total y asignar prioridad
     if (mostrarRecurrentes && recurrentesFiltradas.length > 0) {
-        const etiquetaIntervalo = labelEl ? (labelEl.textContent || '').trim() : '';
-        const fechaUpper = (etiquetaIntervalo || hoy.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })).toUpperCase();
-        html += `<div class="op-date-header" style="margin-bottom:12px;">${fechaUpper}</div>`;
         const total = recurrentesFiltradas.length;
-        html += recurrentesConOcurrenciaFiltradas.map((x, idx) => {
-            // «Proxima» es siempre la proxima ocurrencia desde hoy,
-            // nunca una pasada del intervalo visible (en diciembre
-            // salia «miercoles 30» estando ya a 31).
-            const proxima = _actProximaOcurrencia(x.t);
+        let mesActual = null;
+        recurrentesConOcurrenciaFiltradas.forEach((x, idx) => {
+            const proxima = x.ocurrencia;
+            const mes = proxima
+                ? proxima.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).toUpperCase()
+                : 'SIN PRÓXIMA FECHA';
+            if (mes !== mesActual) {
+                mesActual = mes;
+                html += `<div class="op-date-header" style="margin:${idx ? '18px' : '0'} 0 12px;">${mes}</div>`;
+            }
             const info = _actInfoRecurrente(x.t, proxima);
-            return _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
-        }).join('');
+            html += _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
+        });
         tareasListFlat = recurrentesFiltradas;
     }
     if (mostrarTareas && tareas.length > 0) {

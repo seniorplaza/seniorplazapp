@@ -82,6 +82,14 @@
         [btnT, btnR, btnN].forEach(function(btn) {
             Object.assign(btn.style, inactiveStyle);
         });
+        var intervaloWrap = document.getElementById('tareas-intervalo-wrapper');
+        if (intervaloWrap) {
+            var desactivado = vista === 'recurrente';
+            intervaloWrap.style.opacity = desactivado ? '0.45' : '';
+            intervaloWrap.style.pointerEvents = desactivado ? 'none' : '';
+            intervaloWrap.setAttribute('aria-disabled', desactivado ? 'true' : 'false');
+            intervaloWrap.querySelectorAll('button').forEach(function(b) { b.disabled = desactivado; });
+        }
         var activeMap = { tarea: btnT, recurrente: btnR, recordatorio: btnN };
         var actBtn = activeMap[vista] || btnT;
         Object.assign(actBtn.style, activeStyles[vista] || activeStyles.tarea);
