@@ -809,28 +809,104 @@
             }
         }
 
+
+        // ── Icono/foto de encabezados de sección (todos, Huchas incluida) ──
+        function _contenedorIconoEncabezado(elemento) {
+            if (!elemento) return null;
+            if (elemento.classList && elemento.classList.contains('material-symbols-rounded')) {
+                return elemento.closest('.section-header-box .flex.flex-row > div:first-child') || elemento;
+            }
+            return elemento;
+        }
+        function _claveEncabezado(contenedor) {
+            const box = contenedor && contenedor.closest ? contenedor.closest('.section-header-box') : null;
+            const titulo = box ? (box.querySelector('h2')?.textContent || '') : '';
+            return titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        }
+        function _pintarIconoEncabezado(contenedor, datos) {
+            if (!contenedor || !datos) return;
+            if (contenedor.classList && contenedor.classList.contains('material-symbols-rounded')) {
+                if (datos.icono) { contenedor.textContent = datos.icono; if (datos.color) contenedor.style.color = datos.color; }
+                return;
+            }
+            if (datos.imagen) {
+                contenedor.innerHTML = `<img src="${datos.imagen}" alt="" style="width:100%;height:100%;object-fit:contain;background:transparent;border-radius:16px;">`;
+                contenedor.dataset.tipo = 'imagen';
+            } else if (datos.icono) {
+                contenedor.innerHTML = `<span class="material-symbols-rounded" style="font-size:36px;color:${datos.color || '#ffffff'};">${datos.icono}</span>`;
+                contenedor.dataset.tipo = 'icono';
+            }
+        }
+        function _serializarIconosEncabezados() {
+            const mapa = Object.assign({}, window._iconosEncabezadosGuardados || {});
+            document.querySelectorAll('.section-header-box .flex.flex-row > div:first-child').forEach(cont => {
+                const clave = _claveEncabezado(cont);
+                if (!clave || clave === 'vida-laboral') return; // Vida Laboral ya persiste en su estado
+                const img = cont.querySelector('img');
+                const src = img ? (img.getAttribute('src') || '') : '';
+                if (/^(data:|sbasset:\/\/|https:\/\/)/.test(src)) {
+                    mapa[clave] = { imagen: src };
+                } else {
+                    const span = cont.querySelector('.material-symbols-rounded');
+                    const icono = span ? span.textContent.trim() : '';
+                    if (icono && icono !== 'edit') mapa[clave] = { icono: icono, color: span.style.color || '' };
+                }
+            });
+            window._iconosEncabezadosGuardados = mapa;
+            return mapa;
+        }
+        window._serializarIconosEncabezados = _serializarIconosEncabezados;
+        function _restaurarIconosEncabezados(mapa) {
+            if (!mapa || typeof mapa !== 'object') return;
+            window._iconosEncabezadosGuardados = Object.assign({}, window._iconosEncabezadosGuardados || {}, mapa);
+            document.querySelectorAll('.section-header-box .flex.flex-row > div:first-child').forEach(cont => {
+                const clave = _claveEncabezado(cont);
+                if (clave && clave !== 'vida-laboral' && mapa[clave]) _pintarIconoEncabezado(cont, mapa[clave]);
+            });
+            _initIconosEncabezados();
+        }
+        window._restaurarIconosEncabezados = _restaurarIconosEncabezados;
+        function _initIconosEncabezados() {
+            document.querySelectorAll('.section-header-box .flex.flex-row > div:first-child').forEach(cont => {
+                if (cont.id === 'vlHeaderIconContainer' || cont.dataset.encabezadoInit) return;
+                cont.dataset.encabezadoInit = 'true';
+                cont.title = 'Mantén pulsado para cambiar icono o foto';
+                attachIconLongPress(cont, function(el) {
+                    abrirSelectorIconoSeccion(el, el.getAttribute('data-icon-color') || '');
+                });
+            });
+        }
+        window._initIconosEncabezados = _initIconosEncabezados;
+        document.addEventListener('DOMContentLoaded', function() {
+            _initIconosEncabezados();
+            new MutationObserver(function() { _initIconosEncabezados(); })
+                .observe(document.body, { childList: true, subtree: true });
+        });
+
         function abrirSelectorIconoSeccion(elemento, colorBase) {
-            elementoIconoActual = elemento;
+            const contenedor = _contenedorIconoEncabezado(elemento);
+            elementoIconoActual = contenedor;
             window._iconPickerCallbackCategoria = false;
             tipoElementoActual = 'seccion';
             mostrarCategoriaIconos('todos');
 
             const coloresTailwind = {
                 'emerald': '#10b981', 'blue': '#3b82f6', 'red': '#ef4444',
-                'orange': '#fb923c', 'purple': '#a855f7', 'indigo': '#4f46e5', 'rose': '#f43f5e'
+                'orange': '#fb923c', 'purple': '#a855f7', 'indigo': '#4f46e5', 'rose': '#f43f5e', 'pink': '#ec4899'
             };
-            const iconoActual = elemento.textContent.trim();
-            let iconColorActual = elemento.style.color || '';
-            if (!iconColorActual) {
-                const colorClass = Array.from(elemento.classList).find(c => c.startsWith('text-') && c.includes('-'));
+            const imgActual = contenedor ? contenedor.querySelector('img') : null;
+            const iconSpan = contenedor ? contenedor.querySelector('.material-symbols-rounded') : null;
+            const iconoActual = iconSpan ? iconSpan.textContent.trim() : 'apps';
+            let iconColorActual = iconSpan ? (iconSpan.style.color || '') : '';
+            if (!iconColorActual && iconSpan) {
+                const colorClass = Array.from(iconSpan.classList).find(c => c.startsWith('text-') && c.includes('-'));
                 if (colorClass) {
                     const match = colorClass.match(/text-(\w+)-\d+/);
                     if (match) iconColorActual = coloresTailwind[match[1]] || coloresTailwind[colorBase] || '#10b981';
                 }
             }
             if (!iconColorActual) iconColorActual = coloresTailwind[colorBase] || '#10b981';
-            const divPadre = elemento.closest('[data-icon-selector]') || elemento.parentElement;
-            const bgStyle = divPadre ? (divPadre.style.background || divPadre.style.backgroundColor || '') : '';
+            const bgStyle = contenedor ? (contenedor.style.background || contenedor.style.backgroundColor || '') : '';
             let bgColorActual = '#0f172a';
             const rgbaMatch = bgStyle.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
             const hexMatch  = bgStyle.match(/#[0-9a-fA-F]{6}/);
@@ -853,6 +929,17 @@
             if (previewBg) { const rgb = _hexToRgb(bgColorActual); previewBg.style.background = `rgba(${rgb},1.00)`; }
             { const _el = document.getElementById('nombreIconoPreview'); if (_el) _el.textContent = iconoActual; }
 
+            if (imgActual && imgActual.getAttribute('src') && /^(data:|sbasset:\/\/|https:\/\/)/.test(imgActual.getAttribute('src'))) {
+                mostrarOpcionImagen();
+                const imgPreview = document.getElementById('imgPreviewMiniatura');
+                const previewContainer = document.getElementById('previewMiniatura');
+                const noPreviewContainer = document.getElementById('noPreviewMiniatura');
+                if (imgPreview) imgPreview.src = imgActual.getAttribute('src');
+                if (previewContainer) previewContainer.style.display = 'block';
+                if (noPreviewContainer) noPreviewContainer.style.display = 'none';
+            } else {
+                mostrarOpcionIcono();
+            }
             abrirModalIconos();
         }
 
@@ -2014,8 +2101,7 @@
                     
                     guardarDatos();
                 } else if (esSeccion) {
-                    iconContainer.textContent = iconoTemporal;
-                    iconContainer.style.color = colorTemporal;
+                    _pintarIconoEncabezado(iconContainer, svgIconDataUrl ? { imagen: svgIconDataUrl } : { icono: iconoTemporal, color: colorTemporal });
                     guardarDatos();
                 } else if (esBanco) {
                     iconContainer.style.background = bgCss;
@@ -2065,8 +2151,12 @@
                     const iconContainer = elementoIconoActual;
                     const esBanco = iconContainer.classList.contains('icon-container-banco');
                     const esPrincipal = iconContainer.classList.contains('icon-container-principal');
+                    const esSeccion = tipoElementoActual === 'seccion';
                     
-                    if (esPrincipal) {
+                    if (esSeccion) {
+                        _pintarIconoEncabezado(iconContainer, { imagen: imgPreview.src });
+                        tipoElementoActual = null;
+                    } else if (esPrincipal) {
                         iconContainer.className = 'icon-container-principal p-3 rounded-2xl cursor-pointer transition-all duration-300 group relative';
                         iconContainer.style.background = 'transparent';
                         iconContainer.innerHTML = `
@@ -2105,7 +2195,7 @@
                         }
                     }
                     iconContainer.dataset.tipo = 'imagen';
-                    if (!esPrincipal) iconContainer.style.background = 'transparent';
+                    if (!esPrincipal && !esSeccion) iconContainer.style.background = 'transparent';
                 }
             }
             
@@ -6289,6 +6379,7 @@
                 // enlacesPrivados. La app nueva recupera desde aquí solo
                 // si faltan las claves principales; no toca el motor sync.
                 enlacesPrivados: Object.assign({}, window.finanzasData.enlacesPrivados || {}, {
+                    __iconosEncabezados: _serializarIconosEncabezados(),
                     __huchasRespaldo: {
                         huchas: window.finanzasData.huchas || [],
                         huchaMovimientos: window.finanzasData.huchaMovimientos || []
@@ -7317,6 +7408,9 @@
                     if (typeof window.renderHuchas === 'function') window.renderHuchas();
                     if (datos.finanzasData.enlacesPrivados && typeof datos.finanzasData.enlacesPrivados === 'object') {
                         window.finanzasData.enlacesPrivados = datos.finanzasData.enlacesPrivados;
+                    }
+                    if (datos.finanzasData.enlacesPrivados && datos.finanzasData.enlacesPrivados.__iconosEncabezados) {
+                        _restaurarIconosEncabezados(datos.finanzasData.enlacesPrivados.__iconosEncabezados);
                     }
                     if (typeof window._pintarEnlacesPrivados === 'function') window._pintarEnlacesPrivados();
                 }

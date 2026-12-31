@@ -2557,7 +2557,7 @@ function _renderTareasSectionReal() {
                 : 'SIN PRÓXIMA FECHA';
             if (mes !== mesActual) {
                 mesActual = mes;
-                html += `<div class="op-date-header" style="margin:${idx ? '18px' : '0'} 0 12px;">${mes}</div>`;
+                html += `<div class="op-date-header" style="margin:${idx ? '10px' : '0'} 0 6px;">${mes}</div>`;
             }
             const info = _actInfoRecurrente(x.t, proxima);
             html += _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
@@ -2573,7 +2573,7 @@ function _renderTareasSectionReal() {
             const headerLabel = _formatFechaTareaHeader(fecha);
             const isPast = fecha < hoyIso;
             const grupoTotal = grupos[fecha].length;
-            html += `<div class="op-date-header" style="margin:${fi > 0 ? '20px' : '0'} 0 12px;color:${isPast ? '#475569' : '#f1f5f9'}">${headerLabel}</div>`;
+            html += `<div class="op-date-header" style="margin:${fi > 0 ? '10px' : '0'} 0 6px;color:${isPast ? '#475569' : '#f1f5f9'}">${headerLabel}</div>`;
             html += grupos[fecha].map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, grupoTotal)).join('');
         });
         tareasListFlat = tareas;
@@ -2588,7 +2588,7 @@ function _renderTareasSectionReal() {
         let fi = 0;
         [['ACTIVOS', activos], ['EN ESPERA', enEspera]].forEach(([titulo, lista]) => {
             if (!lista.length) return;
-            html += `<div class="op-date-header" style="margin:${fi > 0 ? '20px' : '0'} 0 12px;">${titulo}</div>`;
+            html += `<div class="op-date-header" style="margin:${fi > 0 ? '10px' : '0'} 0 6px;">${titulo}</div>`;
             html += lista.map((t, idxGrupo) => _renderDiarioItem(t, 'tarea', null, idxGrupo, lista.length)).join('');
             fi++;
         });
