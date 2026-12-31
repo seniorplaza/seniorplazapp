@@ -1695,9 +1695,10 @@
         if (anterior) anterior.remove();
         var el = document.createElement('div');
         el.id = 'hucha-toast-deshacer';
-        el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:14000;background:#111c33;border:1.5px solid rgba(71,85,105,0.95);border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:14px;box-shadow:0 18px 45px rgba(0,0,0,0.5);max-width:calc(100vw - 28px);box-sizing:border-box;';
-        el.innerHTML = '<span style="font-size:13px;font-weight:800;color:#f1f5f9;">' + esc(texto) + '</span>' +
-            '<button type="button" style="border:none;background:transparent;color:#38bdf8;font-size:13px;font-weight:900;cursor:pointer;padding:4px;">Deshacer</button>';
+        var fondoToast = (typeof window._toastBottomOffsetPx === 'function') ? window._toastBottomOffsetPx() : 28;
+        el.style.cssText = 'position:fixed;left:50%;bottom:' + fondoToast + 'px;transform:translateX(-50%);z-index:14000;background:#111c33;border:1.5px solid rgba(71,85,105,0.95);border-radius:14px;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:18px;box-shadow:0 18px 45px rgba(0,0,0,0.5);width:max-content;min-width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;';
+        el.innerHTML = '<span style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;">' + esc(texto) + '</span>' +
+            '<button type="button" style="border:none;background:transparent;color:#38bdf8;font-size:13px;font-weight:900;cursor:pointer;padding:4px;white-space:nowrap;flex:none;">Deshacer</button>';
         document.body.appendChild(el);
         var temporizador = setTimeout(function () { el.remove(); }, 6000);
         el.querySelector('button').addEventListener('click', function () {

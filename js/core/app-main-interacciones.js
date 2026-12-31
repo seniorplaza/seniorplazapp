@@ -10914,9 +10914,9 @@
             if (prev) { clearTimeout(prev._timer); prev.remove(); }
             var snack = document.createElement('div');
             snack.id = '_gymUndoSnack';
-            snack.style.cssText = 'position:fixed;bottom:' + Math.max(24, _toastBottomOffsetPx()) + 'px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;border:1px solid rgba(234,179,8,0.35);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:14px;z-index:10060;box-shadow:0 8px 32px rgba(0,0,0,0.5);white-space:nowrap;max-width:min(calc(100vw - 32px), 420px);opacity:0;transition:opacity 0.35s ease, transform 0.35s cubic-bezier(0.34,1.56,0.64,1);touch-action:none;user-select:none;';
-            snack.innerHTML = `<span style="color:#f1f5f9;font-size:13px;font-weight:600;pointer-events:none;">${mensaje}</span>
-                <button id="_gymUndoBtn" style="background:rgba(234,179,8,0.15);border:1px solid rgba(234,179,8,0.4);border-radius:9px;color:#eab308;font-size:12px;font-weight:800;padding:5px 12px;cursor:pointer;display:flex;align-items:center;gap:5px;">
+            snack.style.cssText = 'position:fixed;bottom:' + Math.max(24, _toastBottomOffsetPx()) + 'px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;border:1px solid rgba(234,179,8,0.35);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:18px;z-index:10060;box-shadow:0 8px 32px rgba(0,0,0,0.5);white-space:nowrap;width:max-content;min-width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;opacity:0;transition:opacity 0.35s ease, transform 0.35s cubic-bezier(0.34,1.56,0.64,1);touch-action:none;user-select:none;';
+            snack.innerHTML = `<span style="color:#f1f5f9;font-size:13px;font-weight:600;pointer-events:none;white-space:nowrap;">${mensaje}</span>
+                <button id="_gymUndoBtn" style="background:rgba(234,179,8,0.15);border:1px solid rgba(234,179,8,0.4);border-radius:9px;color:#eab308;font-size:12px;font-weight:800;padding:5px 12px;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:none;">
                     <span class="material-symbols-rounded" style="font-size:15px;pointer-events:none;">undo</span>Deshacer
                 </button>`;
             document.body.appendChild(snack);
