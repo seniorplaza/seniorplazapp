@@ -1023,6 +1023,8 @@
         function abrirModalIconos() {
             const modal = document.getElementById('modalIconos');
             const inner = document.getElementById('modalIconosInner');
+            modal.style.zIndex = '10060';
+            modal.style.pointerEvents = 'auto';
             modal.style.display = 'flex';
             const catContainer = document.getElementById('catBtnsContainer');
             if (catContainer && !catContainer._dragInited) {
