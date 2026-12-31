@@ -660,12 +660,13 @@
         }
 
         var fuente = '<div style="color:#94a3b8;font-size:' + (movil ? '12.5px' : '11.5px') + ';margin-top:' + (movil ? 14 : 8) + 'px;line-height:1.6;">' +
-            'Lang &amp; Schwarz · precio medio en € · se consulta cada 30 s' +
-            (v.fechaPrecio ? ' · último precio ' + new Date(Math.min(v.fechaPrecio, Date.now())).toLocaleString('es-ES',
-                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '') +
-            (estado.modo === 'velas' ? ' · velas de ' + INTERVALO_VELA[estado.rango] + ' agregadas de precios reales' : '') +
-            (v.parcial ? ' · incluye posiciones sin configurar a valor manual' : '') +
-            (estado.error ? '<br><span style="color:#f59e0b;">' + esc(estado.error) + '</span>' : '') + '</div>';
+            '<div style="white-space:nowrap;">Lang &amp; Schwarz · precio medio en €</div>' +
+            '<div style="white-space:nowrap;">Actualiza cada 30 s' +
+            (v.fechaPrecio ? ' · último ' + new Date(Math.min(v.fechaPrecio, Date.now())).toLocaleString('es-ES',
+                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '') + '</div>' +
+            (estado.modo === 'velas' ? '<div>Velas de ' + INTERVALO_VELA[estado.rango] + ' agregadas de precios reales</div>' : '') +
+            (v.parcial ? '<div>Incluye posiciones sin configurar a valor manual</div>' : '') +
+            (estado.error ? '<div style="color:#f59e0b;">' + esc(estado.error) + '</div>' : '') + '</div>';
 
         el.innerHTML =
             '<div style="background:linear-gradient(160deg,rgba(30,41,59,0.85),rgba(15,23,42,0.92));border:1px solid rgba(16,185,129,0.22);border-radius:18px;padding:' + padPanel + 'px;">' +

@@ -117,7 +117,7 @@
         if (catClase) catClase.value = 'Urbano';
         if (catUso) catUso.value = 'Residencial';
         if (catParticipacion) catParticipacion.value = '100';
-        ['donMama','donPapa','precioCasa','gastoNotaria'].forEach(function(id) {
+        ['precioCasa','gastoNotaria'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) el.value = '0';
         });
@@ -613,7 +613,7 @@
             <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(234,179,8,0.05);border:1px solid rgba(234,179,8,0.15);margin-bottom:8px;">
                 <div id="vlMiniActiva_${i}" style="width:40px;height:40px;border-radius:10px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
                     ${mini
-                        ? `<img src="${mini}" style="width:100%;height:100%;object-fit:cover;border-radius:9px;">`
+                        ? `<img src="${mini}" style="width:100%;height:100%;object-fit:contain;background:transparent;border-radius:9px;">`
                         : icono
                             ? `<span class="${icono.font || 'material-symbols-rounded'}" style="font-size:20px;color:${icono.color || '#eab308'};">${icono.icono}</span>`
                             : `<span class="material-symbols-rounded" style="font-size:18px;color:#64748b;">add_photo_alternate</span>`
@@ -637,7 +637,7 @@
                 <div class="flex flex-row items-center gap-3">
                     <div id="vlHeaderIconContainer" class="flex items-center justify-center shrink-0 rounded-xl overflow-hidden" style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);cursor:pointer;" title="Mantén pulsado para cambiar imagen">
                         ${vlHeaderMini
-                            ? `<img src="${vlHeaderMini}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
+                            ? `<img src="${vlHeaderMini}" style="width:100%;height:100%;object-fit:contain;background:transparent;border-radius:inherit;">`
                             : vlHeaderIcono
                                 ? `<span class="${vlHeaderIcono.font || 'material-symbols-rounded'}" style="font-size:24px;color:${vlHeaderIcono.color || '#eab308'};">${vlHeaderIcono.icono}</span>`
                                 : `<span class="material-symbols-rounded" style="font-size:24px;color:#eab308;">work</span>`
@@ -645,7 +645,7 @@
                     </div>
                     <div class="flex flex-col justify-center">
                         <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Vida Laboral</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Resumen de mi Seguridad Social.</p>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Tu Seguridad Social</p>
                     </div>
                 </div>
             </div>
@@ -848,7 +848,7 @@
             <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);">
                 <!-- Miniatura (solo activas) -->
                 <div id="vlMiniModal_${i}" style="width:36px;height:36px;border-radius:9px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
-                    ${mini ? `<img src="${mini}" style="width:100%;height:100%;object-fit:cover;">` : `<span class="material-symbols-rounded" style="font-size:15px;color:#64748b;">${isActiva ? 'add_photo_alternate' : 'work'}</span>`}
+                    ${mini ? `<img src="${mini}" style="width:100%;height:100%;object-fit:contain;background:transparent;">` : `<span class="material-symbols-rounded" style="font-size:15px;color:#64748b;">${isActiva ? 'add_photo_alternate' : 'work'}</span>`}
                 </div>
                 <!-- Barra color -->
                 <div style="width:3px;height:36px;border-radius:3px;flex-shrink:0;background:${color};opacity:${isActiva ? '1' : '0.4'};"></div>

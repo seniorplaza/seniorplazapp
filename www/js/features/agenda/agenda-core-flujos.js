@@ -2217,15 +2217,14 @@ function _actProximaOcurrencia(item) {
 }
 
 function _actInfoRecurrente(item, ocurrencia) {
-    const frec = _getFrecuenciaLabel(item);
-    if (!ocurrencia) return frec + ' · Sin próxima fecha';
+    if (!ocurrencia) return 'Sin próxima fecha';
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     const manana = new Date(hoy); manana.setDate(hoy.getDate() + 1);
     let cuando;
     if (_localDateStr(ocurrencia) === _localDateStr(hoy)) cuando = 'hoy';
     else if (_localDateStr(ocurrencia) === _localDateStr(manana)) cuando = 'mañana';
-    else cuando = ocurrencia.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
-    return frec + ' · Próxima: ' + cuando;
+    else cuando = ocurrencia.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    return 'Próxima: ' + cuando;
 }
 
 
@@ -2513,11 +2512,7 @@ function _renderTareasSectionReal() {
         const total = recurrentesFiltradas.length;
         html += recurrentesConOcurrenciaFiltradas.map((x, idx) => {
             // Fecha visible tambien en historico: desde cuando existe la serie.
-            let info = _actInfoRecurrente(x.t, x.ocurrencia);
-            if (x.t.fechaInicio) {
-                const ini = new Date(x.t.fechaInicio + 'T00:00:00');
-                if (!isNaN(ini)) info += ' · Desde ' + ini.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
-            }
+            const info = _actInfoRecurrente(x.t, x.ocurrencia);
             // Color del chip de hora segun la proxima ocurrencia real, no hoy.
             const proxima = (x.ocurrencia && x.ocurrencia >= hoy) ? x.ocurrencia : _actProximaOcurrencia(x.t);
             return _renderDiarioItem(x.t, 'tareaRecurrente', null, idx, total, info, proxima);
@@ -3130,6 +3125,34 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
             : (completado ? '<span class="material-symbols-rounded" style="color:white;font-size:15px;">check</span>' : fallido ? '<span class="material-symbols-rounded" style="color:white;font-size:15px;">close</span>' : ''));
     const checkBtn = esRecordatorio ? '' : ('<button onclick="event.stopPropagation();' + checkOnclick + '" ontouchend="event.stopPropagation();" style="width:30px;height:30px;border-radius:50%;border:2px solid ' + checkBorder + ';background:' + checkBg + ';display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;flex-shrink:0;opacity:1;box-shadow:none;">' + checkInner + '</button>');
     const moreBtn = '<button onclick="event.stopPropagation();_abrirMenuDiarioItem(event,\'' + item.id + '\',\'' + tipo + '\')" ontouchend="event.stopPropagation();" style="background:none;border:none;color:#475569;cursor:pointer;padding:2px;display:flex;align-items:center;border-radius:6px;" onmouseover="this.style.color=\'#94a3b8\'" onmouseout="this.style.color=\'#475569\'"><span class="material-symbols-rounded" style="font-size:18px;">more_vert</span></button>';
+
+    // Recurrente (prototipo aprobado 2026-12-31): fila icono+título+
+    // autorenew en círculo+tres puntos+check; fecha azul a todo el ancho;
+    // hora/categoría a la izquierda y tag RECURRENTE abajo a la derecha.
+    if (tipo === 'tareaRecurrente') {
+        const catNombre = item.etiqueta || _catFullD?.name || item.categoria?.nombre || '';
+        const catChip = catNombre
+            ? `<span style="flex-shrink:0;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;background:${catColor}22;color:${catColor};border:1px solid ${catColor}55;">${catNombre}</span>`
+            : '';
+        return `<div class="card-input-group agenda-sortable-card" data-drag-id="${item.id}" data-drag-tipo="${tipo}" data-desc-any-width="${descAnyWidth}" id="${uid}" style="display:flex;flex-direction:column;background:rgba(15,23,42,0.5);border:1px solid rgba(71,85,105,0.2);border-radius:14px;padding:13px 16px;margin-bottom:8px;transition:all 0.15s;cursor:grab;" oncontextmenu="_diarioLongPress('${uid}',event)" onclick="_diarioToggleDescCard(event,'${uid}')" ontouchend="_diarioToggleDescCard(event,'${uid}')">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:42px;height:42px;border-radius:12px;background:${_catImgD ? 'transparent' : _catBgCss(_catFullD || { color: catColor, bgGradient: item.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
+                    ${catMiniaturaD}
+                </div>
+                <span style="flex:1;min-width:0;color:${completado ? '#475569' : '#f1f5f9'};font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:${completado ? 'line-through' : 'none'};">${item.nombre}</span>
+                <span style="width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:${c};border:1.5px solid ${c};flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;line-height:1;">autorenew</span></span>
+                ${moreBtn}
+                ${checkBtn}
+            </div>
+            ${extraInfo ? `<div style="color:#60a5fa;font-size:11px;font-weight:600;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${extraInfo}</div>` : ''}
+            <div style="display:flex;align-items:center;gap:4px;margin-top:8px;">
+                ${reminderBadges}
+                ${catChip}
+                <span style="margin-left:auto;">${typeBadgeMobile}</span>
+            </div>
+            ${(itemDesc || subitemsStr) ? `<div id="${uid}_desc" onclick="event.stopPropagation();_diarioToggleDesc('${uid}', event)" ontouchend="event.stopPropagation();_diarioToggleDesc('${uid}', event)" ${descAttrs} style="display:none;margin-top:8px;">${itemDesc ? `<span style="color:#64748b;font-size:11px;font-style:italic;display:block;word-break:break-word;white-space:pre-wrap;">${itemDesc}</span>` : ''}${subitemsStr ? `<div style="margin-top:${itemDesc ? '8px' : '0'};">${subitemsStr}</div>` : ''}</div>` : ''}
+        </div>`;
+    }
 
     return `<div class="card-input-group agenda-sortable-card" data-drag-id="${item.id}" data-drag-tipo="${tipo}" data-desc-any-width="${descAnyWidth}" id="${uid}" style="display:flex;flex-direction:column;background:rgba(15,23,42,0.5);border:1px solid rgba(71,85,105,0.2);border-radius:14px;padding:13px 16px;margin-bottom:8px;transition:all 0.15s;cursor:grab;" oncontextmenu="_diarioLongPress('${uid}',event)" onclick="_diarioToggleDescCard(event,'${uid}')" ontouchend="_diarioToggleDescCard(event,'${uid}')">
         <div style="display:flex;align-items:center;gap:12px;">
