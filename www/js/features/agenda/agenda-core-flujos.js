@@ -476,36 +476,91 @@ function _ensureNuevoRecordatorioModal() {
     return modal;
 }
 
-// Miniatura del recordatorio nuevo: misma elección que categorías
-// (icono/color/foto de una categoría). Sin elección, campana cian.
-function _renderNuevoRecordatorioMiniatura(abierto) {
-    var cont = document.getElementById('_nuevoRecordatorioMiniatura');
-    if (!cont) return;
-    var cats = (window.finanzasData && window.finanzasData.categorias) || [];
-    var sel = window._nuevoRecordatorioCatId ? cats.find(function (c) { return c.id === window._nuevoRecordatorioCatId; }) : null;
-    var thumb = function (c, size) {
-        if (c && c.iconoImagen) return '<img src="' + c.iconoImagen + '" style="width:100%;height:100%;object-fit:contain;display:block;background:transparent;">';
-        if (c && typeof _catIconHTML === 'function') return _catIconHTML(c, size);
-        return '<span class="material-symbols-rounded" style="color:white;font-size:' + size + 'px;">' + (c ? c.icon : 'notifications_active') + '</span>';
+// Miniatura propia del recordatorio: icono+color o foto elegidos en
+// el selector general de miniaturas. Nunca una categoría: la forma
+// guardada reutiliza los campos de siempre (icono/color/iconoImagen)
+// para que tarjeta y sincronización no cambien, sin categoriaId.
+function _miniaturaRecordatorioNormalizar(m) {
+    m = m || {};
+    return {
+        icono: m.icono || m.icon || 'notifications_active',
+        color: m.color || '#22d3ee',
+        nombre: 'Recordatorio',
+        svgData: m.svgData || null,
+        iconoImagen: m.iconoImagen || m.imagen || null,
+        bgGradient: m.bgGradient || null,
+        iconColor: m.iconColor || '#ffffff'
     };
-    var bg = sel ? (sel.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(sel) : sel.color)) : 'rgba(34,211,238,0.14)';
-    var html = '<button type="button" onclick="_renderNuevoRecordatorioMiniatura(' + (abierto ? 'false' : 'true') + ')" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 14px;cursor:pointer;box-sizing:border-box;">' +
-        '<div style="width:40px;height:40px;border-radius:12px;background:' + bg + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + thumb(sel, 20) + '</div>' +
-        '<div style="flex:1;text-align:left;color:' + (sel ? sel.color : '#67e8f9') + ';font-size:14px;font-weight:800;">' + (sel ? sel.name : 'Recordatorio') + '</div>' +
-        '<span class="material-symbols-rounded" style="color:#64748b;font-size:20px;">' + (abierto ? 'expand_less' : 'expand_more') + '</span></button>';
-    if (abierto) {
-        html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(34,211,238,0.2);border-radius:14px;max-height:240px;overflow-y:auto;">' +
-            cats.map(function (c) {
-                return '<button type="button" onclick="_elegirMiniaturaRecordatorio(\'' + c.id + '\')" class="modal-cat-btn-item' + (sel && sel.id === c.id ? ' selected' : '') + '">' +
-                    '<div class="modal-cat-icon-sq" style="background:' + (c.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(c) : c.color)) + ';border:none;">' + thumb(c, 22) + '</div>' +
-                    '<div class="modal-cat-label">' + c.name + '</div></button>';
-            }).join('') + '</div>';
-    }
-    cont.innerHTML = html;
 }
-function _elegirMiniaturaRecordatorio(id) {
-    window._nuevoRecordatorioCatId = id;
-    _renderNuevoRecordatorioMiniatura(false);
+function _htmlMiniaturaRecordatorio(m, size) {
+    m = _miniaturaRecordatorioNormalizar(m);
+    if (m.iconoImagen) return '<img src="' + m.iconoImagen + '" style="width:100%;height:100%;object-fit:contain;display:block;background:transparent;border:none;box-shadow:none;">';
+    if (m.svgData && typeof _catIconHTML === 'function') return _catIconHTML({ icon: m.icono, color: m.color, iconColor: m.iconColor, svgData: m.svgData }, size);
+    return '<span class="material-symbols-rounded" style="color:' + (m.iconColor || '#ffffff') + ';font-size:' + size + 'px;line-height:1;">' + m.icono + '</span>';
+}
+function _renderBotonMiniaturaRecordatorio(cont, m, modo) {
+    if (!cont) return;
+    m = _miniaturaRecordatorioNormalizar(m);
+    var bg = m.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(m) : m.color);
+    cont.innerHTML =
+        '<button type="button" data-color-icono="' + (m.iconColor || '#ffffff') + '" data-bg-color="' + (m.color || '#22d3ee') + '" onclick="_abrirSelectorMiniaturaRecordatorio(\'' + modo + '\', this)" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 14px;cursor:pointer;box-sizing:border-box;">' +
+        '<div style="width:40px;height:40px;border-radius:12px;background:' + bg + ';border:none;box-shadow:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + _htmlMiniaturaRecordatorio(m, 20) + '</div>' +
+        '<div style="flex:1;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Miniatura</div>' +
+        '<div style="color:#e2e8f0;font-size:14px;font-weight:800;">' + (m.iconoImagen ? 'Foto propia' : 'Icono y color') + '</div></div>' +
+        '<span class="material-symbols-rounded" style="color:#64748b;font-size:20px;">edit</span></button>';
+}
+function _comprimirFotoRecordatorio(src, callback) {
+    if (!src || src.indexOf('data:') !== 0) return callback(src || null);
+    var img = new Image();
+    img.onload = function () {
+        try {
+            var escala = Math.min(1, 320 / Math.max(img.width, img.height));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * escala));
+            canvas.height = Math.max(1, Math.round(img.height * escala));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            var conAlpha = /^data:image\/(png|webp)[;,]/i.test(src);
+            var salida = conAlpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.72);
+            callback(salida.length < src.length ? salida : src);
+        } catch (e) { callback(src); }
+    };
+    img.onerror = function () { callback(src); };
+    img.src = src;
+}
+function _abrirSelectorMiniaturaRecordatorio(modo, btn) {
+    var aplicar = function (mini) {
+        mini = _miniaturaRecordatorioNormalizar(mini);
+        if (modo === 'editar') {
+            window._editRecordatorioMiniatura = mini;
+            _renderBotonMiniaturaRecordatorio(document.getElementById('editRecordatorioMiniatura'), mini, 'editar');
+        } else {
+            window._nuevoRecordatorioMiniatura = mini;
+            _renderNuevoRecordatorioMiniatura();
+        }
+    };
+    window._huchaIconPickerCallback = function (sel) {
+        if (sel.imagen) {
+            _comprimirFotoRecordatorio(sel.imagen, function (foto) {
+                var actual = modo === 'editar' ? window._editRecordatorioMiniatura : window._nuevoRecordatorioMiniatura;
+                aplicar(Object.assign({}, _miniaturaRecordatorioNormalizar(actual), { iconoImagen: foto }));
+            });
+            return;
+        }
+        aplicar({
+            icono: sel.icon || 'notifications_active',
+            color: sel.color || '#22d3ee',
+            iconColor: sel.iconColor || '#ffffff',
+            bgGradient: sel.bgGradient || null,
+            svgData: sel.svgData || null,
+            iconoImagen: null
+        });
+    };
+    if (typeof abrirSelectorIconos === 'function') abrirSelectorIconos(btn);
+}
+function _renderNuevoRecordatorioMiniatura() {
+    _renderBotonMiniaturaRecordatorio(
+        document.getElementById('_nuevoRecordatorioMiniatura'),
+        window._nuevoRecordatorioMiniatura, 'nuevo');
 }
 function abrirNuevoRecordatorio() {
     const modal = _ensureNuevoRecordatorioModal();
@@ -515,8 +570,8 @@ function abrirNuevoRecordatorio() {
     if (textarea) textarea.value = '';
     window._nuevoRecordatorioTimerMinutes = null;
     window._nuevoRecordatorioTimerSegundos = 0;
-    window._nuevoRecordatorioCatId = null;
-    _renderNuevoRecordatorioMiniatura(false);
+    window._nuevoRecordatorioMiniatura = _miniaturaRecordatorioNormalizar(null);
+    _renderNuevoRecordatorioMiniatura();
     window._nuevoRecordatorioRuedas = _crearRuedasTimer(
         modal.querySelector('#_nuevoRecordatorioRuedas'), 0,
         function (segundos) {
@@ -535,10 +590,7 @@ function cerrarNuevoRecordatorio() {
 }
 
 function _categoriaMiniaturaRecordatorio() {
-    var cats = (window.finanzasData && window.finanzasData.categorias) || [];
-    var c = window._nuevoRecordatorioCatId ? cats.find(function (x) { return x.id === window._nuevoRecordatorioCatId; }) : null;
-    if (!c) return { icono: 'notifications_active', color: '#22d3ee', nombre: 'Recordatorios' };
-    return { icono: c.icon, color: c.color, nombre: c.name, svgData: c.svgData || null, iconoImagen: c.iconoImagen || null, bgGradient: c.bgGradient || null, iconColor: c.iconColor || null };
+    return _miniaturaRecordatorioNormalizar(window._nuevoRecordatorioMiniatura);
 }
 function guardarNuevoRecordatorio() {
     const inputTitulo = document.getElementById('_nuevoRecordatorioTitulo');
@@ -572,7 +624,7 @@ function guardarNuevoRecordatorio() {
         desc: texto,
         completada: false,
         categoria: _categoriaMiniaturaRecordatorio(),
-        categoriaId: window._nuevoRecordatorioCatId || null,
+        categoriaId: null,
         creadoEn: new Date().toISOString(),
         esRecordatorio: true,
         recordatorios: timerData ? [timerData.hora] : [],
@@ -3104,15 +3156,15 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
     const catIcono = item.categoria?.icono || (tipo === 'habito' ? 'repeat' : tipo === 'tareaRecurrente' ? 'event_repeat' : (esRecordatorio ? 'notifications_active' : 'task_alt'));
     const catColor = item.categoria?.color || c;
     const _allCatsD = (window.finanzasData?.categorias || []);
-    const _catFullD = item.categoriaId ? _allCatsD.find(c => c.id === item.categoriaId)
-        : _allCatsD.find(c => c.icon === catIcono && c.color === catColor);
+    const _catFullD = esRecordatorio ? null : (item.categoriaId ? _allCatsD.find(c => c.id === item.categoriaId)
+        : _allCatsD.find(c => c.icon === catIcono && c.color === catColor));
     const _catImgD = _catFullD?.iconoImagen || item.categoria?.iconoImagen || null;
     const _catSvgD = item.categoria?.svgData || _catFullD?.svgData || null;
     const catMiniaturaD = _catImgD
         ? `<img src="${_catImgD}" style="width:100%;height:100%;object-fit:${esRecordatorio ? 'contain' : 'cover'};display:block;background:transparent;">`
         : (_catSvgD?.vb && _catSvgD?.svg
-            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="${window._catSvgAlto ? _catSvgAlto(_catSvgD,21) : 21}" style="fill:white;display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
-            : `<span class="material-symbols-rounded" style="color:white;font-size:21px;pointer-events:none;">${catIcono}</span>`);
+            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="${window._catSvgAlto ? _catSvgAlto(_catSvgD,21) : 21}" style="fill:${item.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
+            : `<span class="material-symbols-rounded" style="color:${item.categoria?.iconColor || 'white'};font-size:21px;pointer-events:none;">${catIcono}</span>`);
 
     const itemDesc = (item.nota && String(item.nota).trim())
         ? String(item.nota).trim()
