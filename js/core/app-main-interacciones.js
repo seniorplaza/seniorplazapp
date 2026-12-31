@@ -12676,22 +12676,22 @@
                     <!-- Datos Principales -->
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-700">
-                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1">TIN %</label>
+                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1 text-center">TIN %</label>
                             <input type="number" step="0.01" value="${tin}" oninput="updateSimulacion(this); guardarDatos();" class="tin-input font-mono text-indigo-400 font-bold text-center w-full bg-transparent text-lg">
                         </div>
                         <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-700">
-                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1">TAE %</label>
+                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1 text-center">TAE %</label>
                             <input type="number" step="0.01" value="${tae}" oninput="updateSimulacion(this); guardarDatos();" class="tae-input font-mono text-purple-400 font-bold text-center w-full bg-transparent text-lg">
                         </div>
                         <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-700">
-                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1">Plazo (años)</label>
+                            <label class="text-[9px] text-slate-500 font-bold uppercase block mb-1 text-center">Plazo (años)</label>
                             <input type="number" value="30" oninput="updateSimulacion(this); guardarDatos();" class="plazo-input font-mono text-blue-400 font-bold text-center w-full bg-transparent text-lg">
                         </div>
                     </div>
 
                     <!-- Cuota Mensual -->
                     <div class="bg-gradient-to-r from-emerald-500/10 to-green-500/10 p-4 rounded-xl border-2 border-emerald-500/40">
-                        <label class="text-[9px] text-emerald-400 font-bold uppercase block mb-2">Cuota Mensual</label>
+                        <label class="text-[9px] text-emerald-400 font-bold uppercase block mb-2 text-center">Cuota Mensual</label>
                         <div class="flex items-center justify-center gap-2">
                             <input type="number" step="0.01" value="${cuota}" oninput="updateSimulacion(this); guardarDatos();" class="cuota-input font-mono text-white font-black text-center w-full bg-transparent text-2xl">
                             <span class="text-white font-bold text-xl">€/mes</span>
