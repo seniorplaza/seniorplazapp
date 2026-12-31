@@ -617,8 +617,8 @@
         t+='<button onclick="compraAbrirSuper(\''+sp.id+'\')" style="position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;background:none;cursor:pointer;text-align:left;">';
         t+=fotoPintable(sp.foto)?'<img src="'+esc(sp.foto)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">':'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(45,212,191,.28),rgba(15,23,42,.95) 70%);color:#2dd4bf;"><span class="material-symbols-rounded" style="font-size:'+(grande?72:48)+'px;">storefront</span></div>';
         t+='<div style="position:absolute;left:0;right:0;bottom:0;padding:'+(grande?'44px 16px 15px':'30px 12px 12px')+';background:linear-gradient(to top,rgba(2,6,23,.94) 30%,rgba(2,6,23,.55) 65%,transparent);">';
-        t+='<div style="color:#fff;font-weight:900;font-size:'+(grande?17:14)+'px;text-transform:uppercase;letter-spacing:.04em;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.6);overflow-wrap:anywhere;">'+esc(sp.nombre)+'</div>';
-        t+='<div style="color:#fb923c;font-weight:900;font-size:'+(grande?15:13)+'px;margin-top:'+(grande?4:3)+'px;overflow-wrap:anywhere;">'+(totS?eur(totS):pendS.length+' producto/s')+'</div>';
+        t+='<div style="color:#fff;font-weight:900;font-size:'+(grande?17:14)+'px;text-transform:uppercase;letter-spacing:.04em;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;">'+esc(sp.nombre)+'</div>';
+        t+='<div style="color:#fb923c;font-weight:900;font-size:'+(grande?15:13)+'px;margin-top:'+(grande?4:3)+'px;white-space:nowrap;overflow:hidden;">'+(totS?eur(totS):pendS.length+' producto/s')+'</div>';
         if(totS) t+='<div style="color:#cbd5e1;font-size:11px;font-weight:700;margin-top:1px;">'+pendS.length+' producto/s</div>';
         t+='</div></button>';
         var btn=grande?34:30;
@@ -639,9 +639,9 @@
         conLista.forEach(function(sp){ g+=tarjetaSuper(sp,true); });
         g+='</div>';
       }
-      g+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;'+(conLista.length?'margin-top:14px;':'')+'">';
+      g+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;'+(conLista.length?'margin-top:14px;':'')+'">';
       sinLista.forEach(function(sp){ g+=tarjetaSuper(sp,false); });
-      g+='<button onclick="compraNuevoSuper()" style="aspect-ratio:4/5;border-radius:18px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14px;line-height:1.25;padding:12px;text-align:center;overflow-wrap:anywhere;box-sizing:border-box;width:100%;"><span class="material-symbols-rounded" style="font-size:36px;">add_business</span>Nuevo supermercado</button>';
+      g+='<button onclick="compraNuevoSuper()" title="Nuevo supermercado" aria-label="Nuevo supermercado" style="aspect-ratio:4/5;border-radius:18px;cursor:pointer;background:rgba(45,212,191,.06);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;width:100%;"><span class="material-symbols-rounded" style="font-size:54px;">add_business</span></button>';
       g+='</div>';
       cont.innerHTML=g; activarLongPress(cont); return;
     }
