@@ -1727,6 +1727,9 @@
             flex-shrink: 0;
         }
         .section-header-box .material-symbols-rounded { margin: auto; }
+        /* En botones icono+texto, margin:auto separa el icono del texto
+           empujándolo a un extremo: el grupo se centra con gap. */
+        button > .material-symbols-rounded { margin: 0 !important; }
 
         /* ── SECTION CARD: contenedor general de cada apartado ── */
         .section-card {
@@ -4284,6 +4287,12 @@
         }
         .total-box-animated.green-variant::before {
             background: linear-gradient(to left, transparent 0%, rgba(16,185,129,0.4) 50%, transparent 100%);
+        }
+        .total-box-animated.pink-variant {
+            border-color: rgba(236, 72, 153, 0.45);
+        }
+        .total-box-animated.pink-variant::before {
+            background: linear-gradient(to left, transparent 0%, rgba(236,72,153,0.4) 50%, transparent 100%);
         }
         .total-box-animated.orange-variant {
             border-color: rgba(249, 115, 22, 0.35);
