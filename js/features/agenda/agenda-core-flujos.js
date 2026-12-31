@@ -734,7 +734,7 @@ function _actHTMLEvaluacion(tipo) {
     const label = tipo === 'habito' ? '¿Cómo quieres evaluar tu progreso?' : '¿Cómo quieres registrar la tarea?';
     const opcA = tipo === 'habito'
         ? [{ v: 'sino', icon: 'toggle_on', title: 'Con un Sí o un No', desc: 'Marca si lo hiciste o no cada día' },
-        { v: 'cantidad', icon: 'pin', title: 'Con una cantidad', desc: 'Registra un número (pasos, vasos, minutos…)' },
+        { v: 'cantidad', icon: 'pin', title: 'Con una cantidad', desc: 'Registra un número determinado' },
         { v: 'lista', icon: 'checklist', title: 'Con una lista de actividades', desc: 'Completa una lista de sub-tareas' }]
         : [{ v: 'sino', icon: 'toggle_on', title: 'Con un Sí o un No', desc: 'Marca si la completaste o no' },
         { v: 'lista', icon: 'checklist', title: 'Con una lista de actividades', desc: 'Completa una lista de sub-tareas' }];
@@ -745,8 +745,8 @@ function _actHTMLEvaluacion(tipo) {
             <div style="width:38px;height:38px;border-radius:11px;background:rgba(59,130,246,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <span class="material-symbols-rounded" style="color:#60a5fa;font-size:20px;">${o.icon}</span>
             </div>
-            <div style="text-align:left;"><div style="color:white;font-size:14px;font-weight:700;">${o.title}</div><div style="color:#64748b;font-size:12px;">${o.desc}</div></div>
-            ${window._actState.subtipo === o.v ? '<span class="material-symbols-rounded" style="color:#3b82f6;font-size:20px;margin-left:auto;">check_circle</span>' : '<span class="material-symbols-rounded" style="color:#334155;font-size:20px;margin-left:auto;">radio_button_unchecked</span>'}
+            <div style="flex:1 1 auto;min-width:0;text-align:left;"><div style="color:white;font-size:14px;font-weight:700;white-space:nowrap;">${o.title}</div><div style="color:#64748b;font-size:12px;white-space:nowrap;">${o.desc}</div></div>
+            ${window._actState.subtipo === o.v ? '<span class="material-symbols-rounded" style="color:#3b82f6;font-size:20px;width:20px;flex:0 0 20px;margin-left:auto;text-align:center;">check_circle</span>' : '<span class="material-symbols-rounded" style="color:#334155;font-size:20px;width:20px;flex:0 0 20px;margin-left:auto;text-align:center;">radio_button_unchecked</span>'}
         </button>`).join('')}
     </div>`;
 }
