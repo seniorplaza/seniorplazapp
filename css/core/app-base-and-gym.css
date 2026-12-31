@@ -1733,6 +1733,39 @@
             flex-shrink: 0;
         }
         .section-header-box .material-symbols-rounded { margin: auto; }
+
+        /* Icono de sección subido: nunca desborda su recuadro fijo.
+           La imagen se inserta dentro del span del icono, así que
+           span e img quedan limitados al contenedor (40/48px). */
+        .section-header-box [data-icon-selector],
+        .section-header-box .flex.flex-row > div:first-child {
+            overflow: hidden !important;
+            flex-shrink: 0 !important;
+        }
+        .section-header-box [data-icon-selector] > *,
+        .section-header-box .flex.flex-row > div:first-child > * {
+            max-width: 100% !important;
+            max-height: 100% !important;
+            min-width: 0 !important;
+            min-height: 0 !important;
+        }
+        .section-header-box img,
+        .icon-container > img,
+        .icon-container-banco > img,
+        .icon-container-principal > img,
+        [data-icon-selector] img {
+            display: block !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: contain !important;
+        }
+        .icon-container,
+        .icon-container-banco,
+        .icon-container-principal {
+            overflow: hidden !important;
+        }
         /* En botones icono+texto, margin:auto separa el icono del texto
            empujándolo a un extremo: el grupo se centra con gap. */
         button > .material-symbols-rounded { margin: 0 !important; }
