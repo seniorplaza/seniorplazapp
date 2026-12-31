@@ -4768,6 +4768,21 @@
             border-radius: 8px !important;
         }
         
+        /* Miniaturas/logo con imagen: la imagen ya trae su forma/transparencia,
+           sin contorno ni fondo cuadrado alrededor. Los iconos de fuente
+           conservan su caja. */
+        .icon-container[data-tipo="imagen"],
+        .icon-container:has(> img),
+        .icon-container-banco[data-tipo="imagen"],
+        .icon-container-banco:has(> img),
+        [data-cartera-foto]:has(> img),
+        #carteraFotoPreview:has(> img),
+        #carteraFotoReversoPreview:has(> img) {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
         /* icon-container: overflow hidden propio para no depender del padre */
         .icon-container {
             overflow: hidden !important;
