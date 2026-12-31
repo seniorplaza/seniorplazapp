@@ -711,7 +711,7 @@
         return '<div style="margin-top:14px;border-top:1px solid rgba(148,163,184,0.16);padding-top:12px;">' +
             '<div style="color:#94a3b8;font-size:12px;line-height:1.55;margin-bottom:10px;">Cantidad y precio medio se guardan solo en tu copia privada (Supabase), nunca en el código público. Puedes copiarlos de Trade Republic.</div>' +
             pos.map(function (p) {
-                var input = 'display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.7);color:#f1f5f9;font-size:14px;font-family:inherit;';
+                var input = 'display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.7);color:#f1f5f9;font-size:14px;font-family:inherit;text-align:center;';
                 return '<div style="margin-bottom:14px;">' +
                     '<div style="color:#e2e8f0;font-size:13.5px;font-weight:800;margin-bottom:6px;">' + esc(p.nombre) + '</div>' +
                     '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +

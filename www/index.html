@@ -250,7 +250,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-scroll-dia1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-lista-encabezados1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-huchas-movimiento1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -1450,11 +1450,11 @@
                                     class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest whitespace-nowrap flex-shrink-0">Precio
                                     Total de la Vivienda</span>
                                 <div class="font-mono font-black text-3xl text-indigo-400"
-                                    style="display:flex;align-items:center;justify-content:flex-end;flex:1;gap:0.25rem;">
+                                    style="display:flex;align-items:center;justify-content:center;flex:1;gap:0.25rem;">
                                     <input type="text" inputmode="numeric" id="precioCasa" value="0"
                                         oninput="formatDonInput(this); calculate()"
                                         class="font-mono text-indigo-400 font-black text-3xl text-right bg-transparent border-none outline-none"
-                                        style="width:0;flex:1;min-width:0;">
+                                        style="field-sizing:content;flex:none;width:auto;min-width:1ch;max-width:calc(100% - 30px);">
                                     <span>€</span>
                                 </div>
                             </div>
@@ -5369,12 +5369,12 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261230-scroll-dia1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261231-lista-encabezados1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261231-huchas-movimiento1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261222-cartera-chip-cuadrado1"></script>
-        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261231-lista-encabezados1"></script>
+        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261231-huchas-movimiento1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
@@ -5554,11 +5554,11 @@
                         <input id="modal-titulo" type="text" class="modal-input" placeholder="Nombre del elemento"
                             oninput="syncModalToCard()">
                     </div>
-                    <div style="min-width:110px; text-align:right;">
+                    <div style="min-width:110px; text-align:center;">
                         <span class="modal-field-label">Precio</span>
-                        <div style="display:flex;align-items:center;gap:4px;justify-content:flex-end;">
+                        <div style="display:flex;align-items:center;gap:4px;justify-content:center;">
                             <input id="modal-precio" type="number" class="modal-input modal-input-precio"
-                                placeholder="0" style="width:85px;text-align:right;" oninput="syncModalToCard()">
+                                placeholder="0" style="field-sizing:content;width:auto;min-width:2ch;max-width:85px;text-align:right;" oninput="syncModalToCard()">
                             <span id="modal-precio-color"
                                 style="font-size:13px;font-weight:700;line-height:1;align-self:center;">€</span>
                         </div>
@@ -5678,8 +5678,8 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-lista-encabezados1"></script>
-    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-lista-encabezados1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-huchas-movimiento1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-huchas-movimiento1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5884,7 +5884,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261230-scroll-dia1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261231-huchas-movimiento1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO

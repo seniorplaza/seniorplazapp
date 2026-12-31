@@ -4,9 +4,31 @@
         font-size: 28px !important;
         font-weight: 900 !important;
         font-family: Manrope, sans-serif !important;
-        text-align: center;
-        padding-right: 28px !important;
+        /* Número + € como grupo centrado: el input se ajusta a su
+           contenido y el € va pegado, nunca suelto a la derecha. */
+        field-sizing: content;
+        flex: none !important;
+        width: auto !important;
+        min-width: 4ch;
+        max-width: calc(100% - 36px);
+        text-align: right;
+        padding-right: 0 !important;
         box-sizing: border-box;
+    }
+    div:has(> input[type="text"].importe-grande) {
+        justify-content: center !important;
+    }
+    div:has(> input[type="text"].importe-grande) > .importe-grande-euro {
+        position: static !important;
+    }
+    /* Cuota hipoteca: número + €/mes como grupo centrado */
+    input.cuota-input {
+        field-sizing: content;
+        flex: none !important;
+        width: auto !important;
+        min-width: 4ch;
+        max-width: calc(100% - 70px);
+        text-align: right !important;
     }
     input[type="text"].importe-grande::placeholder {
         font-size: inherit;
