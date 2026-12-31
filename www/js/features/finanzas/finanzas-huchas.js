@@ -302,6 +302,19 @@
         var d = parseFecha(iso);
         return d ? d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Sin fecha';
     }
+    function esMovilHuchas() {
+        return typeof window !== 'undefined' && window.innerWidth <= 768;
+    }
+    function fmtFechaCorta(iso) {
+        var d = parseFecha(iso);
+        return d ? d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '') : '';
+    }
+    function fmtMes(importe) {
+        var n = redondear(importe);
+        return (Number.isInteger(n)
+            ? n.toLocaleString('es-ES') + ' €'
+            : fmt(n)) + '/mes';
+    }
     function nuevoId(prefijo) {
         return prefijo + '_' + Date.now().toString(36) + '_' +
             Math.random().toString(36).slice(2, 9);
@@ -390,8 +403,8 @@
         if (calc.estado === 'completada') e = ['Completado', '#34d399', 'rgba(16,185,129,0.18)'];
         else if (calc.estado === 'archivada') e = ['Archivada', '#94a3b8', 'rgba(100,116,139,0.16)'];
         else if (calc.estado === 'gastada') e = ['Gastada', '#94a3b8', 'rgba(100,116,139,0.16)'];
-        else if (calc.plan > 0) e = [fmt(calc.plan) + '/mes', '#60a5fa', 'rgba(59,130,246,0.14)'];
-        else e = ['Sin plan mensual', '#94a3b8', 'rgba(100,116,139,0.16)'];
+        else if (calc.plan > 0) e = [fmtMes(calc.plan), '#60a5fa', 'rgba(59,130,246,0.14)'];
+        else e = [esMovilHuchas() ? 'Sin plan' : 'Sin plan mensual', '#94a3b8', 'rgba(100,116,139,0.16)'];
         return '<span style="font-size:11px;font-weight:800;color:' + e[1] + ';background:' + e[2] +
             ';border-radius:999px;padding:4px 9px;white-space:nowrap;">' + esc(e[0]) + '</span>';
     }
@@ -535,19 +548,80 @@
         return html + '</div>';
     }
 
+    function lineaSimpleHucha(h, calc) {
+        var faltaMes = calc.necesarioMes != null && calc.falta > 0
+            ? 'Faltan ' + fmtMes(calc.necesarioMes) : '';
+        var linea = function (texto, color, peso) {
+            return '<div style="font-size:13px;line-height:1.35;color:' + color +
+                ';font-weight:' + (peso || 700) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                texto + '</div>';
+        };
+        if (h.estado === 'gastada') return linea('Objetivo conseguido', '#94a3b8', 700);
+        if (calc.falta <= 0) {
+            return linea('Meta alcanzada', '#34d399', 800) +
+                linea('Lista para marcar gastado', '#94a3b8', 600);
+        }
+        var cfg = h.ahorroProg;
+        if (cfg && cfg.activo) {
+            var activo = resolverActivo(cfg);
+            var libre = activo ? libreDeActivo(activo, asignadoPorActivo(activos())).libre : null;
+            var ev = evaluarAhorroProgramado(h, datos().huchaMovimientos, libre);
+            var cuenta = cfg.activoNombre || (activo && activo.nombre) || 'tu cuenta';
+            var primera = '<div style="display:flex;align-items:baseline;gap:4px;font-size:13px;line-height:1.35;color:#7dd3fc;font-weight:800;white-space:nowrap;min-width:0;">' +
+                '<span style="flex-shrink:0;">Programado desde</span>' +
+                '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">' + esc(cuenta) + '</span></div>';
+            if (ev.accion === 'esperar-libre') {
+                return primera + linea('Pendiente · sin libre suficiente', '#fdba74', 700);
+            }
+            var proxima = ev.proximaFecha || ev.fecha;
+            var segunda = [proxima ? 'Próximo ' + fmtFechaCorta(proxima) : '', faltaMes]
+                .filter(Boolean).join(' · ');
+            return primera + (segunda ? linea(esc(segunda), '#94a3b8', 600) : '');
+        }
+        if (cfg && cfg.desde) {
+            return linea('Programado pausado', '#94a3b8', 700) +
+                (faltaMes ? linea(esc(faltaMes), '#94a3b8', 600) : '');
+        }
+        var llegada = calc.fechaEstimada ? 'Llegas el ' + fmtFechaCorta(calc.fechaEstimada) : '';
+        var detalle = [llegada, faltaMes].filter(Boolean).join(' · ');
+        return linea(calc.plan > 0 ? 'Sin programado' : 'Sin plan mensual', '#94a3b8', 700) +
+            (detalle ? linea(esc(detalle), '#94a3b8', 600) : '');
+    }
+
     function tarjetaHucha(h) {
         var d = datos();
         var calc = calcularHucha(h, d.huchaMovimientos);
-        var color = h.color || '#0ea5e9';
+        var movil = esMovilHuchas();
         var fechaTexto = calc.falta <= 0 ? 'Meta alcanzada' :
             (calc.fechaEstimada ? 'Llegas el ' + fmtFecha(calc.fechaEstimada) + ' aprox.' : 'Sin plan mensual');
         var necesario = calc.necesarioMes != null && calc.falta > 0
             ? ' · Necesitas ' + fmt(calc.necesarioMes) + '/mes' : '';
+        var cabecera = '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
+            '<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
+            '<div style="font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
+            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) + '</div>';
+        var botones = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:44px;border:1.5px solid rgba(56,189,248,0.75);border-radius:12px;background:rgba(14,165,233,0.10);color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
+            '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
+            '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:44px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
+            '</div>';
+        if (movil) {
+            return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px;cursor:pointer;min-width:0;height:auto;align-self:start;box-sizing:border-box;">' +
+                cabecera +
+                '<div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;">' +
+                '<div style="font-size:24px;font-weight:900;color:#f8fafc;white-space:nowrap;">' + fmt(calc.ahorrado) + '</div>' +
+                '<div style="display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;">' +
+                '<span style="font-size:13px;color:#94a3b8;">de ' + fmt(calc.objetivo) + '</span>' +
+                tagPorcentaje(calc) + '</div></div>' +
+                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;margin-top:10px;">' +
+                '<div style="height:100%;width:' + calc.progresoBarra + '%;border-radius:999px;background:' +
+                colorProgreso(calc.progresoBarra) + ';"></div></div></div>' +
+                '<div style="display:flex;flex-direction:column;gap:5px;min-width:0;">' +
+                lineaSimpleHucha(h, calc) + '</div>' +
+                botones + '</article>';
+        }
         return '<article data-hucha-card="' + esc(h.id) + '" style="background:rgba(15,23,42,0.72);border:1.5px solid rgba(51,65,85,0.9);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:16px;cursor:pointer;min-width:0;height:auto;align-self:start;">' +
-            '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' + iconoHucha(h, 25) +
-            '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(h.nombre) + '</div>' +
-            '<div style="font-size:12px;color:#94a3b8;">' + esc(h.tipo === 'viaje' ? 'Viaje' : h.tipo === 'compra' ? 'Compra' : 'Objetivo') +
-            (h.fechaObjetivo ? ' · ' + fmtFecha(h.fechaObjetivo) : '') + '</div></div>' + chipPlan(calc) + '</div>' +
+            cabecera +
             '<div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
             '<div style="font-size:22px;font-weight:900;color:#f8fafc;">' + fmt(calc.ahorrado) + '</div>' +
             tagPorcentaje(calc) + '</div>' +
@@ -565,11 +639,7 @@
                     : '')) + '</div>' +
             lineaAhorroProgramado(h, calc) +
             htmlFuentes(h, calc, true) +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;padding-top:10px;">' +
-            '<button type="button" data-hucha-aportar="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(56,189,248,0.75);border-radius:12px;background:rgba(14,165,233,0.10);color:#e0f2fe;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-            '<span class="material-symbols-rounded" style="font-size:19px;display:block;width:19px;height:19px;line-height:1;flex-shrink:0;text-align:center;">add</span>Aportar</button>' +
-            '<button type="button" data-hucha-detalle="' + esc(h.id) + '" style="height:42px;border:1.5px solid rgba(71,85,105,0.9);border-radius:12px;background:transparent;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;">Detalle</button>' +
-            '</div></article>';
+            botones + '</article>';
     }
 
     function textoDiaAhorro(cfg) {
@@ -713,21 +783,31 @@
         var avisos = Object.keys(asignados).map(function (k) { return asignados[k]; })
             .filter(function (a) { return a.activo && a.importe > a.activo.valor + 0.005; });
 
+        var movil = esMovilHuchas();
         var resumen = document.getElementById('huchas-resumen');
-        if (resumen) resumen.style.display = activas.length ? 'grid' : 'none';
+        if (resumen) {
+            resumen.style.display = activas.length ? 'grid' : 'none';
+            resumen.style.gridTemplateColumns = movil
+                ? 'repeat(2,minmax(0,1fr))'
+                : 'repeat(auto-fit,minmax(min(100%,150px),1fr))';
+            resumen.style.gap = '12px';
+            resumen.style.marginBottom = movil ? '16px' : '14px';
+        }
         if (resumen && activas.length) {
             var items = [
                 ['Apartado', fmt(apartado)], ['Falta', fmt(falta)],
                 ['Ritmo / mes', fmt(ritmo)],
                 ['Próxima meta', proximas.length ? proximas[0].h.nombre + ' · ' + fmtFecha(proximas[0].fecha) : 'Sin fecha']
             ];
+            if (movil) items = items.slice(0, 2);
             resumen.innerHTML = items.map(function (it, indice) {
                 var foto = indice === 3 && proximas.length
                     ? '<span style="flex-shrink:0;">' + iconoHucha(proximas[0].h, 14, 26) + '</span>' : '';
-                return '<div style="background:rgba(15,23,42,0.62);border:1px solid rgba(51,65,85,0.75);border-radius:16px;padding:13px 15px;min-width:0;">' +
+                return '<div style="background:rgba(15,23,42,0.62);border:1px solid rgba(51,65,85,0.75);border-radius:16px;padding:' +
+                    (movil ? '14px 16px' : '13px 15px') + ';min-width:0;box-sizing:border-box;">' +
                     '<div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#64748b;text-transform:uppercase;">' + it[0] + '</div>' +
-                    '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">' + foto +
-                    '<span style="font-size:17px;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + esc(it[1]) + '">' + esc(it[1]) + '</span></div></div>';
+                    '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;min-width:0;">' + foto +
+                    '<span style="font-size:' + (movil ? '18px' : '17px') + ';font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + esc(it[1]) + '">' + esc(it[1]) + '</span></div></div>';
             }).join('');
         }
         var aviso = document.getElementById('huchas-avisos');
@@ -740,8 +820,10 @@
             });
             aviso.innerHTML = htmlAviso;
             aviso.style.display = (htmlAviso && activas.length) ? '' : 'none';
+            aviso.style.marginBottom = (htmlAviso && activas.length) ? '16px' : '0';
         }
         var lista = document.getElementById('huchas-lista');
+        if (lista) lista.style.gap = '16px';
         if (lista) {
             lista.innerHTML = activas.length ? activas.map(tarjetaHucha).join('') :
                 '<div style="grid-column:1/-1;text-align:center;padding:28px 18px;color:#94a3b8;background:rgba(15,23,42,0.5);border:1.5px dashed rgba(71,85,105,0.8);border-radius:20px;">' +
@@ -1924,6 +2006,14 @@
         setTimeout(function () { procesarAhorroProgramado(); renderHuchas(); }, 1800);
         if (!root._huchasAhorroEscuchando) {
             root._huchasAhorroEscuchando = true;
+            var eraMovilHuchas = esMovilHuchas();
+            window.addEventListener('resize', function () {
+                var ahoraMovil = esMovilHuchas();
+                if (ahoraMovil !== eraMovilHuchas) {
+                    eraMovilHuchas = ahoraMovil;
+                    renderHuchas();
+                }
+            });
             document.addEventListener('visibilitychange', function () {
                 if (!document.hidden) { procesarAhorroProgramado(); renderHuchas(); }
             });
