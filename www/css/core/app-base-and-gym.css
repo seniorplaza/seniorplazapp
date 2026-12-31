@@ -1846,6 +1846,11 @@
         .section-header-box .flex.flex-row > div:first-child img {
             border-radius: 16px !important;
         }
+        /* Llave de Contraseñas: compensación óptica solo de este glifo
+           (medida en captura); una foto subida no se desplaza. */
+        #otros .section-header-box .flex.flex-row > div:first-child .material-symbols-rounded:not(:has(img)) {
+            transform: translate(-2.5px, -3px);
+        }
         @media (max-width: 640px) {
             .section-header-box .flex.flex-row > div.flex.flex-col.justify-center h2 { font-size: 19px !important; }
             .section-header-box .total-box-animated { padding: 6px 10px !important; }
