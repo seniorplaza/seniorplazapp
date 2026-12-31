@@ -611,7 +611,7 @@
             const icono = (_VL.state.iconos || {})[i];
             return `
             <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(234,179,8,0.05);border:1px solid rgba(234,179,8,0.15);margin-bottom:8px;">
-                <div id="vlMiniActiva_${i}" style="width:40px;height:40px;border-radius:10px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
+                <div id="vlMiniActiva_${i}" style="width:40px;height:40px;border-radius:10px;overflow:hidden;flex-shrink:0;background:${mini ? 'transparent' : 'rgba(255,255,255,0.04)'};border:${mini ? 'none' : '1px solid rgba(255,255,255,0.08)'};display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
                     ${mini
                         ? `<img src="${mini}" style="width:100%;height:100%;object-fit:contain;background:transparent;border-radius:9px;">`
                         : icono
@@ -635,7 +635,7 @@
         <div class="space-y-4 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
             <div class="section-header-box" style="background:rgba(234,179,8,0.07);border:2px solid rgba(234,179,8,0.25);">
                 <div class="flex flex-row items-center gap-3">
-                    <div id="vlHeaderIconContainer" class="flex items-center justify-center shrink-0 rounded-xl overflow-hidden" style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);cursor:pointer;" title="Mantén pulsado para cambiar imagen">
+                    <div id="vlHeaderIconContainer" class="flex items-center justify-center shrink-0 rounded-xl overflow-hidden" style="width:48px;height:48px;background:${vlHeaderMini ? 'transparent' : 'rgba(15,23,42,0.5)'};border:${vlHeaderMini ? 'none' : '1px solid rgba(255,255,255,0.08)'};cursor:pointer;" title="Mantén pulsado para cambiar imagen">
                         ${vlHeaderMini
                             ? `<img src="${vlHeaderMini}" style="width:100%;height:100%;object-fit:contain;background:transparent;border-radius:inherit;">`
                             : vlHeaderIcono
@@ -847,7 +847,7 @@
             return `
             <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);">
                 <!-- Miniatura (solo activas) -->
-                <div id="vlMiniModal_${i}" style="width:36px;height:36px;border-radius:9px;overflow:hidden;flex-shrink:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
+                <div id="vlMiniModal_${i}" style="width:36px;height:36px;border-radius:9px;overflow:hidden;flex-shrink:0;background:${mini ? 'transparent' : 'rgba(255,255,255,0.03)'};border:${mini ? 'none' : '1px solid rgba(255,255,255,0.07)'};display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Mantén pulsado para cambiar logo">
                     ${mini ? `<img src="${mini}" style="width:100%;height:100%;object-fit:contain;background:transparent;">` : `<span class="material-symbols-rounded" style="font-size:15px;color:#64748b;">${isActiva ? 'add_photo_alternate' : 'work'}</span>`}
                 </div>
                 <!-- Barra color -->
