@@ -1716,6 +1716,18 @@
             box-sizing: border-box;
         }
 
+        /* Iconos Material centrados de verdad en su recuadro/botón:
+           el glifo se centra H/V dentro de su caja en toda la app. */
+        .material-symbols-rounded {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            vertical-align: middle;
+            flex-shrink: 0;
+        }
+        .section-header-box .material-symbols-rounded { margin: auto; }
+
         /* ── SECTION CARD: contenedor general de cada apartado ── */
         .section-card {
             background: rgba(15, 23, 42, 0.5);

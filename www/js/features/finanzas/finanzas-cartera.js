@@ -174,7 +174,7 @@
             return '<div data-cartera-logo="' + it.id + '" data-cartera-logo-cual="' + cual + '" title="Mantén pulsado para cambiar la foto o el logo' + (it.tipo === 'debito' && cual === 1 ? ' del banco' : '') + '" style="width:' + lado + 'px;height:' + lado + 'px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:none;cursor:pointer;-webkit-touch-callout:none;" onpointerdown="pulsarLogoCartera(event,\'' + it.id + '\',' + cual + ')" onpointerup="soltarLogoCartera()" onpointerleave="soltarLogoCartera()" onpointercancel="soltarLogoCartera()" oncontextmenu="return false;">' + contenido + '</div>';
         }
         var defecto = b && b.dominio
-            ? '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:block;width:34px;height:34px;object-fit:contain;background:transparent;">'
+            ? '<img src="https://www.google.com/s2/favicons?domain=' + esc(b.dominio) + '&sz=128" alt="' + esc(b.nombre) + '" onerror="this.style.display=\'none\'" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:auto;object-fit:contain;background:transparent;">'
             : '<span class="material-symbols-rounded" style="font-size:24px;color:#fff;">' + tipo(it).icono + '</span>';
         return '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;min-width:0;">' +
             caja(it && it.logoBanco, 1, defecto) +

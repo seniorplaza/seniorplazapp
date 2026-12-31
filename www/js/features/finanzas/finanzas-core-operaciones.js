@@ -10,7 +10,7 @@
     // Selector de ano de los calendarios: tocar "Mes Ano" abre rejilla de anos
     function _calEtiquetaMesAnos(el, texto, vistaAnos, onToggle) {
         if (!el) return;
-        el.innerHTML = texto + '<span class="material-symbols-rounded" style="display:block;width:16px;height:16px;font-size:16px;line-height:1;text-align:center;color:#64748b;transition:transform 0.15s;' + (vistaAnos ? 'transform:rotate(180deg);' : '') + '">expand_more</span>';
+        el.innerHTML = texto + '<span class="material-symbols-rounded" style="display:flex;align-items:center;justify-content:center;width:16px;height:16px;margin:auto;font-size:16px;line-height:1;text-align:center;color:#64748b;transition:transform 0.15s;' + (vistaAnos ? 'transform:rotate(180deg);' : '') + '">expand_more</span>';
         el.style.cursor = 'pointer';
         el.setAttribute('aria-label', 'Elegir año');
         el.onclick = function(e) { e.stopPropagation(); onToggle(); };

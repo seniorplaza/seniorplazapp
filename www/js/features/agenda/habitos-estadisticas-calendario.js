@@ -99,14 +99,14 @@ function _renderCalHistoricoContenido(id) {
         <!-- Navegación mes -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding:0 4px;">
             <button onclick="calHistoricoNavAnio(-1)" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <span class="material-symbols-rounded" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_left</span>
+                <span class="material-symbols-rounded" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin:auto;font-size:20px;line-height:1;text-align:center;">chevron_left</span>
             </button>
             <div style="text-align:center;">
                 <div style="color:white;font-size:18px;font-weight:800;">${nombresMeses[mes]}</div>
                 <div style="color:#475569;font-size:13px;font-weight:600;">${anio}</div>
             </div>
             <button onclick="calHistoricoNavAnio(1)" style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <span class="material-symbols-rounded" style="display:block;width:20px;height:20px;font-size:20px;line-height:1;text-align:center;">chevron_right</span>
+                <span class="material-symbols-rounded" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;margin:auto;font-size:20px;line-height:1;text-align:center;">chevron_right</span>
             </button>
         </div>
         <!-- Días semana header -->
