@@ -75,6 +75,11 @@
         #sesionCargando { display:none; }
         html.sesion-comprobando #sesionCargando { display:flex; }
         html.sesion-comprobando #sesionFormulario { display:none !important; }
+        /* Solo comprobando: la regla global de main (padding inferior
+           móvil para la barra flotante) estiraba esta tarjeta con un
+           hueco vacío enorme bajo el spinner. Altura según contenido
+           y aire equilibrado; el login completo no se toca. */
+        html.sesion-comprobando #sesionOverlay > main { height:auto !important; min-height:0 !important; padding:36px 28px 32px !important; }
         #sesionSpinner { width:34px;height:34px;border-radius:50%;border:3px solid rgba(147,197,253,.25);border-top-color:#93c5fd;animation:sesionGiro .8s linear infinite; }
         @keyframes sesionGiro { to { transform:rotate(360deg); } }
         .sesion-otp-fila{position:relative;display:flex;gap:8px;align-items:center;justify-content:center;}
@@ -5739,7 +5744,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-estadisticas-desglose1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-sesion-tarjeta1"></script>
     <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-huchas-libre1"></script>
 
     <!-- ══════════════════════════════════════════════════════
@@ -8097,7 +8102,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261231-estadisticas-desglose1"></script>
+    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261231-sesion-tarjeta1"></script>
 
     <!-- MODAL INTERVALO NUTRICIÓN -->
     <div id="modalIntervaloNutri"
