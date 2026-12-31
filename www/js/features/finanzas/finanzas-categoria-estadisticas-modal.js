@@ -69,7 +69,7 @@ function _abrirModalCatEst(data) {
     const _nProg = data.catOps.filter(op => op._isProgramado).length;
     const _nReal = data.catOps.length - _nProg;
     document.getElementById('mce-count').textContent = _nProg > 0
-        ? _nReal + ' op · ' + _nProg + ' prog'
+        ? _nReal + ' op · ' + _nProg + ' P'
         : data.catOps.length + ' operacion' + (data.catOps.length !== 1 ? 'es' : '');
 
     const amountEl = document.getElementById('mce-amount');
@@ -148,7 +148,7 @@ function _abrirModalCatEst(data) {
             header.innerHTML = `
                 <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
                     <span style="background:${esSinEtiqueta?'rgba(71,85,105,0.3)':color+'33'};color:${esSinEtiqueta?'#64748b':color};border:1px solid ${esSinEtiqueta?'rgba(71,85,105,0.4)':color+'55'};border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;">${etLabel}</span>
-                    <span style="color:#64748b;font-size:11px;font-weight:600;">${grupo.ops.filter(o=>!o._isProgramado).length} op${grupo.ops.some(o=>o._isProgramado) ? ' · ' + grupo.ops.filter(o=>o._isProgramado).length + ' prog' : ''} · ${pctGrupo}%</span>
+                    <span style="color:#64748b;font-size:11px;font-weight:600;white-space:nowrap;">${grupo.ops.filter(o=>!o._isProgramado).length} op${grupo.ops.some(o=>o._isProgramado) ? ' · ' + grupo.ops.filter(o=>o._isProgramado).length + ' P' : ''} · ${pctGrupo}%</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                     <span style="color:${isIncome?'#10b981':'#ef4444'};font-size:13px;font-weight:800;font-family:Manrope,sans-serif;">${fmt(grupo.total)}</span>
@@ -191,7 +191,7 @@ function _abrirModalCatEst(data) {
             wrapper.appendChild(body);
 
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;';
+            row.style.cssText = 'display:flex;align-items:center;gap:10px;' + (gi < grupoKeys.length - 1 ? 'margin-bottom:8px;' : '');
             row.appendChild(wrapper);
             if (!esSinEtiqueta) {
                 const btnOp = document.createElement('button');
