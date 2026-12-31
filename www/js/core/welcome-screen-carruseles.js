@@ -238,7 +238,7 @@
             mainApp.style.opacity = '0';
             if (mainNav) { mainNav.style.display = 'block'; mainNav.style.opacity = '0'; }
             if (window.innerWidth <= 768) {
-                if (mobileBottomNav) { mobileBottomNav.style.display = 'block'; mobileBottomNav.style.position = 'fixed'; mobileBottomNav.style.setProperty('bottom', 'calc(26px + env(safe-area-inset-bottom, 0px))', 'important'); mobileBottomNav.style.top = 'auto'; }
+                if (mobileBottomNav) { mobileBottomNav.style.display = 'block'; mobileBottomNav.style.position = 'fixed'; mobileBottomNav.style.setProperty('bottom', 'calc(8px + env(safe-area-inset-bottom, 0px))', 'important'); mobileBottomNav.style.top = 'auto'; }
             } else {
                 if (mobileBottomNav) mobileBottomNav.style.display = 'none';
             }
@@ -279,7 +279,7 @@
             mainApp.style.opacity = '1';
             if (mainNav) { mainNav.style.display = 'block'; mainNav.style.opacity = '1'; }
             if (window.innerWidth <= 768) {
-                if (mobileBottomNav) { mobileBottomNav.style.display = 'block'; mobileBottomNav.style.position = 'fixed'; mobileBottomNav.style.setProperty('bottom', 'calc(26px + env(safe-area-inset-bottom, 0px))', 'important'); mobileBottomNav.style.top = 'auto'; }
+                if (mobileBottomNav) { mobileBottomNav.style.display = 'block'; mobileBottomNav.style.position = 'fixed'; mobileBottomNav.style.setProperty('bottom', 'calc(8px + env(safe-area-inset-bottom, 0px))', 'important'); mobileBottomNav.style.top = 'auto'; }
             } else {
                 if (mobileBottomNav) mobileBottomNav.style.display = 'none';
             }
