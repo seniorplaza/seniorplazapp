@@ -827,7 +827,7 @@
         if (lista) {
             lista.innerHTML = activas.length ? activas.map(tarjetaHucha).join('') :
                 '<div style="grid-column:1/-1;text-align:center;padding:28px 18px;color:#94a3b8;background:rgba(15,23,42,0.5);border:1.5px dashed rgba(71,85,105,0.8);border-radius:20px;">' +
-                '<span class="material-symbols-rounded" style="display:block;width:38px;height:38px;font-size:38px;line-height:1;color:#475569;margin:0 auto;">savings</span>' +
+                '<span class="material-symbols-rounded" style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:auto;font-size:38px;line-height:1;color:#475569;margin:0 auto;">savings</span>' +
                 '<div style="font-size:15px;font-weight:800;color:#e2e8f0;margin-top:8px;">' +
                 ((archivadas.length || gastadas.length) ? 'No tienes huchas activas' : 'Todavía no tienes huchas') + '</div>' +
                 '<div style="font-size:13px;margin-top:4px;">' +
