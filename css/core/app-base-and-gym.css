@@ -1766,6 +1766,25 @@
         .icon-container-principal {
             overflow: hidden !important;
         }
+        /* Selector de miniatura siempre sobre modales de edición. */
+        #modalIconos { z-index: 10060 !important; pointer-events: auto !important; }
+        /* Inversiones: miniatura cuadrada con recorte centrado, sin contorno. */
+        #listaInversiones .icon-container {
+            width: 40px !important;
+            height: 40px !important;
+            min-width: 40px !important;
+            min-height: 40px !important;
+            aspect-ratio: 1 / 1 !important;
+            flex: 0 0 40px !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        #listaInversiones .icon-container > img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            object-position: center !important;
+        }
         /* Encabezados de sección: foto/icono grande (72px) en todos,
            sin que título ni contador se corten en móvil. */
         .section-header-box { padding: 10px 12px !important; }
