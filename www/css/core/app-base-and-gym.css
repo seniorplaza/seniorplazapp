@@ -1776,6 +1776,8 @@
             min-width: 72px !important;
             border-radius: 16px !important;
             cursor: pointer;
+            border: none !important;
+            box-shadow: none !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
@@ -1793,7 +1795,8 @@
         .section-header-box .total-box-animated:has(> #badge-reformas),
         .section-header-box .total-box-animated:has(> #badge-mobiliario),
         .section-header-box .total-box-animated:has(> #totalCartera),
-        .section-header-box .total-box-animated:has(> #diario-act-count) {
+        .section-header-box .total-box-animated:has(> #diario-act-count),
+        .section-header-box .total-box-animated:has(> #totalContrasenas) {
             width: 48px !important;
             height: 48px !important;
             min-width: 48px !important;
@@ -1813,7 +1816,8 @@
         .section-header-box .total-box-animated:has(> #badge-reformas) > span,
         .section-header-box .total-box-animated:has(> #badge-mobiliario) > span,
         .section-header-box .total-box-animated:has(> #totalCartera) > span,
-        .section-header-box .total-box-animated:has(> #diario-act-count) > span {
+        .section-header-box .total-box-animated:has(> #diario-act-count) > span,
+        .section-header-box .total-box-animated:has(> #totalContrasenas) > span {
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
@@ -1831,13 +1835,13 @@
                la línea base del texto dentro de la caja 36x36: medido en
                captura, +2,5px a la derecha y +3px abajo del centro del
                recuadro 72x72. Se restaura flex centrado y se compensa el
-               desplazamiento de la tinta del glifo. Las fotos no se tocan. */
+               centrado sin desplazamiento global: cada glifo se centra
+               por su caja. Las fotos no se tocan. */
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
             text-align: center !important;
             line-height: 1 !important;
-            transform: translate(-2.5px, -3px);
         }
         .section-header-box .flex.flex-row > div:first-child img {
             border-radius: 16px !important;
