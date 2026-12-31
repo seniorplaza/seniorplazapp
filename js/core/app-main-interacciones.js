@@ -198,7 +198,7 @@
         window._tabNavHistory = [];
         function showTab(id, button, origen) {
             // Seccion oculta (ver SECCIONES_OCULTAS en bootstrap): a su destino
-            // seguro (Reformas; Ayuda Familiar a Mis Activos).
+            // seguro (Reformas).
             var _redirigidaPorOculta = !!(window._seccionOculta && window._seccionOculta(id));
             if (_redirigidaPorOculta) { id = window._tabVisible ? window._tabVisible(id) : 'reformas'; button = null; }
             // Fase 2A: guardar ya lo pendiente de teclear antes de cambiar
@@ -1681,7 +1681,9 @@
             if (ic) {
                 ic.dataset.bgColor = colorFondo;
                 ic.dataset.bgOpacity = (bgOpacity ?? 100);
-                ic.style.background = _bgCss(colorFondo, bgOpacity ?? 100);
+                // Con imagen (logo PNG) el contenedor va transparente:
+                // pintar el fondo tapaba la transparencia del logo.
+                ic.style.background = ic.querySelector('img') ? 'transparent' : _bgCss(colorFondo, bgOpacity ?? 100);
             }
         }
         function _fondoIconoDeCard(card) {
@@ -2078,7 +2080,7 @@
                         });
                     } else if (esBanco) {
                         iconContainer.innerHTML = `
-                            <img src="${imgPreview.src}" class="w-full h-full object-cover rounded-xl">
+                            <img src="${imgPreview.src}" class="w-full h-full object-contain rounded-xl" style="background:transparent;">
                             <div class="absolute inset-0 bg-black/50 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                                 <span class="material-symbols-rounded text-white text-xs">edit</span>
                             </div>
@@ -2088,7 +2090,7 @@
                         });
                     } else {
                         iconContainer.innerHTML = `
-                            <img src="${imgPreview.src}" class="w-full h-full object-cover rounded-xl">
+                            <img src="${imgPreview.src}" class="w-full h-full object-contain rounded-xl" style="background:transparent;">
                             <div class="absolute inset-0 bg-black/50 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                                 <span class="material-symbols-rounded text-white text-xs">edit</span>
                             </div>
@@ -2103,6 +2105,7 @@
                         }
                     }
                     iconContainer.dataset.tipo = 'imagen';
+                    if (!esPrincipal) iconContainer.style.background = 'transparent';
                 }
             }
             
@@ -4404,7 +4407,7 @@
             
             const simbolo = obtenerSimboloFrecuencia(frecuencia);
             const iconoHTML = iconoImagen 
-                ? `<img src="${iconoImagen}" class="w-full h-full object-cover rounded-xl">`
+                ? `<img src="${iconoImagen}" class="w-full h-full object-contain rounded-xl" style="background:transparent;">`
                 : `<span class="material-symbols-rounded" style="color:${colorIcono}" data-longpress-icon>${icono}</span>`;
             
             div.innerHTML = `
@@ -4546,8 +4549,9 @@
                 const iconContainer = div.querySelector('.icon-container');
                 if (iconContainer) {
                     if (_iconoImagen) {
+                        iconContainer.style.background = 'transparent';
                         iconContainer.innerHTML = `
-                            <img src="${_iconoImagen}" style="width: 100%; height: 100%; object-fit: contain; border-radius: 0.75rem;">
+                            <img src="${_iconoImagen}" style="width: 100%; height: 100%; object-fit: contain; background: transparent; border-radius: 0.75rem;">
                             <div class="absolute inset-0 bg-black/50 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity pointer-events-none">
                                 <span class="material-symbols-rounded text-white text-xs">edit</span>
                             </div>
@@ -5270,7 +5274,7 @@
                 div.dataset.iconoImagen = '';
             }
             const iconoHTML = iconoImagen 
-                ? `<img src="${iconoImagen}" class="w-full h-full object-cover rounded-xl">`
+                ? `<img src="${iconoImagen}" class="w-full h-full object-contain rounded-xl" style="background:transparent;">`
                 : `<span class="material-symbols-rounded" style="color:${colorIcono}" data-longpress-icon>${icono}</span>`;
             
             div.innerHTML = `
@@ -5534,7 +5538,6 @@
             const mapeoTitulos = {
                 'cuentas': 'Cuentas Bancarias',
                 'inversiones': 'Inversiones',
-                'ayudaFamiliar': 'Ayuda Familiar',
                 'ingresos': 'Mis Ingresos',
                 'misGastos': 'Mis Gastos',
                 'gastos': 'Gastos Mensuales',
@@ -6048,10 +6051,10 @@
                     inversionAuto: (card._inversionAuto && typeof card._inversionAuto === 'object') ? card._inversionAuto : undefined
                 };
             }),
-            donaciones: {
-                madre: getDonValue('donMama'),
-                padre: getDonValue('donPapa')
-            },
+            // Ayuda Familiar borrada (2026-12-31): se conserva el dato
+            // guardado tal cual, sin UI y sin sumar al capital.
+            donaciones: (window._donacionesGuardadas && typeof window._donacionesGuardadas === 'object')
+                ? window._donacionesGuardadas : { madre: 0, padre: 0 },
             ingresos: Array.from(document.querySelectorAll('#listaIngresos .card-input-group')).map(card => {
                 const esSimple = card.querySelector('.ingreso-simple-neto') !== null;
                 const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
@@ -6254,7 +6257,7 @@
             iconosTitulos: {
                 cuentas: obtenerIconoTitulo('Cuentas Bancarias'),
                 inversiones: obtenerIconoTitulo('Inversiones'),
-                ayudaFamiliar: obtenerIconoTitulo('Ayuda Familiar'),
+                ayudaFamiliar: (window._iconoAyudaFamiliarGuardado || null),
                 ingresos: obtenerIconoTitulo('Mis Ingresos'),
                 misGastos: obtenerIconoTitulo('Mis Gastos'),
                 gastos: obtenerIconoTitulo('Gastos Mensuales'),
@@ -6948,12 +6951,9 @@
                         }
                     }
                 }
-                const donMama = document.getElementById('donMama');
-                const donPapa = document.getElementById('donPapa');
-                
-                if (datos.donaciones) {
-                    if (donMama) { donMama.value = datos.donaciones.madre; formatDonInput(donMama); }
-                    if (donPapa) { donPapa.value = datos.donaciones.padre; formatDonInput(donPapa); }
+                if (datos.donaciones) window._donacionesGuardadas = datos.donaciones;
+                if (datos.iconosTitulos && datos.iconosTitulos.ayudaFamiliar) {
+                    window._iconoAyudaFamiliarGuardado = datos.iconosTitulos.ayudaFamiliar;
                 }
                 let nominaIndex = 0;
                 let simpleIndex = 0;
@@ -12395,10 +12395,7 @@
             const totalInversionesMobile = document.getElementById('totalInversionesMobile');
             if (totalCuentasMobile) totalCuentasMobile.innerText = fmt(totalCuentas) + ' €';
             if (totalInversionesMobile) totalInversionesMobile.innerText = fmt(totalInversiones) + ' €';
-            const donNeto = ( getDonValue('donMama') + getDonValue('donPapa') ) * 0.99;
-            document.getElementById('donNeto').innerText = fmt(donNeto);
-            
-            const capitalDisponible = capTotal + donNeto;
+            const capitalDisponible = capTotal;
             document.getElementById('finalCapital').innerText = fmt(capitalDisponible);
             let sumRef = 0;
             document.querySelectorAll('.reforma-preview-card').forEach(card => sumRef += parseMoneyInput(card.dataset.valor || "0"));
@@ -12641,7 +12638,7 @@
             const color = colorFondo || colorBanco[bancoLower] || '#a855f7';
             let contenidoIcono = '';
             if (iconoImagen) {
-                contenidoIcono = `<img src="${iconoImagen}" class="w-full h-full object-cover rounded-xl">`;
+                contenidoIcono = `<img src="${iconoImagen}" class="w-full h-full object-contain rounded-xl" style="background:transparent;">`;
             } else if (icono) {
                 contenidoIcono = `<span class="material-symbols-rounded text-white" style="font-size: 28px;">${icono}</span>`;
             } else {
@@ -13022,9 +13019,7 @@
                     return !input.closest('.card-input-group').classList.contains('disabled') ? sum + (parseMoneyInput(input.value)) : sum;
                 }, 0);
             
-            const donMadre = getDonValue('donMama');
-            const donPadre = getDonValue('donPapa');
-            const capitalTotal = totalCuentas + totalInversiones + donMadre + donPadre;
+            const capitalTotal = totalCuentas + totalInversiones;
             
             const ingresosMes = window.totalIngresosMes || 0;
             

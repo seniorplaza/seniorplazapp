@@ -6,15 +6,13 @@
 
 
     // Secciones no usadas, ocultas de forma reversible (2026-12-10):
-    // Hipoteca, Visor 360 (vivienda), Analisis Final y el bloque Ayuda
-    // Familiar (Donacion CyL), subseccion de Mis Activos sin pestana
-    // propia. No se borra DOM, scripts ni datos (calculate/serializacion
-    // dependen de ellos); solo se ocultan la seccion/bloque y sus accesos
-    // y se redirige su navegacion a una seccion visible segura (Reformas;
-    // Ayuda Familiar a Mis Activos, su seccion madre). Para reactivar una
-    // seccion: poner su flag a false aqui.
-    window.SECCIONES_OCULTAS = { hipoteca: true, vivienda: true, analisis: true, 'ayuda-familiar': true };
-    window._destinoSeccionOculta = { 'ayuda-familiar': 'mis-activos' };
+    // Hipoteca, Visor 360 (vivienda) y Analisis Final, ocultas de forma
+    // reversible: no se borra DOM, scripts ni datos; solo se ocultan la
+    // seccion y sus accesos y se redirige su navegacion a Reformas.
+    // Para reactivar una seccion: poner su flag a false aqui.
+    // (Ayuda Familiar/Donacion CyL se borro del todo el 2026-12-31.)
+    window.SECCIONES_OCULTAS = { hipoteca: true, vivienda: true, analisis: true };
+    window._destinoSeccionOculta = {};
     window._seccionOculta = function (id) {
         return !!(window.SECCIONES_OCULTAS && window.SECCIONES_OCULTAS[id]);
     };
@@ -27,8 +25,6 @@
             if (!window.SECCIONES_OCULTAS[id]) return;
             selectores.push('#' + id);
             selectores.push('button[onclick*="(\'' + id + '\'"]');
-            // Nota "+ donaciones" del Resumen Total de Mis Activos.
-            if (id === 'ayuda-familiar') selectores.push('#ayuda-familiar-nota-resumen');
         });
         if (selectores.length) {
             var style = document.createElement('style');

@@ -341,7 +341,7 @@
             input.style.width = Math.min(Math.max(len * 12 + 16, 40), 180) + 'px';
         }
         window.addEventListener('load', function() {
-            ['donMama','donPapa'].forEach(function(id) {
+            ['precioCasa'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) autoResizeDon(el);
             });

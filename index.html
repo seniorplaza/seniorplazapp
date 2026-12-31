@@ -213,7 +213,7 @@
             }
         })();
     </script>
-    <script src="js/core/app-bootstrap-globals.js?v=20261230-scroll-dia1"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261231-lista-encabezados1"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -250,7 +250,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-scroll-dia1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-huchas-tarjetas1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-lista-encabezados1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -554,7 +554,7 @@
                     <div class="wc-text">
                         <div class="wc-section" style="color:#a78bfa;">Finanzas</div>
                         <div class="wc-label">Cartera</div>
-                        <div class="wc-sub">Documentación y tarjetas</div>
+                        <div class="wc-sub">Tus tarjetas</div>
                     </div>
                 </button>
                 <button class="welcome-nav-card" onclick="_welcomeGo('otros', this)"
@@ -932,8 +932,7 @@
                                     <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                         <span>Cuentas Bancarias</span>
                                     </h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Dinero líquido
-                                        disponible de forma inmediata.</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Dinero líquido disponible</p>
                                 </div>
                             </div>
                         </div>
@@ -1045,8 +1044,7 @@
                                     <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                         <span>Inversiones</span>
                                     </h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Activos que
-                                        podrías liquidar para la entrada.</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Tu dinero invertido</p>
                                 </div>
                             </div>
                         </div>
@@ -1133,7 +1131,7 @@
                                 </div>
                                 <div class="flex flex-col justify-center flex-1 min-w-0">
                                     <h2 class="text-2xl font-black text-white">Huchas</h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cuánto llevas guardado para cada objetivo</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ahorro por objetivo</p>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0 ml-auto">
                                     <div class="total-box-animated blue-variant" style="padding:6px 14px;">
@@ -1168,70 +1166,6 @@
                         <div id="huchas-gastadas-wrap" style="display:none;margin-top:16px;"></div>
                     </div>
 
-                    <!-- AYUDA FAMILIAR (oculta reversible: SECCIONES_OCULTAS en bootstrap) -->
-                    <div id="ayuda-familiar" class="md:col-span-2 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
-                        <div class="section-header-box"
-                            style="background:rgba(99,102,241,0.08);border:2px solid rgba(99,102,241,0.2);margin-bottom:20px;">
-                            <div class="flex items-center gap-3 flex-wrap">
-                                <div class="flex items-center justify-center shrink-0 cursor-pointer hover:bg-indigo-500/10 rounded-xl transition-all"
-                                    style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);"
-                                    data-icon-selector data-icon-color="indigo"
-                                    title="Mantén pulsado para cambiar icono">
-                                    <span class="material-symbols-rounded text-indigo-400"
-                                        style="font-size:24px;">family_restroom</span>
-                                </div>
-                                <div class="flex flex-col justify-center flex-1 min-w-0">
-                                    <h2 class="text-2xl font-black text-white">
-                                        Ayuda Familiar (Donación CyL)
-                                    </h2>
-                                    <p class="text-xs text-slate-500 mt-1">En Castilla y León, la donación entre padres
-                                        e hijos tiene una bonificación del 99% sobre el Impuesto de Sucesiones y
-                                        Donaciones. <span class="text-indigo-400 font-bold">Casi gratis.</span></p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div class="bg-indigo-500/10 border border-indigo-500/30 px-6 py-4 rounded-2xl"
-                                style="display:flex;align-items:center;gap:0.75rem;width:100%;">
-                                <span
-                                    class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest whitespace-nowrap flex-shrink-0">Donación
-                                    Madre</span>
-                                <div class="font-mono font-black text-3xl text-indigo-400"
-                                    style="display:flex;align-items:center;justify-content:flex-end;flex:1;gap:0.25rem;">
-                                    <input type="text" inputmode="numeric" id="donMama" value="0"
-                                        oninput="formatDonInput(this); calculate()"
-                                        class="font-mono text-indigo-400 font-black text-3xl text-right bg-transparent border-none outline-none"
-                                        style="width:0;flex:1;min-width:0;">
-                                    <span>€</span>
-                                </div>
-                            </div>
-
-                            <div class="bg-indigo-500/10 border border-indigo-500/30 px-6 py-4 rounded-2xl"
-                                style="display:flex;align-items:center;gap:0.75rem;width:100%;">
-                                <span
-                                    class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest whitespace-nowrap flex-shrink-0">Donación
-                                    Padre</span>
-                                <div class="font-mono font-black text-3xl text-indigo-400"
-                                    style="display:flex;align-items:center;justify-content:flex-end;flex:1;gap:0.25rem;">
-                                    <input type="text" inputmode="numeric" id="donPapa" value="0"
-                                        oninput="formatDonInput(this); calculate()"
-                                        class="font-mono text-indigo-400 font-black text-3xl text-right bg-transparent border-none outline-none"
-                                        style="width:0;flex:1;min-width:0;">
-                                    <span>€</span>
-                                </div>
-                            </div>
-
-                            <div
-                                class="bg-indigo-500/10 border border-indigo-500/30 p-6 rounded-2xl flex flex-col justify-center items-center text-center">
-                                <div class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest mb-2">Neto
-                                    tras impuesto (1%)</div>
-                                <div class="font-mono font-black text-3xl text-white"><span id="donNeto">0</span> €
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- RESUMEN TOTAL -->
                     <div
                         class="md:col-span-2 bg-gradient-to-br from-emerald-500/5 to-blue-500/5 p-6 rounded-3xl border-2 border-emerald-500/30">
@@ -1245,7 +1179,6 @@
                                     <span id="finalCapital">0</span> €
                                 </div>
                             </div>
-                            <p id="ayuda-familiar-nota-resumen" class="text-xs text-slate-500">Incluye activos seleccionados + donaciones</p>
                         </div>
                     </div>
                 </div>
@@ -1273,8 +1206,7 @@
                                     <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                         <span>Mis Ingresos</span>
                                     </h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Nóminas y otros
-                                        ingresos regulares.</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Nóminas e ingresos fijos</p>
                                 </div>
                             </div>
                         </div>
@@ -1384,8 +1316,7 @@
                                     <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                         <span>Mis Gastos</span>
                                     </h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Gastos fijos y
-                                        variables.</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Gastos fijos y variables</p>
                                 </div>
                             </div>
                         </div>
@@ -1498,7 +1429,7 @@
                         <div class="space-y-5 bg-slate-900/50 p-6 rounded-3xl border-2 border-slate-800">
                             <div class="section-header-box"
                                 style="background:rgba(99,102,241,0.07);border:2px solid rgba(99,102,241,0.2);">
-                                <h2 class="text-2xl font-black text-white flex items-center gap-3">
+                                <div class="flex flex-row items-center gap-3">
                                     <div class="flex items-center justify-center shrink-0 cursor-pointer hover:bg-indigo-500/10 rounded-xl transition-all"
                                         style="width:40px;height:40px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);"
                                         data-icon-selector data-icon-color="indigo"
@@ -1506,8 +1437,11 @@
                                         <span class="material-symbols-rounded text-indigo-400"
                                             style="font-size:22px;">house</span>
                                     </div>
-                                    Precio de Compra
-                                </h2>
+                                    <div class="flex flex-col justify-center min-w-0">
+                                        <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Precio de Compra</h2>
+                                        <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Lo que pagas por la casa</p>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="bg-indigo-500/10 border border-indigo-500/30 px-6 py-4 rounded-2xl"
@@ -1611,7 +1545,7 @@
                         <div class="space-y-5 bg-slate-900/50 p-6 rounded-3xl border-2 border-slate-800">
                             <div class="section-header-box"
                                 style="background:rgba(59,130,246,0.07);border:2px solid rgba(59,130,246,0.2);">
-                                <h2 class="text-2xl font-black text-white flex items-center gap-3">
+                                <div class="flex flex-row items-center gap-3">
                                     <div class="flex items-center justify-center shrink-0 cursor-pointer hover:bg-blue-500/10 rounded-xl transition-all"
                                         style="width:40px;height:40px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);"
                                         data-icon-selector data-icon-color="blue"
@@ -1619,8 +1553,11 @@
                                         <span class="material-symbols-rounded text-blue-400"
                                             style="font-size:22px;">account_balance</span>
                                     </div>
-                                    Hipoteca para Cálculos
-                                </h2>
+                                    <div class="flex flex-col justify-center min-w-0">
+                                        <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Hipoteca para Cálculos</h2>
+                                        <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Cuota y amortización</p>
+                                    </div>
+                                </div>
                             </div>
 
                             <div
@@ -1696,8 +1633,9 @@
                                         style="font-size:24px;">compare_arrows</span>
                                 </div>
                                 <div class="flex flex-col justify-center shrink-0">
-                                    <h2 class="text-2xl font-black text-white whitespace-nowrap">
-                                        Simulaciones de Bancos
+                                    <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
+                                        Simulaciones de Bancos</h2>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Ofertas de los bancos</p>
                                 </div>
                             </div>
                         </div>
@@ -2074,8 +2012,7 @@
                                             <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                                 <span>Reformas</span>
                                             </h2>
-                                            <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Obras y
-                                                mejoras en la vivienda</p>
+                                            <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Obras y mejoras</p>
                                         </div>
                                         <div class="flex items-center gap-2 shrink-0 ml-auto">
                                             <div class="total-box-animated orange-variant" style="padding:6px 14px;">
@@ -2135,8 +2072,7 @@
                                             <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">
                                                 <span>Mobiliario</span>
                                             </h2>
-                                            <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Muebles
-                                                y equipamiento del hogar</p>
+                                            <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Muebles del hogar</p>
                                         </div>
                                         <div class="flex items-center gap-2 shrink-0 ml-auto">
                                             <div class="total-box-animated blue-variant" style="padding:6px 14px;">
@@ -2295,7 +2231,7 @@
                                     Estancias de mi vivienda</h2>
                                 <p
                                     style="opacity: 0.4; font-size: 12px; color: white; margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 400;">
-                                    Carga una imagen 360° para explorar</p>
+                                    Explora en 360°</p>
                             </div>
                         </div>
 
@@ -2426,7 +2362,7 @@
                             </div>
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Cartera</h2>
-                                <p class="text-xs sm:text-sm mt-1" style="color:#a78bfa;">Documentación y tarjetas</p>
+                                <p class="text-xs sm:text-sm mt-1" style="color:#a78bfa;">Tus tarjetas</p>
                             </div>
                             <div id="cartera-vista-selector" style="position:relative;flex-shrink:0;">
                                 <button type="button" id="cartera-vista-boton" onclick="toggleMenuVistaCartera(event)" aria-haspopup="menu" aria-expanded="false" aria-label="Cambiar vista de la cartera" title="Cambiar vista" style="height:42px;min-width:58px;box-sizing:border-box;border-radius:12px;border:2px solid rgba(167,139,250,.45);background:rgba(15,23,42,.55);color:#c4b5fd;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:1px;padding:0 8px;">
@@ -2445,7 +2381,7 @@
                     <div id="cartera-contenedor" style="position:relative;max-width:440px;margin:24px auto 0;">
                         <div id="cartera-pila" style="position:relative;height:430px;perspective:900px;cursor:grab;touch-action:pan-y;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);user-select:none;-webkit-user-select:none;"></div>
                         <div id="cartera-puntos" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 16px;"></div>
-                        <button id="cartera-anadir" onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#7c3aed,#a78bfa);box-shadow:0 8px 24px rgba(124,58,237,0.35);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
+                        <button id="cartera-anadir" onclick="abrirModalCartera()" style="width:100%;padding:14px;border-radius:16px;border:1.5px solid rgba(167,139,250,0.55);cursor:pointer;background:transparent;box-shadow:none;color:#c4b5fd;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;">
                             <span class="material-symbols-rounded" style="font-size:17px;">add</span>Añadir tarjeta
                         </button>
                     </div>
@@ -2469,8 +2405,7 @@
                             </div>
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Categorías</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Gestiona las categorías de tus
-                                    operaciones</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Organiza tus operaciones</p>
                             </div>
                         </div>
                     </div>
@@ -2551,11 +2486,10 @@
                             </div>
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Operaciones</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Historial de ingresos y gastos
-                                    registrados</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Ingresos y gastos</p>
                             </div>
-                            <div class="total-box-animated" style="flex-shrink:0;">
-                                <span class="text-lg font-mono font-bold shrink-0" style="color:white;"
+                            <div class="total-box-animated" style="flex-shrink:0;padding:6px 12px;">
+                                <span class="text-base font-mono font-bold shrink-0" style="color:white;"
                                     id="op-saldo-valor">0,00 €</span>
                             </div>
                         </div>
@@ -2676,11 +2610,10 @@
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Estadísticas
                                 </h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Resumen visual de tus finanzas por
-                                    periodo</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1">Por periodo</p>
                             </div>
-                            <div class="total-box-animated blue-variant" style="flex-shrink:0;">
-                                <span class="text-lg font-mono font-bold shrink-0" style="color:white;"
+                            <div class="total-box-animated blue-variant" style="flex-shrink:0;padding:6px 12px;">
+                                <span class="text-base font-mono font-bold shrink-0" style="color:white;"
                                     id="est-saldo-valor">0,00 €</span>
                             </div>
                         </div>
@@ -3047,8 +2980,7 @@
                             </div>
                             <div class="flex flex-col justify-center flex-1 min-w-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Diario</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Registro de
-                                    actividades y tareas</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Actividades de hoy</p>
                             </div>
                             <div class="total-box-animated blue-variant" style="flex-shrink:0;">
                                 <span id="diario-act-count"
@@ -3103,8 +3035,7 @@
                             </div>
                             <div class="flex flex-col justify-center shrink-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Hábitos</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Seguimiento y
-                                    control de hábitos diarios</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Hábitos de cada día</p>
                             </div>
                         </div>
                     </div>
@@ -3159,8 +3090,7 @@
                             <div class="flex flex-col justify-center shrink-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Tareas y
                                     recordatorios</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Seguimiento de
-                                    tareas pendientes</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Tareas pendientes</p>
                             </div>
                         </div>
                     </div>
@@ -3206,6 +3136,13 @@
                     #tareas-switch-row.tareas-es-apk #btn-add-tareas{order:2;width:34px!important;height:34px!important;}
                     #tareas-switch-row.tareas-es-apk #btn-filtro-tareas{order:3;width:34px;height:34px!important;padding:0!important;}
                     #tareas-switch-row.tareas-es-apk .filtro-tareas-texto{display:none;}
+                    @media (max-width:640px){
+                    #tareas-switch-row{flex-wrap:wrap;}
+                    #tareas-switch-row #tareas-switch{flex:1 1 100%;order:1;min-width:0;}
+                    #tareas-switch-row #btn-add-tareas{order:2;width:34px!important;height:34px!important;}
+                    #tareas-switch-row #btn-filtro-tareas{order:3;width:34px;height:34px!important;padding:0!important;}
+                    #tareas-switch-row .filtro-tareas-texto{display:none;}
+                    }
                     </style>
                     <div id="tareas-switch-row" style="display:flex;align-items:center;gap:8px;width:100%;">
                         <div id="tareas-switch"
@@ -3275,7 +3212,7 @@
                             </div>
                             <div class="flex flex-col justify-center shrink-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Compra</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Tu lista de cosas por comprar</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Cosas por comprar</p>
                             </div>
                         </div>
                     </div>
@@ -3316,8 +3253,7 @@
                             </div>
                             <div class="flex flex-col justify-center shrink-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Gimnasio</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Rutina de
-                                    entrenamientos y ejercicios</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Rutina y ejercicios</p>
                             </div>
                             <div class="flex-1"></div>
                             <div id="gimnasioMiniaturaDerechaWrap"
@@ -3662,8 +3598,7 @@
                                 <div class="flex flex-col justify-center flex-1">
                                     <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Nutrición
                                     </h2>
-                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Registro de
-                                        comidas diarias</p>
+                                    <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Comidas de cada día</p>
                                 </div>
                             </div>
                         </div>
@@ -4618,8 +4553,7 @@
                             </div>
                             <div class="flex flex-col justify-center shrink-0">
                                 <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Progreso</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Métricas corporales
-                                    y evolución de rendimiento</p>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Métricas y evolución</p>
                             </div>
                         </div>
                     </div>
@@ -5435,12 +5369,12 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261230-scroll-dia1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261231-toast-compacto1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261231-lista-encabezados1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261222-cartera-chip-cuadrado1"></script>
-        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261222-rollback-manana1"></script>
+        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261231-lista-encabezados1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
@@ -5580,7 +5514,7 @@
         </button>
     </div>
     <div id="mobileOtrosBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileOtrosMenu()"></div>
-    <script defer src="js/core/welcome-screen-carruseles.js?v=20261218-privacidad-sesion1"></script>
+    <script defer src="js/core/welcome-screen-carruseles.js?v=20261231-lista-encabezados1"></script>
     <script defer src="js/core/hub-fijo.js?v=20261227-hub-drag1"></script>
     <script defer src="js/core/kira-hub.js?v=20261211-kirapatas"></script>
     <script defer src="js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1"></script>
@@ -5744,8 +5678,8 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-toast-compacto1"></script>
-    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-toast-compacto1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-lista-encabezados1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-lista-encabezados1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -7739,7 +7673,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261230-scroll-dia1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261231-lista-encabezados1"></script>
     <script defer src="js/features/agenda/compra.js?v=20261218-privacidad-sesion1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
