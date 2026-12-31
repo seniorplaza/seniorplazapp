@@ -213,7 +213,7 @@
             }
         })();
     </script>
-    <script src="js/core/app-bootstrap-globals.js?v=20261231-marcador-hucha-claro1"></script>
+    <script src="js/core/app-bootstrap-globals.js?v=20261231-compras-contador1"></script>
     <!-- Fase lazy: jsPDF, pdf-lib, SortableJS, Three.js y Lottie ya no se
          cargan aqui de forma bloqueante; los descarga bajo demanda
          js/core/cargador-perezoso.js la primera vez que hacen falta
@@ -250,7 +250,7 @@
     <link rel="stylesheet" href="css/core/material-font-and-mobile-tweaks.css?v=20261230-scroll-dia1">
     <script src="js/core/fonts-ready-class.js?v=20261213-iconos2"></script>
 
-    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-marcador-hucha-claro1">
+    <link rel="stylesheet" href="css/core/app-base-and-gym.css?v=20261231-compras-contador1">
     <!-- Tailwind precompilado (antes Play CDN): al final del head porque el CDN
          inyectaba su <style> ahi (document.head.append); asi la cascada frente a
          material-font/app-base no cambia. Regenerar si se anaden clases nuevas. -->
@@ -457,8 +457,8 @@
                             class="material-symbols-rounded" style="color:#2dd4bf;font-size:22px;">shopping_cart</span></div>
                     <div class="wc-text">
                         <div class="wc-section" style="color:#2dd4bf;">Agenda</div>
-                        <div class="wc-label">Compra</div>
-                        <div class="wc-sub">Cosas por comprar</div>
+                        <div class="wc-label">Compras</div>
+                        <div class="wc-sub">Supermercados</div>
                     </div>
                 </button>
                 <!-- Vivienda -->
@@ -3208,9 +3208,12 @@
                                 <span class="material-symbols-rounded"
                                     style="font-size:24px;color:#2dd4bf;">shopping_cart</span>
                             </div>
-                            <div class="flex flex-col justify-center shrink-0">
-                                <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Compra</h2>
-                                <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Cosas por comprar</p>
+                            <div class="flex flex-col justify-center flex-1 min-w-0">
+                                <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Compras</h2>
+                                <p class="text-xs sm:text-sm mt-1 whitespace-nowrap" style="color:#2dd4bf;">Supermercados</p>
+                            </div>
+                            <div class="total-box-animated" style="border-color:rgba(45,212,191,.45);background:rgba(45,212,191,.1);">
+                                <span class="text-sm font-mono font-bold shrink-0" style="color:#2dd4bf;" id="totalCompraPendientes">0</span>
                             </div>
                         </div>
                     </div>
@@ -5367,12 +5370,12 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261230-scroll-dia1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20261231-marcador-hucha-claro1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20261231-compras-contador1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
-        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261231-marcador-hucha-claro1"></script>
-        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261231-marcador-hucha-claro1"></script>
+        <script defer src="js/features/finanzas/finanzas-cartera.js?v=20261231-compras-contador1"></script>
+        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20261231-compras-contador1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
@@ -5457,7 +5460,7 @@
         </button>
         <button onclick="showTab('agenda-compra',null);cerrarMobileAgendaMenu()" class="central-menu-item">
             <span class="material-symbols-rounded" style="font-size:24px;">shopping_cart</span>
-            <span>Compra</span>
+            <span>Compras</span>
         </button>
     </div>
     <div id="mobileAgendaBackdrop" class="mobile-dropdown-backdrop" onclick="cerrarMobileAgendaMenu()"></div>
@@ -5674,10 +5677,10 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261231-marcador-hucha-claro1">
+    <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261231-compras-contador1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-marcador-hucha-claro1"></script>
-    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-compras-contador1"></script>
+    <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261231-compras-contador1"></script>
 
     <!-- ══════════════════════════════════════════════════════
          MODAL: AÑADIR GASTO (categoría + frecuencia + importe)
@@ -5882,7 +5885,7 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261231-marcador-hucha-claro1">
+    <link rel="stylesheet" href="css/core/modal-importes-inputs.css?v=20261231-compras-contador1">
 
     <!-- ══════════════════════════════════════════════════════
          BOTTOM SHEET: EDITAR MOVIMIENTO
@@ -7326,7 +7329,7 @@
         </button>
         <button class="agenda-dropdown-item" onclick="showTab('agenda-compra', this); cerrarAgendaDropdown()">
             <span class="material-symbols-rounded">shopping_cart</span>
-            <span>Compra</span>
+            <span>Compras</span>
         </button>
     </div>
 
@@ -7617,7 +7620,7 @@
 
     <link rel="stylesheet" href="css/features/nutricion/nutricion-backup-y-carrusel.css?v=20261217-sync-sin-toast1">
 
-    <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/nutricion/nutricion-core-modales-registros.js?v=20261231-compras-contador1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL ACTIVIDAD: HÁBITO / TAREA RECURRENTE / TAREA
@@ -7671,8 +7674,8 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261231-marcador-hucha-claro1"></script>
-    <script defer src="js/features/agenda/compra.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20261231-compras-contador1"></script>
+    <script defer src="js/features/agenda/compra.js?v=20261231-compras-contador1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
     <div id="modalEstadisticasHabito"
@@ -7847,9 +7850,9 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/agenda/habitos-estadisticas-calendario.js?v=20261231-compras-contador1"></script>
 
-    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/agenda/agenda-calendario-selector.js?v=20261231-compras-contador1"></script>
 
     <!-- ══════════════════════════════════════════════════════
      MODAL EDITAR TAREA / TAREA RECURRENTE
@@ -7992,14 +7995,14 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/agenda/agenda-edicion-tarea-modal.js?v=20261231-compras-contador1"></script>
 
     <script defer src="js/features/agenda/agenda-edicion-timepicker-categoria.js?v=20261228-degradado-sin-contorno1"></script>
     <script defer src="js/core/medallas-carrusel-interacciones.js?v=20261210-cache1"></script>
 
     <!-- Fase lazy: los datos de la animacion de la cartera (20 KB) se cargan al entrar en Finanzas / abrir su modal. -->
     <script defer src="js/core/gym-miniatura-selector.js?v=20261210-cache1"></script>
-    <script defer src="js/features/agenda/diario-longpress-gestos.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/agenda/diario-longpress-gestos.js?v=20261231-compras-contador1"></script>
 
     <script defer src="js/features/agenda/agenda-intervalo-sync.js?v=20261210-cache1"></script>
     <script defer src="js/features/finanzas/mobile-swipe-close-modals-extended.js?v=20261210-cache1"></script>
@@ -8324,7 +8327,7 @@
         <div style="color:#dbf4ff;font-size:15px;font-weight:600;line-height:1.5;white-space:pre-wrap;word-break:break-word;" id="textoBocadilloLaboral"></div>
     </div>
 
-    <script defer src="js/features/horario/horario-laboral.js?v=20261231-marcador-hucha-claro1"></script>
+    <script defer src="js/features/horario/horario-laboral.js?v=20261231-compras-contador1"></script>
 
     <!-- MODAL SOCKETS TUYA -->
     <div id="modalSockets" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10060;align-items:center;justify-content:center;">

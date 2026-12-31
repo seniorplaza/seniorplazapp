@@ -1796,7 +1796,8 @@
         .section-header-box .total-box-animated:has(> #badge-mobiliario),
         .section-header-box .total-box-animated:has(> #totalCartera),
         .section-header-box .total-box-animated:has(> #diario-act-count),
-        .section-header-box .total-box-animated:has(> #totalContrasenas) {
+        .section-header-box .total-box-animated:has(> #totalContrasenas),
+        .section-header-box .total-box-animated:has(> #totalCompraPendientes) {
             width: 48px !important;
             height: 48px !important;
             min-width: 48px !important;
@@ -1817,7 +1818,8 @@
         .section-header-box .total-box-animated:has(> #badge-mobiliario) > span,
         .section-header-box .total-box-animated:has(> #totalCartera) > span,
         .section-header-box .total-box-animated:has(> #diario-act-count) > span,
-        .section-header-box .total-box-animated:has(> #totalContrasenas) > span {
+        .section-header-box .total-box-animated:has(> #totalContrasenas) > span,
+        .section-header-box .total-box-animated:has(> #totalCompraPendientes) > span {
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
