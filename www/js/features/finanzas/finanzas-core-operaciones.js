@@ -357,19 +357,8 @@
             });
         }
         function initSectionIconDivLongPress() {
-            document.querySelectorAll('[data-icon-selector][data-icon-color]').forEach(div => {
-                const color = div.getAttribute('data-icon-color');
-                const iconSpan = div.querySelector('.material-symbols-rounded, .material-symbols-rounded');
-                if (iconSpan && !div.dataset.longpressInit) {
-                    attachIconLongPress(div, function(el) {
-                        const span = el.querySelector('.material-symbols-rounded, .material-symbols-rounded');
-                        if (span) {
-                            abrirSelectorIconoSeccion(span, color);
-                        }
-                    });
-                    div.dataset.longpressInit = 'true';
-                }
-            });
+            // Encabezados de sección: los inicializa _initIconosEncabezados (todos, con foto).
+            if (typeof window._initIconosEncabezados === 'function') window._initIconosEncabezados();
         }
         function initIconContainerLongPress() {
             document.querySelectorAll('.icon-container').forEach(iconContainer => {

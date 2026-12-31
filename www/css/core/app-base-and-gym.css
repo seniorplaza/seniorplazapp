@@ -1766,6 +1766,30 @@
         .icon-container-principal {
             overflow: hidden !important;
         }
+        /* Encabezados de sección: foto/icono grande (72px) en todos,
+           sin que título ni contador se corten en móvil. */
+        .section-header-box { padding: 10px 12px !important; }
+        .section-header-box .flex.flex-row { gap: 10px !important; }
+        .section-header-box .flex.flex-row > div:first-child {
+            width: 72px !important;
+            height: 72px !important;
+            min-width: 72px !important;
+            border-radius: 16px !important;
+            cursor: pointer;
+        }
+        .section-header-box .flex.flex-row > div:first-child .material-symbols-rounded {
+            font-size: 36px !important;
+            width: 36px !important;
+            height: 36px !important;
+        }
+        .section-header-box .flex.flex-row > div:first-child img {
+            border-radius: 16px !important;
+        }
+        @media (max-width: 640px) {
+            .section-header-box .flex.flex-row > div.flex.flex-col.justify-center h2 { font-size: 19px !important; }
+            .section-header-box .total-box-animated { padding: 6px 10px !important; }
+            .section-header-box .total-box-animated span { font-size: 14px !important; }
+        }
         /* En botones icono+texto, margin:auto separa el icono del texto
            empujándolo a un extremo: el grupo se centra con gap. */
         button > .material-symbols-rounded { margin: 0 !important; }
