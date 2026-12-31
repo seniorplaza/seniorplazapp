@@ -5739,7 +5739,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-estadisticas-barra1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20261231-estadisticas-desglose1"></script>
     <script defer src="js/features/finanzas/finanzas-huchas.js?v=20261230-huchas-libre1"></script>
 
     <!-- ══════════════════════════════════════════════════════
@@ -8071,14 +8071,14 @@
         style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.75);z-index:10001;align-items:center;justify-content:center;padding:16px;"
         onclick="document.getElementById('modalCatEst').style.display='none'">
         <div id="modalCatEst-inner" onclick="event.stopPropagation()"
-            style="background:#111b2e;border-radius:24px;width:100%;max-width:480px;max-height:85vh;overflow-y:auto;padding-bottom:32px;">
+            style="background:#111b2e;border-radius:24px;width:100%;max-width:480px;max-height:85dvh;display:flex;flex-direction:column;overflow:hidden;">
             <!-- Drag handle -->
             <div style="display:flex;justify-content:center;padding:12px 0 4px;">
                 <div style="width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,0.15);"></div>
             </div>
             <!-- Header categoría -->
             <div
-                style="display:flex;align-items:center;gap:14px;padding:16px 20px 14px;border-bottom:1px solid rgba(255,255,255,0.07);">
+                style="display:flex;align-items:center;gap:14px;padding:16px 20px 14px;border-bottom:1px solid rgba(255,255,255,0.07);flex-shrink:0;">
                 <div id="mce-icon"
                     style="width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
                 </div>
@@ -8093,11 +8093,11 @@
                 <div id="mce-etiquetas" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
             </div>
             <!-- Lista operaciones -->
-            <div id="mce-ops" style="padding:10px 20px 16px;display:flex;flex-direction:column;gap:1px;"></div>
+            <div id="mce-ops" style="padding:14px 20px;display:flex;flex-direction:column;gap:1px;overflow-y:auto;min-height:0;"></div>
         </div>
     </div>
 
-    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261230-estadisticas-programados1"></script>
+    <script defer src="js/features/finanzas/finanzas-categoria-estadisticas-modal.js?v=20261231-estadisticas-desglose1"></script>
 
     <!-- MODAL INTERVALO NUTRICIÓN -->
     <div id="modalIntervaloNutri"

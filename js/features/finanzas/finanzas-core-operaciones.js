@@ -4451,7 +4451,7 @@
                                 <span>${e.programado > 0 ? (isMobileView
                                     ? '<span class="est-rp-barra"><strong>R</strong> ' + fmtFinanzaMovil(e.real) + ' · <strong>P</strong> ' + fmtFinanzaMovil(e.programado) + '</span>'
                                     : 'Real ' + fmtFinanza(e.real) + ' · Programado ' + fmtFinanza(e.programado)) : ''}</span>
-                                <span class="est-cat-contador" style="text-align:right;">${nReal} op${nProg > 0 ? ' · ' + nProg + ' prog' : ''} · ${pctOfType}%</span>
+                                <span class="est-cat-contador" style="text-align:right;">${nReal} op${nProg > 0 ? ' · ' + nProg + ' P' : ''} · ${pctOfType}%</span>
                             </div>
                         </div>
                     </div>`;
