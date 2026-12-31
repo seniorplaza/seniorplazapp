@@ -4443,8 +4443,8 @@
                             <div style="position:relative;background:rgba(255,255,255,0.06);border-radius:6px;height:6px;overflow:visible;">
                                 <div style="display:flex;height:100%;width:${pct}%;transition:width 0.5s ease;position:relative;">
                                     ${e.real > 0 ? `<div style="height:100%;background:${color};border-radius:6px ${e.programado > 0 ? '0 0' : '6px 6px'} 6px;width:${pctReal}%;"></div>` : ''}
-                                    ${e.programado > 0 ? `<div title="Programado" style="height:100%;background:repeating-linear-gradient(45deg,${color}66 0 4px,${color}2e 4px 8px);border-radius:${e.real > 0 ? '0 6px 6px 0' : '6px'};width:${pctProg}%;"></div>` : ''}
-                                    <div style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:${color};border:2px solid rgba(15,23,42,0.8);box-shadow:0 0 6px ${color}88;"></div>
+                                    ${e.real > 0 && e.programado > 0 ? `<div title="Programado" style="height:100%;background:repeating-linear-gradient(45deg,${color}66 0 4px,${color}2e 4px 8px);border-radius:0 6px 6px 0;width:${pctProg}%;"></div>` : ''}
+                                    ${e.real > 0 ? `<div style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:${color};border:2px solid rgba(15,23,42,0.8);box-shadow:0 0 6px ${color}88;"></div>` : ''}
                                 </div>
                             </div>
                             <div class="est-cat-meta" style="display:flex;justify-content:space-between;gap:8px;color:#64748b;font-size:11px;font-weight:600;margin-top:4px;">
