@@ -445,21 +445,21 @@
             var pctLibre = Math.max(0, 100 - pctHuchas);
             var libreNegativo = info.libre < -0.005;
             var filas = (info.detalle.huchas || []).map(function (x) {
-                return '<div style="display:flex;align-items:center;gap:9px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:7px 10px;font-size:12px;">' +
+                return '<div style="display:flex;align-items:center;gap:9px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:9px 11px;font-size:12px;">' +
                     iconoHucha(x.hucha, 14, 26) +
                     '<span style="flex:1;min-width:0;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
                     '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></div>';
             }).join('');
             var div = document.createElement('div');
             div.className = 'hucha-cuenta-resumen';
-            div.style.cssText = 'width:100%;margin-top:12px;box-sizing:border-box;';
+            div.style.cssText = 'width:100%;margin-top:14px;box-sizing:border-box;';
             div.innerHTML =
-                '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">' +
-                '<div style="background:rgba(14,116,233,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:13px;padding:9px 11px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#7dd3fc;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
-                '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:9px 11px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
-                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:9px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#2563eb,#38bdf8);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
-                (filas ? '<div style="display:flex;flex-direction:column;gap:6px;margin-top:9px;">' + filas + '</div>' : '') +
-                (libreNegativo ? '<div style="margin-top:9px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
+                '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
+                '<div style="background:rgba(14,116,233,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#7dd3fc;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
+                '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
+                '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:12px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#2563eb,#38bdf8);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
+                (filas ? '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' + filas + '</div>' : '') +
+                (libreNegativo ? '<div style="margin-top:12px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
             card.appendChild(div);
         });
     }
@@ -1512,7 +1512,7 @@
                 movs.map(function (m) {
                     var importe = importeMovimiento(m);
                     var activo = resolverActivo(m);
-                    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(51,65,85,0.65);">' +
+                    return '<div style="display:flex;align-items:center;gap:10px;padding:12px;margin-top:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:14px;box-sizing:border-box;">' +
                         '<span style="width:36px;height:36px;border-radius:11px;background:rgba(30,41,59,0.85);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 36) + '</span>' +
                         '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                         esc(m.tipo === 'inicial' ? 'Ya apartado' : m.tipo === 'retirada' ? 'Retirada' : 'Aportación') +
@@ -1522,9 +1522,9 @@
                         fmtFecha(m.fecha) + (m.nota ? ' · ' + esc(m.nota) : '') + '</div></div>' +
                         '<div style="font-size:14px;font-weight:900;color:' + (importe >= 0 ? '#34d399' : '#fb923c') + ';white-space:nowrap;">' +
                         (importe > 0 ? '+' : '') + fmt(importe) + '</div>' +
-                        '<button type="button" data-mov-editar="' + esc(m.id) + '" aria-label="Editar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
+                        '<button type="button" data-mov-editar="' + esc(m.id) + '" aria-label="Editar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(71,85,105,0.9);background:transparent;color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
                         '<span class="material-symbols-rounded" style="font-size:18px;display:block;width:18px;height:18px;line-height:1;flex-shrink:0;text-align:center;">edit</span></button>' +
-                        '<button type="button" data-mov-borrar="' + esc(m.id) + '" aria-label="Borrar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(248,113,113,0.55);background:transparent;color:#fca5a5;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
+                        '<button type="button" data-mov-borrar="' + esc(m.id) + '" aria-label="Borrar movimiento" style="width:34px;height:34px;border-radius:10px;border:1.5px solid rgba(248,113,113,0.55);background:transparent;color:#fca5a5;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
                         '<span class="material-symbols-rounded" style="font-size:18px;display:block;width:18px;height:18px;line-height:1;flex-shrink:0;text-align:center;">delete</span></button></div>';
                 }).join('') + '</div>';
         }).join('');
