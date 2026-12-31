@@ -5709,10 +5709,10 @@
             #main-app { padding-bottom: 0 !important; }
             main {
                 margin-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px) !important;
-                padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 0 16px calc(100px + env(safe-area-inset-bottom, 0px)) !important;
             }
             #main-app:has(#finanzas-cartera.active) main {
-                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important;
             }
             html { scroll-padding-top: calc(var(--cabecera-movil-h, calc(109px + env(safe-area-inset-top, 0px))) + 16px); }
         }
