@@ -489,12 +489,13 @@ function abrirEditarPastillaLaboral(key) {
     modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10055;display:flex;align-items:center;justify-content:center;padding:18px;overscroll-behavior:contain;';
     modal.innerHTML='<div style="background:#0f172a;border:1px solid rgba(255,255,255,0.12);border-radius:24px;width:100%;max-width:340px;padding:20px;box-sizing:border-box;">'
       +'<div style="color:white;font-size:16px;font-weight:900;margin-bottom:16px;">Editar '+cfg.titulo+'</div>'
-      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">'+(key==='hc'?'Horas':'Días')+'</label>'
-      +'<input id="pastillaEditDias" type="number" inputmode="numeric" value="'+(d.v||'')+'" placeholder="0" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;margin-bottom:14px;">'
-      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Miniatura</label>'
-      +'<div id="pastillaEditMiniatura" style="margin-bottom:14px;"></div>'
-      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Año</label>'
-      +'<input id="pastillaEditAnio" type="number" inputmode="numeric" value="'+(d.a||window._calLaboral.anio)+'" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;margin-bottom:18px;">'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px;">'
+      +'<div style="min-width:0;"><label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">'+(key==='hc'?'Horas':'Días')+'</label>'
+      +'<input id="pastillaEditDias" type="number" inputmode="numeric" value="'+(d.v||'')+'" placeholder="0" style="width:100%;height:52px;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px 6px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;"></div>'
+      +'<div style="min-width:0;"><label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Año</label>'
+      +'<input id="pastillaEditAnio" type="number" inputmode="numeric" value="'+(d.a||window._calLaboral.anio)+'" style="width:100%;height:52px;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px 6px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;"></div>'
+      +'<div style="min-width:0;"><label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Miniatura</label>'
+      +'<div id="pastillaEditMiniatura"></div></div></div>'
       +'<div style="display:flex;gap:10px;"><button type="button" onclick="cerrarEditarPastillaLaboral()" style="flex:1;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:#94a3b8;font-size:14px;font-weight:800;cursor:pointer;">Cancelar</button>'
       +'<button type="button" onclick="guardarEditarPastillaLaboral()" style="flex:2;padding:13px;border-radius:14px;border:1px solid '+cfg.color+';background:transparent;color:'+cfg.color+';font-size:14px;font-weight:900;cursor:pointer;">Guardar</button></div></div>';
     modal.addEventListener('click',function(e){ if(e.target===modal) cerrarEditarPastillaLaboral(); });
@@ -505,10 +506,9 @@ function abrirEditarPastillaLaboral(key) {
 function _renderBotonMiniaturaPastillaLaboral() {
     var cont=document.getElementById('pastillaEditMiniatura'); if(!cont) return;
     var key=window._pastillaLaboralEditando, cfg=_PASTILLAS_LABORAL[key], mini=window._pastillaLaboralMiniatura;
-    cont.innerHTML='<button type="button" data-color-icono="'+cfg.color+'" data-bg-color="'+cfg.color+'" onclick="_abrirSelectorMiniaturaPastillaLaboral(this)" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 14px;cursor:pointer;box-sizing:border-box;">'
-      +'<span style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+_htmlIconoPastillaLaboral(key,mini)+'</span>'
-      +'<span style="flex:1;text-align:left;color:#e2e8f0;font-size:14px;font-weight:800;">'+(mini&&(mini.iconoImagen||mini.imagen)?'Foto propia':'Icono y color')+'</span>'
-      +'<span class="material-symbols-rounded" style="color:#64748b;font-size:20px;">edit</span></button>';
+    cont.innerHTML='<button type="button" title="'+(mini&&(mini.iconoImagen||mini.imagen)?'Foto propia':'Icono y color')+'" data-color-icono="'+cfg.color+'" data-bg-color="'+cfg.color+'" onclick="_abrirSelectorMiniaturaPastillaLaboral(this)" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:52px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:6px;cursor:pointer;box-sizing:border-box;">'
+      +'<span style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+_htmlIconoPastillaLaboral(key,mini)+'</span>'
+      +'<span class="material-symbols-rounded" style="color:#64748b;font-size:18px;flex-shrink:0;">edit</span></button>';
 }
 function _abrirSelectorMiniaturaPastillaLaboral(btn) {
     window._huchaIconPickerCallback=function(sel){
