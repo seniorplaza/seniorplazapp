@@ -431,6 +431,7 @@
         var apartado = a ? a.importe : 0;
         return { apartado: apartado, libre: redondear(activo.valor - apartado), detalle: a || null };
     }
+    var huchasCuentaAbiertas = {};
     function decorarCuentasHuchas(listaActivos, asignados) {
         var cards = Array.prototype.slice.call(document.querySelectorAll('#listaCuentas .card-input-group'))
             .concat(Array.prototype.slice.call(document.querySelectorAll('#listaInversiones .card-input-group')));
@@ -450,16 +451,47 @@
                     '<span style="flex:1;min-width:0;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
                     '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></div>';
             }).join('');
+            var claveAbierta = String(activo.tipo || '') + '|' + String(activo.nombre || '').toLowerCase();
+            var abierta = !!huchasCuentaAbiertas[claveAbierta];
             var div = document.createElement('div');
             div.className = 'hucha-cuenta-resumen';
-            div.style.cssText = 'width:100%;margin-top:14px;box-sizing:border-box;';
-            div.innerHTML =
+            div.style.cssText = 'width:100%;box-sizing:border-box;';
+            var detalle = document.createElement('div');
+            detalle.className = 'hucha-cuenta-detalle';
+            detalle.style.cssText = 'margin-top:14px;padding-bottom:16px;' + (abierta ? '' : 'display:none;');
+            detalle.innerHTML =
                 '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
                 '<div style="background:rgba(236,72,153,0.11);border:1px solid rgba(244,114,182,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#f9a8d4;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
                 '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
                 '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:12px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#ec4899,#f472b6);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
                 (filas ? '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' + filas + '</div>' : '') +
                 (libreNegativo ? '<div style="margin-top:12px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
+            var chevron = document.createElement('button');
+            chevron.type = 'button';
+            chevron.className = 'hucha-cuenta-chevron';
+            chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
+            chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+            chevron.style.cssText = 'position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:3;width:34px;height:18px;padding:0;border:1px solid ' +
+                (libreNegativo ? 'rgba(248,113,113,0.75)' : 'rgba(244,114,182,0.65)') +
+                ';border-radius:999px;background:rgba(15,23,42,0.96);color:' + (libreNegativo ? '#fca5a5' : '#f9a8d4') +
+                ';display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;';
+            chevron.innerHTML = '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;">' +
+                (abierta ? 'keyboard_arrow_up' : 'keyboard_arrow_down') + '</span>';
+            ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
+                chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
+            });
+            chevron.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                abierta = !abierta;
+                huchasCuentaAbiertas[claveAbierta] = abierta;
+                detalle.style.display = abierta ? '' : 'none';
+                chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+                chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
+                chevron.firstChild.textContent = abierta ? 'keyboard_arrow_up' : 'keyboard_arrow_down';
+            });
+            div.appendChild(detalle);
+            div.appendChild(chevron);
             card.appendChild(div);
         });
     }
