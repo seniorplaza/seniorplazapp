@@ -150,6 +150,7 @@ function abrirEditarHabito(id) {
     window._editHabitoCatObj = habito.categoria || null;
     window._editHabitoCatId = habito.categoriaId || _editResolveCatId(habito.categoria) || null;
     window._editHabitoEtiqueta = habito.etiqueta || null;
+    window._editHabitoMiniatura = habito.miniatura ? { ...habito.miniatura } : null;
 
     document.getElementById('editHabitoNombre').value = habito.nombre || '';
     const _ehd = document.getElementById('editHabitoDesc'); _ehd.value = habito.nota || habito.desc || ''; setTimeout(()=>{ _ehd.style.height='auto'; _ehd.style.height=_ehd.scrollHeight+'px'; },0);
@@ -162,6 +163,7 @@ function abrirEditarHabito(id) {
     _editRenderRecList('habito');
     _editActualizarHoraDisp('habito');
     _editRenderCatDropdown('habito');
+    if (typeof _renderMiniaturaHabitoEditar === 'function') _renderMiniaturaHabitoEditar();
 
     _renderEditFrecGrid();
     _renderEditDiasSemana();
@@ -277,9 +279,10 @@ function guardarEditarHabito() {
     if (window._editHabitoCatId) {
         const cats = (window.finanzasData && window.finanzasData.categorias) || [];
         const cat = cats.find(c => c.id === window._editHabitoCatId);
-        if (cat) { habito.categoriaId = cat.id; habito.categoria = { icono: cat.icon, color: cat.color, nombre: cat.name }; }
+        if (cat) { habito.categoriaId = cat.id; habito.categoria = { icono: cat.icon, color: cat.color, nombre: cat.name, svgData: cat.svgData || null, bgGradient: cat.bgGradient || null, iconColor: cat.iconColor || null, iconoImagen: cat.iconoImagen || null }; }
     }
     if (window._editHabitoEtiqueta !== undefined) habito.etiqueta = window._editHabitoEtiqueta;
+    habito.miniatura = (typeof _miniaturaHabitoNormalizar === 'function') ? _miniaturaHabitoNormalizar(window._editHabitoMiniatura) : (window._editHabitoMiniatura || null);
     habito.recordatorios = [...(window._editHabitoRecs || [])];
     habito.hora = habito.recordatorios[0] || '';
     guardarAgendaData();

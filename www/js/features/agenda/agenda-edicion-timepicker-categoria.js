@@ -101,10 +101,10 @@ function _editRenderCatDropdown(target) {
         <div style="position:relative;">
             <button onclick="_editToggleCatList('${target}')" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:12px 14px;cursor:pointer;box-sizing:border-box;">
                 <div style="width:40px;height:40px;border-radius:12px;background:${selCat && selCat.iconoImagen ? 'transparent' : bgColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">${_iconHtml(selCatForBtn, 20)}</div>
-                <div style="flex:1;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">CATEGORÍA</div><div style="color:${selCat?selCat.color:'#94a3b8'};font-size:14px;font-weight:800;">${nombre}</div></div>
+                <div style="flex:1;min-width:0;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">CATEGORÍA</div><div style="color:${selCat?selCat.color:'#94a3b8'};font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nombre}</div></div>
                 <span id="${chevId}" class="material-symbols-rounded" style="color:#64748b;font-size:20px;transition:transform 0.2s;">expand_more</span>
             </button>
-            <div id="${listId}" style="display:none;margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(59,130,246,0.2);border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(59,130,246,0.4) transparent;"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;">${items}</div></div>
+            <div id="${listId}" style="display:none;${target === 'habito' ? 'width:calc(200% + 12px);' : ''}margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(59,130,246,0.2);border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(59,130,246,0.4) transparent;"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;">${items}</div></div>
         </div>
         ${etqHtml}`;
 }
@@ -126,6 +126,7 @@ function _editSelCat(target, id) {
     window[key] = id;
     window[etqKey] = null;
     _editRenderCatDropdown(target);
+    if (target === 'habito' && typeof _renderMiniaturaHabitoEditar === 'function') _renderMiniaturaHabitoEditar();
 }
 
 function _editSelEtiqueta(target, tag) {
