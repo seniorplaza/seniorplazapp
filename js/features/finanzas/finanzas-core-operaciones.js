@@ -2833,7 +2833,7 @@
         const btnFitness = document.querySelector('[onclick*="toggleFitnessDropdown"]');
         if (btnFitness) {
             const fitnessIconMap = {
-                'fitness-gimnasio':  { icon: 'exercise',  label: 'Gimnasio' },
+                'fitness-gimnasio':  { icon: 'exercise',  label: 'Ejercicio' },
                 'fitness-nutricion': { icon: 'calendar_meal',   label: 'Nutrición' },
                 'fitness-progreso':  { icon: 'elevation',       label: 'Progreso' }
             };
