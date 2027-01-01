@@ -58,6 +58,7 @@ function abrirCalendarioLaboral() {
     document.body.style.overflow = 'hidden';
     document.getElementById('modalCalendarioLaboral').style.display = 'flex';
     _poblarHorarioLaboralExtra();
+    _renderPastillasLaboral();
 }
 
 function _poblarHorarioLaboralExtra() {
@@ -90,10 +91,10 @@ function _guardarHorarioLaboralExtra() {
     var e_ot = document.getElementById('labOtros'); var ot = e_ot ? e_ot.value : '';
     
     window._horarioLaboral._extra = {
-        vac: { v: vac, a: document.getElementById('labVacacionesAnio').value },
-        hc:  { v: hc, a: document.getElementById('labHorasConvenioAnio').value },
-        ap:  { v: ap, a: document.getElementById('labAsuntosPropiosAnio').value },
-        ot:  { v: ot, a: document.getElementById('labOtrosAnio') ? document.getElementById('labOtrosAnio').value : '' }
+        vac: { v: vac, a: document.getElementById('labVacacionesAnio').value, m: (window._horarioLaboral._extra||{}).vac?.m || null },
+        hc:  { v: hc, a: document.getElementById('labHorasConvenioAnio').value, m: (window._horarioLaboral._extra||{}).hc?.m || null },
+        ap:  { v: ap, a: document.getElementById('labAsuntosPropiosAnio').value, m: (window._horarioLaboral._extra||{}).ap?.m || null },
+        ot:  { v: ot, a: document.getElementById('labOtrosAnio') ? document.getElementById('labOtrosAnio').value : '', m: (window._horarioLaboral._extra||{}).ot?.m || null }
     };
     
     var lV = document.getElementById('lblVacaciones'); if (lV) lV.textContent = (parseFloat(vac) === 1) ? 'día' : 'días';
@@ -102,6 +103,7 @@ function _guardarHorarioLaboralExtra() {
     var lO = document.getElementById('lblOtros'); if (lO) lO.textContent = (parseFloat(ot) === 1) ? 'día' : 'días';
 
     _guardarHorarioLaboral();
+    if (typeof _renderPastillasLaboral === 'function') _renderPastillasLaboral();
 }
 
 function cerrarCalendarioLaboral() {
@@ -450,3 +452,87 @@ function _renderCalendarioLaboral() {
 _cargarHorarioLaboral();
 
 document.addEventListener('seniorplazapp:sesion-confirmada', function () { _cargarHorarioLaboral(); });
+
+
+// ── Pastillas Calendario: icono Material Rounded / miniatura propia ──
+var _PASTILLAS_LABORAL = {
+    vac: { titulo:'Vacaciones', unidad:'días', icono:'beach_access', color:'#fde047', input:'labVacaciones', anio:'labVacacionesAnio' },
+    ap:  { titulo:'Propios', unidad:'días', icono:'person', color:'#d8b4fe', input:'labAsuntosPropios', anio:'labAsuntosPropiosAnio' },
+    hc:  { titulo:'Convenio', unidad:'hrs', icono:'handshake', color:'#93c5fd', input:'labHorasConvenio', anio:'labHorasConvenioAnio' },
+    ot:  { titulo:'Otros', unidad:'días', icono:'category', color:'#fca5a5', input:'labOtros', anio:'labOtrosAnio' }
+};
+function _htmlIconoPastillaLaboral(key, mini) {
+    var cfg = _PASTILLAS_LABORAL[key];
+    if (mini && (mini.iconoImagen || mini.imagen)) return '<img src="'+(mini.iconoImagen||mini.imagen)+'" style="width:36px;height:36px;object-fit:contain;display:block;">';
+    if (mini && mini.svgData && typeof _catIconHTML === 'function') return _catIconHTML({icon:mini.icono||mini.icon||cfg.icono,color:mini.color||cfg.color,iconColor:mini.iconColor||cfg.color,svgData:mini.svgData},30);
+    var icono = (mini && (mini.icono||mini.icon)) || cfg.icono;
+    var color = (mini && (mini.iconColor||mini.color)) || cfg.color;
+    return '<span class="material-symbols-rounded" style="color:'+color+';font-size:30px;font-variation-settings:\'FILL\' 1,\'wght\' 500,\'GRAD\' 0,\'opsz\' 24;">'+icono+'</span>';
+}
+function _renderPastillasLaboral() {
+    var ext = (window._horarioLaboral && window._horarioLaboral._extra) || {};
+    Object.keys(_PASTILLAS_LABORAL).forEach(function(key){
+        var cfg=_PASTILLAS_LABORAL[key], d=ext[key]||{};
+        var num=document.getElementById('pastillaNum-'+key);
+        if(num){ var v=(d.v===''||d.v==null)?0:d.v; num.textContent=v; num.style.color=(parseFloat(v)===0)?'#64748b':'white'; }
+        var an=document.getElementById('pastillaAnio-'+key); if(an) an.textContent=d.a||window._calLaboral.anio;
+        var ic=document.getElementById('pastillaIcono-'+key); if(ic) ic.innerHTML=_htmlIconoPastillaLaboral(key,d.m||null);
+    });
+}
+function abrirEditarPastillaLaboral(key) {
+    var cfg=_PASTILLAS_LABORAL[key]; if(!cfg) return;
+    var ext=(window._horarioLaboral&&window._horarioLaboral._extra)||{}; var d=ext[key]||{};
+    window._pastillaLaboralEditando=key;
+    window._pastillaLaboralMiniatura=d.m||null;
+    var viejo=document.getElementById('modalEditarPastillaLaboral'); if(viejo) viejo.remove();
+    var modal=document.createElement('div'); modal.id='modalEditarPastillaLaboral';
+    modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10055;display:flex;align-items:center;justify-content:center;padding:18px;overscroll-behavior:contain;';
+    modal.innerHTML='<div style="background:#0f172a;border:1px solid rgba(255,255,255,0.12);border-radius:24px;width:100%;max-width:340px;padding:20px;box-sizing:border-box;">'
+      +'<div style="color:white;font-size:16px;font-weight:900;margin-bottom:16px;">Editar '+cfg.titulo+'</div>'
+      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">'+(key==='hc'?'Horas':'Días')+'</label>'
+      +'<input id="pastillaEditDias" type="number" inputmode="numeric" value="'+(d.v||'')+'" placeholder="0" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;margin-bottom:14px;">'
+      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Miniatura</label>'
+      +'<div id="pastillaEditMiniatura" style="margin-bottom:14px;"></div>'
+      +'<label style="display:block;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Año</label>'
+      +'<input id="pastillaEditAnio" type="number" inputmode="numeric" value="'+(d.a||window._calLaboral.anio)+'" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:13px;color:white;font-size:16px;font-weight:800;outline:none;text-align:center;margin-bottom:18px;">'
+      +'<div style="display:flex;gap:10px;"><button type="button" onclick="cerrarEditarPastillaLaboral()" style="flex:1;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:#94a3b8;font-size:14px;font-weight:800;cursor:pointer;">Cancelar</button>'
+      +'<button type="button" onclick="guardarEditarPastillaLaboral()" style="flex:2;padding:13px;border-radius:14px;border:1px solid '+cfg.color+';background:transparent;color:'+cfg.color+';font-size:14px;font-weight:900;cursor:pointer;">Guardar</button></div></div>';
+    modal.addEventListener('click',function(e){ if(e.target===modal) cerrarEditarPastillaLaboral(); });
+    document.body.appendChild(modal);
+    _renderBotonMiniaturaPastillaLaboral();
+    if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+}
+function _renderBotonMiniaturaPastillaLaboral() {
+    var cont=document.getElementById('pastillaEditMiniatura'); if(!cont) return;
+    var key=window._pastillaLaboralEditando, cfg=_PASTILLAS_LABORAL[key], mini=window._pastillaLaboralMiniatura;
+    cont.innerHTML='<button type="button" data-color-icono="'+cfg.color+'" data-bg-color="'+cfg.color+'" onclick="_abrirSelectorMiniaturaPastillaLaboral(this)" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 14px;cursor:pointer;box-sizing:border-box;">'
+      +'<span style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+_htmlIconoPastillaLaboral(key,mini)+'</span>'
+      +'<span style="flex:1;text-align:left;color:#e2e8f0;font-size:14px;font-weight:800;">'+(mini&&(mini.iconoImagen||mini.imagen)?'Foto propia':'Icono y color')+'</span>'
+      +'<span class="material-symbols-rounded" style="color:#64748b;font-size:20px;">edit</span></button>';
+}
+function _abrirSelectorMiniaturaPastillaLaboral(btn) {
+    window._huchaIconPickerCallback=function(sel){
+        if(sel.imagen){
+            var aplicar=function(foto){ window._pastillaLaboralMiniatura=Object.assign({},window._pastillaLaboralMiniatura||{},{iconoImagen:foto}); _renderBotonMiniaturaPastillaLaboral(); };
+            if(typeof _comprimirFotoRecordatorio==='function') _comprimirFotoRecordatorio(sel.imagen,aplicar); else aplicar(sel.imagen);
+            return;
+        }
+        window._pastillaLaboralMiniatura={icono:sel.icon||_PASTILLAS_LABORAL[window._pastillaLaboralEditando].icono,color:sel.color||null,iconColor:sel.iconColor||sel.color||null,bgGradient:sel.bgGradient||null,svgData:sel.svgData||null,iconoImagen:null};
+        _renderBotonMiniaturaPastillaLaboral();
+    };
+    if(typeof abrirSelectorIconos==='function') abrirSelectorIconos(btn);
+}
+function cerrarEditarPastillaLaboral(){ var m=document.getElementById('modalEditarPastillaLaboral'); if(m)m.remove(); }
+function guardarEditarPastillaLaboral(){
+    var key=window._pastillaLaboralEditando, cfg=_PASTILLAS_LABORAL[key]; if(!cfg) return;
+    if(!window._horarioLaboral) window._horarioLaboral={};
+    if(!window._horarioLaboral._extra) window._horarioLaboral._extra={};
+    var dias=document.getElementById('pastillaEditDias').value;
+    var anio=document.getElementById('pastillaEditAnio').value;
+    window._horarioLaboral._extra[key]={v:dias,a:anio,m:window._pastillaLaboralMiniatura||null};
+    var inp=document.getElementById(cfg.input); if(inp)inp.value=dias;
+    var ain=document.getElementById(cfg.anio); if(ain)ain.value=anio;
+    _guardarHorarioLaboralExtra();
+    // _guardarHorarioLaboralExtra reconstruye _extra conservando m
+    cerrarEditarPastillaLaboral(); _renderPastillasLaboral();
+}
