@@ -3259,7 +3259,9 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
         else if (item.fecha && item.fecha < hoyStr) estadoTarea = 'pendiente';
         else estadoTarea = null;
     }
-    const completado = esRecordatorio ? false : (tipo === 'tarea' ? (estadoTarea === 'completada') : (registroHoy && registroHoy.completado === true));
+    const _goalDiario = (tipo === 'habito' && item.frecuencia === 'veces_periodo' && item.vecesPeriodoPer === 'dia') ? (item.vecesPeriodo || 1) : 1;
+    const _hechosDiario = (item.registros || []).filter(r => r.fecha === viewDateStr && r.completado === true).length;
+    const completado = esRecordatorio ? false : (tipo === 'tarea' ? (estadoTarea === 'completada') : (_hechosDiario >= _goalDiario));
     const fallido = tipo === 'habito' && registroHoy && registroHoy.completado === false && registroHoy.explicit === true;
 
     const _miniD = tipo === 'habito' ? (item.miniatura || null) : null;
@@ -3556,7 +3558,16 @@ function actToggleCompletado(id, tipo, btnEl, fechaStr) {
     let marcandoFallido = false;
     if (tipo === 'habito') {
         // Ciclo 3 estados: sin registro → verde → rojo → sin registro
-        if (idx < 0) {
+        const _goalToggle = (item.frecuencia === 'veces_periodo' && item.vecesPeriodoPer === 'dia') ? (item.vecesPeriodo || 1) : 1;
+        const _hechosToggle = item.registros.filter(r => r.fecha === hoy && r.completado === true).length;
+        if (_goalToggle > 1) {
+            if (_hechosToggle < _goalToggle) {
+                item.registros.push({ fecha: hoy, completado: true });
+                marcandoCompletado = (_hechosToggle + 1 >= _goalToggle);
+            } else {
+                item.registros = item.registros.filter(r => r.fecha !== hoy);
+            }
+        } else if (idx < 0) {
             item.registros.push({ fecha: hoy, completado: true });
             marcandoCompletado = true;
         } else {
