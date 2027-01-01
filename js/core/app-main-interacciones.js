@@ -2632,9 +2632,9 @@
                 const valorNum = parseMoneyInput(value);
                 div.innerHTML = `
                 <div class="flex items-center gap-3">
-                    <div class="drag-handle cursor-grab p-2 -ml-2 text-slate-600 hover:text-slate-400 transition-colors flex-shrink-0">
+                    ${containerId === 'listaCuentas' ? '' : `<div class="drag-handle cursor-grab p-2 -ml-2 text-slate-600 hover:text-slate-400 transition-colors flex-shrink-0">
                         <span class="material-symbols-rounded">drag_indicator</span>
-                    </div>
+                    </div>`}
                     <div class="icon-container w-10 h-10 rounded-xl bg-slate-800/50 flex items-center justify-center text-slate-400 cursor-pointer hover:bg-slate-700 transition-all flex-shrink-0 relative group" data-tipo="${tieneImagen ? 'imagen' : 'icono'}">
                         ${iconoHTML}
                         <div class="absolute inset-0 bg-black/50 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity pointer-events-none">
@@ -13271,10 +13271,12 @@
                         fallbackClass: 'sortable-fallback',
                         fallbackOnBody: true,
                         swapThreshold: 0.65,
-                        handle: '.drag-handle, .drag-handle-banco',
-                        filter: '.btn-menu-card, .btn-menu-card-wrapper, .card-menu-dropdown',
+                        handle: listaId === 'listaCuentas' ? undefined : '.drag-handle, .drag-handle-banco',
+                        filter: listaId === 'listaCuentas'
+                            ? 'input, button, .icon-container, .cuenta-saldo-box, .btn-menu-card, .btn-menu-card-wrapper, .card-menu-dropdown'
+                            : '.btn-menu-card, .btn-menu-card-wrapper, .card-menu-dropdown',
                         preventOnFilter: true,
-                        delay: 0,
+                        delay: listaId === 'listaCuentas' ? 350 : 0,
                         delayOnTouchOnly: false,
                         touchStartThreshold: 3,
                         forceFallback: true,
