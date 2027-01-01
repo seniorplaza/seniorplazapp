@@ -416,13 +416,52 @@
     o.addEventListener('mousedown',function(e){ downEnFondo=(e.target===o); });
     o.addEventListener('mouseup',function(e){ if(downEnFondo&&e.target===o) cerrarModal(); downEnFondo=false; });
     document.body.appendChild(o);
-    var inp=o.querySelector('input[type=text]'); if(inp){ inp.focus(); inp.select(); }
     return o;
   }
   function campoModal(id,label,valor,ph,extra){
     return '<label style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">'+label+'</span>'
       +'<input id="'+id+'" type="text" '+(extra||'')+' value="'+esc(valor)+'" placeholder="'+esc(ph)+'" style="background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:16px;font-weight:700;outline:none;box-sizing:border-box;width:100%;text-align:left;margin:0;"></label>';
   }
+
+  // Selector oscuro propio de la app (nada del selector nativo blanco de
+  // Android): boton + lista desplegable en el flujo del modal, con scroll
+  // propio y check en la opcion elegida. El valor vive en un input hidden
+  // con el mismo id que tenia el select, asi guardar no cambia.
+  function selectorModal(id,label,valor,opciones){
+    var actual=opciones.find(function(o){return o.v===valor;})||opciones[0];
+    return '<div style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;">'
+      +'<span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">'+label+'</span>'
+      +'<input type="hidden" id="'+id+'" value="'+esc(actual.v)+'">'
+      +'<button type="button" onclick="compraSelectorToggle(\''+id+'\')" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:15px;font-weight:700;cursor:pointer;margin:0;">'
+      +'<span id="'+id+'-texto" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(actual.t)+'</span>'
+      +'<span id="'+id+'-chevron" class="material-symbols-rounded" style="font-size:22px;color:#2dd4bf;flex-shrink:0;transition:transform .18s;">expand_more</span></button>'
+      +'<div id="'+id+'-lista" style="display:none;flex-direction:column;gap:4px;max-height:248px;overflow-y:auto;background:#0b1220;border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:6px;box-sizing:border-box;scrollbar-width:thin;">'
+      +opciones.map(function(o){
+        var sel=o.v===actual.v;
+        return '<button type="button" data-target="'+id+'" data-value="'+esc(o.v)+'" data-texto="'+esc(o.t)+'" onclick="compraSelectorElegir(this)" style="display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;border-radius:10px;cursor:pointer;border:1px solid '+(sel?'rgba(45,212,191,.55)':'transparent')+';background:'+(sel?'rgba(45,212,191,.14)':'transparent')+';color:'+(sel?'#99f6e4':'#e2e8f0')+';font-size:14px;font-weight:'+(sel?'800':'600')+';margin:0;">'
+          +'<span style="flex:1;min-width:0;">'+esc(o.t)+'</span>'
+          +(sel?'<span class="material-symbols-rounded" style="font-size:20px;color:#2dd4bf;flex-shrink:0;">check</span>':'')
+          +'</button>';
+      }).join('')
+      +'</div></div>';
+  }
+  window.compraSelectorToggle=function(id){
+    var lista=document.getElementById(id+'-lista'),ch=document.getElementById(id+'-chevron');
+    if(!lista) return;
+    var abrir=lista.style.display==='none';
+    document.querySelectorAll('[id$="-lista"]').forEach(function(l){ if(l!==lista) l.style.display='none'; });
+    lista.style.display=abrir?'flex':'none';
+    if(ch) ch.style.transform=abrir?'rotate(180deg)':'';
+    if(abrir){ var sel=lista.querySelector('button[style*="rgba(45,212,191,.14)"]'); if(sel) lista.scrollTop=Math.max(0,sel.offsetTop-lista.offsetTop-70); }
+  };
+  window.compraSelectorElegir=function(btn){
+    var id=btn.dataset.target,hidden=document.getElementById(id),texto=document.getElementById(id+'-texto'),lista=document.getElementById(id+'-lista'),ch=document.getElementById(id+'-chevron');
+    if(hidden) hidden.value=btn.dataset.value;
+    if(texto) texto.textContent=btn.dataset.texto;
+    if(lista) lista.style.display='none';
+    if(ch) ch.style.transform='';
+    if(id==='compra-modal-cadena'&&btn.dataset.value){ var n=document.getElementById('compra-modal-nombre'); if(n) n.value=btn.dataset.value; }
+  };
   function fotoModalHtml(foto){
     return '<div style="display:flex;flex-direction:column;gap:8px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Fotografía</span>'
       +'<label style="position:relative;height:130px;border-radius:16px;overflow:hidden;cursor:pointer;display:block;margin:0;padding:0;background:rgba(45,212,191,.08);border:2px dashed rgba(45,212,191,.4);color:#2dd4bf;box-sizing:border-box;">'
@@ -440,7 +479,7 @@
   function modalSuper(sp){
     modalFoto=sp?sp.foto||'':'';
     abrirModal(sp?'Editar supermercado':'Nuevo supermercado','storefront',
-      '<label style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Cadena conocida (pasillos y precios preparados)</span><select id="compra-modal-cadena" onchange="var n=document.getElementById(\'compra-modal-nombre\');if(this.value)n.value=this.value;" style="background:#0f172a;border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:15px;font-weight:700;outline:none;box-sizing:border-box;width:100%;margin:0;"><option value="">Otro / nombre libre…</option>'+CADENAS.map(function(c){return '<option value="'+esc(c[0])+'"'+(sp&&normNombre(sp.nombre)===normNombre(c[0])?' selected':'')+'>'+esc(c[0])+(c[1]?' · catálogo con precios':'')+'</option>';}).join('')+'</select></label>'
+      selectorModal('compra-modal-cadena','Cadena conocida (pasillos y precios preparados)',(sp&&CADENAS.some(function(c){return normNombre(sp.nombre)===normNombre(c[0]);}))?CADENAS.find(function(c){return normNombre(sp.nombre)===normNombre(c[0]);})[0]:'',[{v:'',t:'Otro / nombre libre…'}].concat(CADENAS.map(function(c){return {v:c[0],t:c[0]+(c[1]?' · catálogo con precios':'')};})))
       +campoModal('compra-modal-nombre','Nombre del supermercado',sp?sp.nombre:'','Ej. E. Leclerc')+fotoModalHtml(modalFoto),
       botonesModal(sp?("compraGuardarSuper('"+sp.id+"')"):'compraGuardarSuper()','Guardar'));
     var inp=document.getElementById('compra-modal-nombre');
@@ -477,7 +516,7 @@
       campoModal('compra-modal-nombre','Nombre',it.nombre,'¿Qué quieres comprar?')
       +'<div style="display:flex;gap:10px;"><div style="flex:1;">'+campoModal('compra-modal-precio','Precio estimado €',it.precio||'','Opcional','inputmode="decimal"')+'</div>'
       +'<div style="flex:1;">'+campoModal('compra-modal-cantidad','Cantidad',it.cantidad||1,'1','inputmode="numeric"')+'</div></div>'
-      +'<label style="display:flex;flex-direction:column;gap:7px;margin:0;padding:0;"><span style="color:#94a3b8;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;">Sección del supermercado</span><select id="compra-modal-seccion" style="background:#0f172a;border:1px solid rgba(45,212,191,.3);border-radius:13px;padding:13px 15px;color:#f1f5f9;font-size:15px;font-weight:700;outline:none;box-sizing:border-box;width:100%;margin:0;"><option value="">Automática ('+esc(seccionDeItem(it).nombre)+')</option>'+seccionesDe(superDe(it)).map(function(sc){return '<option value="'+sc.id+'"'+(it.seccionManual&&it.seccion===sc.id?' selected':'')+'>'+esc(sc.nombre)+'</option>';}).join('')+'</select></label>'
+      +selectorModal('compra-modal-seccion','Sección del supermercado',(it.seccionManual&&it.seccion)?it.seccion:'',[{v:'',t:'Automática ('+seccionDeItem(it).nombre+')'}].concat(seccionesDe(superDe(it)).map(function(sc){return {v:sc.id,t:sc.nombre};})))
       +fotoModalHtml(modalFoto),
       botonesModal("compraGuardarItem('"+id+"')",'Guardar'));
   };
