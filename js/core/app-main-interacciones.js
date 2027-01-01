@@ -5721,13 +5721,13 @@
             floating._sourceBtn = btn;
             floating.style.cssText = 'position:fixed;background:rgba(15,23,42,0.97);border:1px solid rgba(59,130,246,0.2);border-radius:12px;padding:6px;min-width:150px;z-index:150;box-shadow:0 10px 40px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:2px;';
 
-            function makeBtn(icon, label, isDanger, action) {
+            function makeBtn(icon, label, isDanger, action, keepOpen) {
                 const b = document.createElement('button');
                 b.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:12px;font-family:Plus Jakarta Sans,sans-serif;font-weight:600;color:#94a3b8;background:transparent;border:none;cursor:pointer;width:100%;text-align:left;transition:all 0.15s;';
                 b.innerHTML = `<span class="material-symbols-rounded" style="font-size:16px;">${icon}</span>${label}`;
-                b.onmouseenter = () => { b.style.background = isDanger ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.06)'; b.style.color = isDanger ? '#ef4444' : '#fff'; };
+                b.onmouseenter = () => { if (b.disabled) return; b.style.background = isDanger ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.06)'; b.style.color = isDanger ? '#ef4444' : '#fff'; };
                 b.onmouseleave = () => { b.style.background = 'transparent'; b.style.color = '#94a3b8'; };
-                b.onclick = (e) => { e.stopPropagation(); action(); floating.remove(); };
+                b.onclick = (e) => { e.stopPropagation(); if (b.disabled) return; action(); if (!keepOpen) floating.remove(); };
                 return b;
             }
             if (listaId === 'listaCuentas' || listaId === 'listaInversiones') {
@@ -5741,6 +5741,35 @@
                     try { calculate(); } catch(e) {}
                     guardarDatos();
                 }));
+                const tarjetasOrden = () => Array.from(lista.children).filter(el => el.classList && el.classList.contains('card-input-group'));
+                const btnSubir = makeBtn('arrow_upward', 'Subir', false, () => moverTarjetaMenu(-1), true);
+                const btnBajar = makeBtn('arrow_downward', 'Bajar', false, () => moverTarjetaMenu(1), true);
+                function refrescarSubirBajar() {
+                    const tarjetas = tarjetasOrden();
+                    const indice = tarjetas.indexOf(card);
+                    [[btnSubir, indice <= 0], [btnBajar, indice < 0 || indice >= tarjetas.length - 1]].forEach(([boton, deshabilitado]) => {
+                        boton.disabled = deshabilitado;
+                        boton.style.opacity = deshabilitado ? '0.35' : '1';
+                        boton.style.cursor = deshabilitado ? 'default' : 'pointer';
+                        if (deshabilitado) { boton.style.background = 'transparent'; boton.style.color = '#94a3b8'; }
+                    });
+                }
+                function moverTarjetaMenu(direccion) {
+                    const tarjetas = tarjetasOrden();
+                    const indice = tarjetas.indexOf(card);
+                    const destino = tarjetas[indice + direccion];
+                    if (!destino) return;
+                    if (typeof _undoPushInmediato === 'function') _undoPushInmediato();
+                    if (direccion < 0) lista.insertBefore(card, destino);
+                    else lista.insertBefore(destino, card);
+                    try { calculate(); } catch(e) {}
+                    guardarDatos();
+                    refrescarSubirBajar();
+                    updatePosition();
+                }
+                floating.appendChild(btnSubir);
+                floating.appendChild(btnBajar);
+                refrescarSubirBajar();
             } else if (listaId === 'listaSimulaciones') {
                 const checkIcon = card.querySelector('.simulacion-check-icon');
                 const isChecked = checkIcon && checkIcon.dataset.checked === 'true';
