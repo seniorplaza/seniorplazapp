@@ -1527,8 +1527,7 @@
                     return '<div style="display:flex;align-items:center;gap:10px;padding:12px;margin-top:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:14px;box-sizing:border-box;">' +
                         '<span style="width:36px;height:36px;border-radius:11px;background:rgba(30,41,59,0.85);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' + thumbActivo(activo, 36) + '</span>' +
                         '<div style="width:100%;flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
-                        esc(m.tipo === 'inicial' ? 'Ya apartado' : m.tipo === 'retirada' ? 'Retirada' : 'Aportación') +
-                        (m.automatico ? ' · Automático' : '') + '</div>' +
+                        esc(m.tipo === 'retirada' ? 'Retirada' : 'Aportación') + '</div>' +
                         '<div style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                         fmtFecha(m.fecha) + (m.nota ? ' · ' + esc(m.nota) : '') + '</div></div>' +
                         '<div style="font-size:14px;font-weight:900;color:' + (importe >= 0 ? '#34d399' : '#fb923c') + ';white-space:nowrap;">' +
