@@ -27,7 +27,8 @@ function seleccionarTipoActividad(tipo) {
         datos: {
             vecesGoalType: 'exact',
             categoria: { icono: catIcono, color: catColor, nombre: catNombre },
-            categoriaId: null
+            categoriaId: null,
+            miniatura: null
         }
     };
     if (tipo === 'habito') {
@@ -69,7 +70,8 @@ function _abrirActividadDirecta(tipo) {
         datos: {
             vecesGoalType: 'exact',
             categoria: { icono: tipo === 'habito' ? 'repeat' : tipo === 'tareaRecurrente' ? 'event_repeat' : 'task_alt', color: tipo === 'habito' ? '#10b981' : tipo === 'tareaRecurrente' ? '#60a5fa' : '#f59e0b', nombre: '' },
-            categoriaId: null
+            categoriaId: null,
+            miniatura: null
         }
     };
     if (tipo === 'habito' || tipo === 'tareaRecurrente') {
@@ -563,6 +565,90 @@ function _renderNuevoRecordatorioMiniatura() {
         document.getElementById('_nuevoRecordatorioMiniatura'),
         window._nuevoRecordatorioMiniatura, 'nuevo');
 }
+
+// Miniatura propia del hábito (opcional): icono+color o foto elegidos
+// en el selector general. Si no hay miniatura propia (null), la
+// tarjeta usa la de la categoría, como siempre.
+function _miniaturaHabitoNormalizar(m) {
+    if (!m) return null;
+    return {
+        icono: m.icono || m.icon || 'repeat',
+        color: m.color || '#10b981',
+        nombre: 'Miniatura',
+        svgData: m.svgData || null,
+        iconoImagen: m.iconoImagen || m.imagen || null,
+        bgGradient: m.bgGradient || null,
+        iconColor: m.iconColor || '#ffffff'
+    };
+}
+function _htmlMiniaturaHabito(m, size) {
+    m = _miniaturaHabitoNormalizar(m) || _miniaturaHabitoNormalizar({});
+    if (m.iconoImagen) return '<img src="' + m.iconoImagen + '" style="width:100%;height:100%;object-fit:contain;display:block;background:transparent;border:none;box-shadow:none;">';
+    if (m.svgData && typeof _catIconHTML === 'function') return _catIconHTML({ icon: m.icono, color: m.color, iconColor: m.iconColor, svgData: m.svgData }, size);
+    return '<span class="material-symbols-rounded" style="color:' + (m.iconColor || '#ffffff') + ';font-size:' + size + 'px;line-height:1;">' + m.icono + '</span>';
+}
+function _renderBotonMiniaturaHabito(cont, mini, modo, fallback) {
+    if (!cont) return;
+    var propia = !!mini;
+    var m = _miniaturaHabitoNormalizar(mini || fallback) || _miniaturaHabitoNormalizar({});
+    var bg = m.iconoImagen ? 'transparent' : (typeof _catBgCss === 'function' ? _catBgCss(m) : m.color);
+    cont.innerHTML =
+        '<div style="position:relative;">' +
+        '<button type="button" data-color-icono="' + (m.iconColor || '#ffffff') + '" data-bg-color="' + (m.color || '#10b981') + '" onclick="_abrirSelectorMiniaturaHabito(\'' + modo + '\', this)" style="display:flex;align-items:center;gap:8px;width:100%;min-height:64px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;cursor:pointer;box-sizing:border-box;">' +
+        '<div style="width:40px;height:40px;border-radius:12px;background:' + bg + ';border:none;box-shadow:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + _htmlMiniaturaHabito(m, 20) + '</div>' +
+        '<div style="flex:1;min-width:0;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Miniatura</div>' +
+        '<div style="color:#e2e8f0;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (propia ? (m.iconoImagen ? 'Foto propia' : 'Icono y color') : 'De la categoría') + '</div></div>' +
+        '<span class="material-symbols-rounded" style="color:#64748b;font-size:18px;flex-shrink:0;">edit</span></button>' +
+        (propia ? '<button type="button" title="Usar la de la categoría" onclick="_quitarMiniaturaHabito(\'' + modo + '\', event)" style="position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:#1e293b;border:1px solid rgba(255,255,255,0.25);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;"><span class="material-symbols-rounded" style="font-size:14px;line-height:1;">close</span></button>' : '') +
+        '</div>';
+}
+function _categoriaFallbackHabitoNuevo() {
+    return (window._actState && window._actState.datos && window._actState.datos.categoria) || null;
+}
+function _renderMiniaturaHabitoNuevo() {
+    var datos = (window._actState && window._actState.datos) || {};
+    _renderBotonMiniaturaHabito(document.getElementById('actHabitoMiniatura'), datos.miniatura || null, 'nuevo', _categoriaFallbackHabitoNuevo());
+}
+function _categoriaFallbackHabitoEditar() {
+    var cats = (window.finanzasData && window.finanzasData.categorias) || [];
+    var cat = window._editHabitoCatId ? cats.find(function (c) { return c.id === window._editHabitoCatId; }) : null;
+    return cat || window._editHabitoCatObj || null;
+}
+function _renderMiniaturaHabitoEditar() {
+    _renderBotonMiniaturaHabito(document.getElementById('editHabitoMiniatura'), window._editHabitoMiniatura || null, 'editar', _categoriaFallbackHabitoEditar());
+}
+function _quitarMiniaturaHabito(modo, event) {
+    if (event) { event.stopPropagation(); event.preventDefault(); }
+    if (modo === 'editar') { window._editHabitoMiniatura = null; _renderMiniaturaHabitoEditar(); }
+    else if (window._actState && window._actState.datos) { window._actState.datos.miniatura = null; _renderMiniaturaHabitoNuevo(); }
+}
+function _abrirSelectorMiniaturaHabito(modo, btn) {
+    var aplicar = function (mini) {
+        mini = _miniaturaHabitoNormalizar(mini);
+        if (modo === 'editar') { window._editHabitoMiniatura = mini; _renderMiniaturaHabitoEditar(); }
+        else if (window._actState && window._actState.datos) { window._actState.datos.miniatura = mini; _renderMiniaturaHabitoNuevo(); }
+    };
+    window._huchaIconPickerCallback = function (sel) {
+        if (sel.imagen) {
+            _comprimirFotoRecordatorio(sel.imagen, function (foto) {
+                var actual = modo === 'editar'
+                    ? (window._editHabitoMiniatura || _categoriaFallbackHabitoEditar())
+                    : ((window._actState.datos && window._actState.datos.miniatura) || _categoriaFallbackHabitoNuevo());
+                aplicar(Object.assign({}, _miniaturaHabitoNormalizar(actual) || {}, { iconoImagen: foto }));
+            });
+            return;
+        }
+        aplicar({
+            icono: sel.icon || 'repeat',
+            color: sel.color || '#10b981',
+            iconColor: sel.iconColor || '#ffffff',
+            bgGradient: sel.bgGradient || null,
+            svgData: sel.svgData || null,
+            iconoImagen: null
+        });
+    };
+    if (typeof abrirSelectorIconos === 'function') abrirSelectorIconos(btn);
+}
 function abrirNuevoRecordatorio() {
     const modal = _ensureNuevoRecordatorioModal();
     const inputTitulo = modal.querySelector('#_nuevoRecordatorioTitulo');
@@ -722,6 +808,7 @@ function _actRenderPaso() {
         contenido.innerHTML = _actHTMLEvaluacion(tipo);
     } else if (nombrePaso === 'definicion') {
         contenido.innerHTML = _actHTMLDefinicion(tipo, subtipo);
+        if (tipo === 'habito') _renderMiniaturaHabitoNuevo();
         _actRestaurarDefinicion();
     } else if (nombrePaso === 'frecuencia') {
         contenido.innerHTML = _actHTMLFrecuencia();
@@ -802,10 +889,10 @@ function _actCatDropdownHTML() {
     return '<div id="actCatDropdownWrap" style="position:relative;">'
         + '<button onclick="actToggleCatDropdown()" style="display:flex;align-items:center;gap:10px;width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:12px 14px;cursor:pointer;box-sizing:border-box;">'
         + '<div style="width:40px;height:40px;border-radius:12px;background:' + (selCat && selCat.iconoImagen ? 'transparent' : bgColor) + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' + selIconHTML + '</div>'
-        + '<div style="flex:1;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">CATEGORÍA</div><div style="color:' + (selCat ? selCat.color : '#94a3b8') + ';font-size:14px;font-weight:800;text-transform:uppercase;">' + nombre + '</div></div>'
+        + '<div style="flex:1;min-width:0;text-align:left;"><div style="color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">CATEGORÍA</div><div style="color:' + (selCat ? selCat.color : '#94a3b8') + ';font-size:14px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + nombre + '</div></div>'
         + '<span id="actCatChevron" class="material-symbols-rounded" style="color:#64748b;font-size:20px;transition:transform 0.2s;">expand_more</span>'
         + '</button>'
-        + '<div id="actCatList" style="display:none;margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(59,130,246,0.2);border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(59,130,246,0.4) transparent;">'
+        + '<div id="actCatList" style="display:none;' + ((window._actState && window._actState.tipo === 'habito') ? 'width:calc(200% + 12px);' : '') + 'margin-top:6px;background:rgba(10,18,35,0.98);border:1px solid rgba(59,130,246,0.2);border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.5);max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(59,130,246,0.4) transparent;">'
         + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;">' + gridItems + '</div>'
         + '</div>'
         + '</div>'
@@ -826,7 +913,7 @@ function actSelCat(id) {
     var cat = cats.find(function (c) { return c.id === id; });
     if (!cat) return;
     window._actState.datos.categoriaId = id;
-    window._actState.datos.categoria = { icono: cat.icon, color: cat.color, nombre: cat.name, svgData: cat.svgData || null, bgGradient: _normalizarDegradado(cat.bgGradient), iconColor: cat.iconColor || null };
+    window._actState.datos.categoria = { icono: cat.icon, color: cat.color, nombre: cat.name, svgData: cat.svgData || null, bgGradient: _normalizarDegradado(cat.bgGradient), iconColor: cat.iconColor || null, iconoImagen: cat.iconoImagen || null };
     window._actState.datos.etiqueta = null;
     var iconBg = document.getElementById('actModalIconBg');
     var iconEl = document.getElementById('actModalIcon');
@@ -838,6 +925,7 @@ function actSelCat(id) {
         var labelHTML = label ? label.outerHTML : '';
         cont.innerHTML = labelHTML + _actCatDropdownHTML();
     }
+    if (window._actState.tipo === 'habito') _renderMiniaturaHabitoNuevo();
 }
 
 function actSelEtiqueta(tag) {
@@ -936,11 +1024,23 @@ function _actHTMLDefinicion(tipo, subtipo) {
         </div>`;
     }
 
-    return `
-    <div style="margin-bottom:16px;" id="actCatContainer">
+    const _catMiniHTML = tipo === 'habito'
+        ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px;align-items:start;">
+        <div id="actCatContainer" style="min-width:0;">
+            <label style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Categoría</label>
+            ` + _actCatDropdownHTML() + `
+        </div>
+        <div style="min-width:0;">
+            <label style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Miniatura</label>
+            <div id="actHabitoMiniatura"></div>
+        </div>
+    </div>`
+        : `<div style="margin-bottom:16px;" id="actCatContainer">
         <label style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">Categoría</label>
         ` + _actCatDropdownHTML() + `
-    </div>
+    </div>`;
+    return `
+    ${_catMiniHTML}
     <div style="margin-bottom:16px;">
         <label style="color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:8px;">${labelNombre}</label>
         <input type="text" id="actDefNombre" placeholder="Ej: Meditar, Hacer ejercicio..." maxlength="60" style="width:100%;background:#1e293b;border:1px solid rgba(59,130,246,0.25);border-radius:12px;color:#f1f5f9;font-size:15px;font-weight:600;padding:13px 16px;outline:none;box-sizing:border-box;">
@@ -1373,6 +1473,8 @@ function actFinalizar() {
         condExito: datos.condExito || 'todos',
         condExitoNum: datos.condExitoNum || null,
         categoria: datos.categoria,
+        categoriaId: datos.categoriaId || null,
+        miniatura: tipo === 'habito' ? _miniaturaHabitoNormalizar(datos.miniatura) : null,
         registros: [],
         creadoEn: new Date().toISOString()
     };
@@ -1488,18 +1590,19 @@ function _renderHabitoCard(habito) {
     const frecLabel = _getFrecuenciaLabel(habito);
     const _habitoRecs = (habito.recordatorios && habito.recordatorios.length) ? habito.recordatorios : (habito.hora ? [habito.hora] : []);
     const recsBadges = _habitoRecs.map(r => `<span style="display:inline-flex;align-items:center;gap:2px;color:white;font-size:10px;font-weight:700;background:#1e3a5f;border:1.5px solid rgba(96,165,250,0.4);border-radius:6px;padding:2px 6px;white-space:nowrap;flex-shrink:0;">${r}</span>`).join('');
-    const catIcono = habito.categoria?.icono || 'repeat';
-    const catColor = habito.categoria?.color || '#10b981';
+    const _miniH = habito.miniatura || null;
+    const catIcono = _miniH?.icono || habito.categoria?.icono || 'repeat';
+    const catColor = _miniH?.color || habito.categoria?.color || '#10b981';
     const _allCats = (window.finanzasData?.categorias || []);
     const _catFull = habito.categoriaId ? _allCats.find(c => c.id === habito.categoriaId)
-        : _allCats.find(c => c.icon === catIcono && c.color === catColor);
-    const _catImgH = _catFull?.iconoImagen || habito.categoria?.iconoImagen || null;
-    const _catSvg = habito.categoria?.svgData || _catFull?.svgData || null;
+        : _allCats.find(c => c.icon === (habito.categoria?.icono || 'repeat') && c.color === (habito.categoria?.color || '#10b981'));
+    const _catImgH = _miniH ? (_miniH.iconoImagen || null) : (_catFull?.iconoImagen || habito.categoria?.iconoImagen || null);
+    const _catSvg = _miniH ? (_miniH.svgData || null) : (habito.categoria?.svgData || _catFull?.svgData || null);
     const catMiniatura = _catImgH
         ? `<img src="${_catImgH}" style="width:100%;height:100%;object-fit:cover;display:block;">`
         : (_catSvg?.vb && _catSvg?.svg
-            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvg) : _catSvg.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvg,17) : 17}" height="${window._catSvgAlto ? _catSvgAlto(_catSvg,17) : 17}" style="color:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};fill:${(_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvg.svg}</svg>`
-            : `<span class="material-symbols-rounded" style="color:white;font-size:17px;">${catIcono}</span>`);
+            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvg) : _catSvg.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvg,17) : 17}" height="${window._catSvgAlto ? _catSvgAlto(_catSvg,17) : 17}" style="color:${_miniH?.iconColor || (_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};fill:${_miniH?.iconColor || (_catFull && _catFull.iconColor) || habito.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvg.svg}</svg>`
+            : `<span class="material-symbols-rounded" style="color:${_miniH?.iconColor || 'white'};font-size:17px;">${catIcono}</span>`);
 
     const isVecesPeriodo = habito.frecuencia === 'veces_periodo';
     const goal = habito.vecesPeriodo || 1;
@@ -1557,7 +1660,7 @@ function _renderHabitoCard(habito) {
 
     return `<div class="card-input-group agenda-sortable-card" data-drag-id="${habito.id}" style="display:flex;flex-direction:column;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:12px;margin-bottom:0;transition:box-shadow 0.15s;cursor:grab;">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-            <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:34px;height:34px;border-radius:10px;background:${_catImgH ? 'transparent' : _catBgCss(_catFull || { color: catColor, bgGradient: habito.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
+            <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:34px;height:34px;border-radius:10px;background:${_catImgH ? 'transparent' : _catBgCss(_miniH || _catFull || { color: catColor, bgGradient: habito.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
                 ${catMiniatura}
             </div>
             <div style="flex:1;min-width:0;">
@@ -1680,19 +1783,19 @@ function abrirArchivadosHabitos() {
                 ${archivados.length === 0
             ? '<div style="text-align:center;color:#475569;font-size:13px;padding:40px 0;">No hay hábitos archivados</div>'
             : archivados.map(h => {
-                const color = h.categoria?.color || '#10b981';
-                const icono = h.categoria?.icono || 'repeat';
+                const color = h.miniatura?.color || h.categoria?.color || '#10b981';
+                const icono = h.miniatura?.icono || h.categoria?.icono || 'repeat';
                 const _allCatsA = (window.finanzasData?.categorias || []);
                 const _catFA = h.categoriaId ? _allCatsA.find(c => c.id === h.categoriaId) : null;
-                const _imgA = _catFA?.iconoImagen || h.categoria?.iconoImagen || null;
-                const _svgA = h.categoria?.svgData || _catFA?.svgData || null;
+                const _imgA = h.miniatura ? (h.miniatura.iconoImagen || null) : (_catFA?.iconoImagen || h.categoria?.iconoImagen || null);
+                const _svgA = h.miniatura ? (h.miniatura.svgData || null) : (h.categoria?.svgData || _catFA?.svgData || null);
                 const iconHtmlA = _imgA
                     ? `<img src="${_imgA}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">`
                     : (_svgA?.vb && _svgA?.svg
                         ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_svgA) : _svgA.vb}" width="${window._catSvgAncho ? _catSvgAncho(_svgA,18) : 18}" height="${window._catSvgAlto ? _catSvgAlto(_svgA,18) : 18}" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgA.svg}</svg>`
                         : `<span class="material-symbols-rounded" style="color:white;font-size:18px;">${icono}</span>`);
                 return `<div style="display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
-                            <div style="width:36px;height:36px;border-radius:10px;background:${_imgA ? 'transparent' : _catBgCss({ color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
+                            <div style="width:36px;height:36px;border-radius:10px;background:${_imgA ? 'transparent' : _catBgCss(h.miniatura || { color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
                                 ${iconHtmlA}
                             </div>
                             <div style="flex:1;min-width:0;">
@@ -1723,19 +1826,19 @@ function _desarchivarHabito(id) {
             const contenido = document.querySelector('#_modalArchivadosHabitos [style*="overflow-y"]');
             if (contenido) {
                 contenido.innerHTML = restantes.map(h => {
-                    const color = h.categoria?.color || '#10b981';
-                    const icono = h.categoria?.icono || 'repeat';
+                    const color = h.miniatura?.color || h.categoria?.color || '#10b981';
+                    const icono = h.miniatura?.icono || h.categoria?.icono || 'repeat';
                     const _allCatsR = (window.finanzasData?.categorias || []);
                     const _catFR = h.categoriaId ? _allCatsR.find(c => c.id === h.categoriaId) : null;
-                    const _imgR = _catFR?.iconoImagen || h.categoria?.iconoImagen || null;
-                    const _svgR = h.categoria?.svgData || _catFR?.svgData || null;
+                    const _imgR = h.miniatura ? (h.miniatura.iconoImagen || null) : (_catFR?.iconoImagen || h.categoria?.iconoImagen || null);
+                    const _svgR = h.miniatura ? (h.miniatura.svgData || null) : (h.categoria?.svgData || _catFR?.svgData || null);
                     const iconHtmlR = _imgR
                         ? `<img src="${_imgR}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">`
                         : (_svgR?.vb && _svgR?.svg
                             ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_svgR) : _svgR.vb}" width="${window._catSvgAncho ? _catSvgAncho(_svgR,18) : 18}" height="${window._catSvgAlto ? _catSvgAlto(_svgR,18) : 18}" style="fill:white;display:block;" xmlns="http://www.w3.org/2000/svg">${_svgR.svg}</svg>`
                             : `<span class="material-symbols-rounded" style="color:white;font-size:18px;">${icono}</span>`);
                     return `<div style="display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
-                        <div style="width:36px;height:36px;border-radius:10px;background:${_imgR ? 'transparent' : _catBgCss({ color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
+                        <div style="width:36px;height:36px;border-radius:10px;background:${_imgR ? 'transparent' : _catBgCss(h.miniatura || { color: color, bgGradient: h.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">
                             ${iconHtmlR}
                         </div>
                         <div style="flex:1;min-width:0;">
@@ -3159,18 +3262,20 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
     const completado = esRecordatorio ? false : (tipo === 'tarea' ? (estadoTarea === 'completada') : (registroHoy && registroHoy.completado === true));
     const fallido = tipo === 'habito' && registroHoy && registroHoy.completado === false && registroHoy.explicit === true;
 
-    const catIcono = item.categoria?.icono || (tipo === 'habito' ? 'repeat' : tipo === 'tareaRecurrente' ? 'event_repeat' : (esRecordatorio ? 'notifications_active' : 'task_alt'));
+    const _miniD = tipo === 'habito' ? (item.miniatura || null) : null;
+    const catIcono = _miniD?.icono || item.categoria?.icono || (tipo === 'habito' ? 'repeat' : tipo === 'tareaRecurrente' ? 'event_repeat' : (esRecordatorio ? 'notifications_active' : 'task_alt'));
     const catColor = item.categoria?.color || c;
     const _allCatsD = (window.finanzasData?.categorias || []);
     const _catFullD = esRecordatorio ? null : (item.categoriaId ? _allCatsD.find(c => c.id === item.categoriaId)
-        : _allCatsD.find(c => c.icon === catIcono && c.color === catColor));
-    const _catImgD = _catFullD?.iconoImagen || item.categoria?.iconoImagen || null;
-    const _catSvgD = item.categoria?.svgData || _catFullD?.svgData || null;
+        : _allCatsD.find(c => c.icon === (item.categoria?.icono || catIcono) && c.color === catColor));
+    const _catImgD = _miniD ? (_miniD.iconoImagen || null) : (_catFullD?.iconoImagen || item.categoria?.iconoImagen || null);
+    const _catSvgD = _miniD ? (_miniD.svgData || null) : (item.categoria?.svgData || _catFullD?.svgData || null);
+    const _thumbBgD = _catImgD ? 'transparent' : _catBgCss(_miniD || _catFullD || { color: catColor, bgGradient: item.categoria?.bgGradient });
     const catMiniaturaD = _catImgD
         ? `<img src="${_catImgD}" style="width:100%;height:100%;object-fit:${esRecordatorio ? 'contain' : 'cover'};display:block;background:transparent;">`
         : (_catSvgD?.vb && _catSvgD?.svg
-            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="${window._catSvgAlto ? _catSvgAlto(_catSvgD,21) : 21}" style="fill:${item.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
-            : `<span class="material-symbols-rounded" style="color:${item.categoria?.iconColor || 'white'};font-size:21px;pointer-events:none;">${catIcono}</span>`);
+            ? `<svg viewBox="${window._catSvgVb ? _catSvgVb(_catSvgD) : _catSvgD.vb}" width="${window._catSvgAncho ? _catSvgAncho(_catSvgD,21) : 21}" height="${window._catSvgAlto ? _catSvgAlto(_catSvgD,21) : 21}" style="fill:${_miniD?.iconColor || item.categoria?.iconColor || 'white'};display:block;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">${_catSvgD.svg}</svg>`
+            : `<span class="material-symbols-rounded" style="color:${_miniD?.iconColor || item.categoria?.iconColor || 'white'};font-size:21px;pointer-events:none;">${catIcono}</span>`);
 
     const itemDesc = (item.nota && String(item.nota).trim())
         ? String(item.nota).trim()
@@ -3243,7 +3348,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
             : '';
         return `<div class="card-input-group agenda-sortable-card" data-drag-id="${item.id}" data-drag-tipo="${tipo}" data-desc-any-width="${descAnyWidth}" id="${uid}" style="display:flex;flex-direction:column;background:rgba(15,23,42,0.5);border:1px solid rgba(71,85,105,0.2);border-radius:14px;padding:13px 16px;margin-bottom:8px;transition:all 0.15s;cursor:grab;" oncontextmenu="_diarioLongPress('${uid}',event)" onclick="_diarioToggleDescCard(event,'${uid}')" ontouchend="_diarioToggleDescCard(event,'${uid}')">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:42px;height:42px;border-radius:12px;background:${_catImgD ? 'transparent' : _catBgCss(_catFullD || { color: catColor, bgGradient: item.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
+                <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:42px;height:42px;border-radius:12px;background:${_thumbBgD};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
                     ${catMiniaturaD}
                 </div>
                 <span style="flex:1;min-width:0;color:${completado ? '#475569' : '#f1f5f9'};font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:${completado ? 'line-through' : 'none'};">${item.nombre}</span>
@@ -3263,7 +3368,7 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
 
     return `<div class="card-input-group agenda-sortable-card" data-drag-id="${item.id}" data-drag-tipo="${tipo}" data-desc-any-width="${descAnyWidth}" id="${uid}" style="display:flex;flex-direction:column;background:rgba(15,23,42,0.5);border:1px solid rgba(71,85,105,0.2);border-radius:14px;padding:13px 16px;margin-bottom:8px;transition:all 0.15s;cursor:grab;" oncontextmenu="_diarioLongPress('${uid}',event)" onclick="_diarioToggleDescCard(event,'${uid}')" ontouchend="_diarioToggleDescCard(event,'${uid}')">
         <div style="display:flex;align-items:center;gap:12px;">
-            <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:42px;height:42px;border-radius:12px;background:${_catImgD ? 'transparent' : _catBgCss(_catFullD || { color: catColor, bgGradient: item.categoria?.bgGradient })};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
+            <div class="agenda-drag-thumb" data-drag-handle data-drag-handle-mobile style="width:42px;height:42px;border-radius:12px;background:${_thumbBgD};display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;">
                 ${catMiniaturaD}
             </div>
             <div class="diario-item-desktop" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:0;justify-content:center;">
@@ -3661,13 +3766,14 @@ function abrirEstadisticasHabito(id) {
     window._estHabitoCalMes = new Date().getMonth();
     window._estHabitoCalAnio = new Date().getFullYear();
     window._estHabitoGraficoVista = 'mes';
-    const color = habito.categoria?.color || '#10b981';
-    const icono = habito.categoria?.icono || 'repeat';
+    const _miniEst = habito.miniatura || null;
+    const color = _miniEst?.color || habito.categoria?.color || '#10b981';
+    const icono = _miniEst?.icono || habito.categoria?.icono || 'repeat';
     const _allCatsEst = (window.finanzasData?.categorias || []);
     const _catFullEst = habito.categoriaId ? _allCatsEst.find(c => c.id === habito.categoriaId)
-        : _allCatsEst.find(c => c.icon === icono && c.color === color);
-    const _catSvgEst = habito.categoria?.svgData || _catFullEst?.svgData || null;
-    const _catImgEst = _catFullEst?.iconoImagen || habito.categoria?.iconoImagen || null;
+        : _allCatsEst.find(c => c.icon === (habito.categoria?.icono || 'repeat') && c.color === (habito.categoria?.color || '#10b981'));
+    const _catSvgEst = _miniEst ? (_miniEst.svgData || null) : (habito.categoria?.svgData || _catFullEst?.svgData || null);
+    const _catImgEst = _miniEst ? (_miniEst.iconoImagen || null) : (_catFullEst?.iconoImagen || habito.categoria?.iconoImagen || null);
     const iconoBg = document.getElementById('estHabitoIconoBg');
     const iconoEl = document.getElementById('estHabitoIcono');
 
@@ -3688,7 +3794,7 @@ function abrirEstadisticasHabito(id) {
         imgEl.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;';
         iconoBg.appendChild(imgEl);
     } else if (_catSvgEst?.vb && _catSvgEst?.svg) {
-        iconoBg.style.background = _catBgCss(_catFullEst || { color: color, bgGradient: habito.categoria?.bgGradient });
+        iconoBg.style.background = _catBgCss(_miniEst || _catFullEst || { color: color, bgGradient: habito.categoria?.bgGradient });
         iconoBg.style.border = `1.5px solid ${color}`;
         iconoBg.style.overflow = 'visible';
         iconoEl.style.display = 'none';
@@ -3696,15 +3802,16 @@ function abrirEstadisticasHabito(id) {
         svgEl.setAttribute('viewBox', window._catSvgVb ? _catSvgVb(_catSvgEst) : _catSvgEst.vb);
         svgEl.setAttribute('width', window._catSvgAncho ? _catSvgAncho(_catSvgEst,20) : '20');
         svgEl.setAttribute('height', window._catSvgAlto ? _catSvgAlto(_catSvgEst,20) : '20');
-        svgEl.style.cssText = 'color:' + ((_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';fill:' + ((_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';display:block;flex-shrink:0;';
+        svgEl.style.cssText = 'color:' + ((_miniEst && _miniEst.iconColor) || (_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';fill:' + ((_miniEst && _miniEst.iconColor) || (_catFullEst && _catFullEst.iconColor) || habito.categoria?.iconColor || 'white') + ';display:block;flex-shrink:0;';
         svgEl.classList.add('__svg_icon_est');
         svgEl.innerHTML = _catSvgEst.svg;
         iconoBg.appendChild(svgEl);
     } else {
-        iconoBg.style.background = _catBgCss(_catFullEst || { color: color, bgGradient: habito.categoria?.bgGradient });
+        iconoBg.style.background = _catBgCss(_miniEst || _catFullEst || { color: color, bgGradient: habito.categoria?.bgGradient });
         iconoBg.style.border = `1.5px solid ${color}`;
         iconoBg.style.overflow = 'visible';
         iconoEl.style.display = '';
+        iconoEl.style.color = (_miniEst && _miniEst.iconColor) || 'white';
         iconoEl.textContent = icono;
     }
     document.getElementById('estHabitoNombre').textContent = habito.nombre;
