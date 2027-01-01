@@ -4602,6 +4602,8 @@
         const delPanel = document.getElementById('eop-confirm-delete');
         if (delPanel) delPanel.style.display = 'none';
         actualizarFechaDisplay();
+        const _btnFuturo = document.getElementById('eop-btn-futuro');
+        if (_btnFuturo) _btnFuturo.style.display = op.fromScheduled ? 'flex' : 'none';
         setEopTipo(op.type, false);
         actualizarDisplayCuentas();
         cerrarEopPanel();
@@ -5191,6 +5193,43 @@
             candidata.adjustDiff = _signo * Math.abs(Number(candidata.amount) || 0);
         }
         _sellarNombresOp(candidata);
+        // Enviar a futuro un programado ya ejecutado (David, 2027-01-01):
+        // si la nueva fecha aún no ha llegado a su ejecución de las 07:00,
+        // se revierte el importe de la cuenta, la operación desaparece y
+        // vuelve a programados con el mismo id, sin duplicar. Se ejecutará
+        // una sola vez a las 07:00 de la nueva fecha.
+        const _fechaNuevaIso = fechaStr ? fechaStr.slice(0, 10) : '';
+        const _instanteNuevo = _fechaNuevaIso ? new Date(_fechaNuevaIso + 'T07:00:00') : null;
+        if (anterior.fromScheduled && _instanteNuevo && !isNaN(_instanteNuevo.getTime())
+                && _instanteNuevo.getTime() > Date.now()
+                && (candidata.type === 'EXPENSE' || candidata.type === 'INCOME')) {
+            _aplicarEfectosOperacion(anterior, -1);
+            window.finanzasData.operaciones = window.finanzasData.operaciones.filter(o => o.id !== anterior.id);
+            if (!Array.isArray(window.finanzasData.programados)) window.finanzasData.programados = [];
+            if (!window.finanzasData.programados.some(x => x.id === anterior.fromScheduled)) {
+                const _progFuturo = {
+                    id: anterior.fromScheduled,
+                    type: candidata.type,
+                    accountId: candidata.accountId,
+                    categoryId: candidata.categoryId || null,
+                    note: candidata.note || '',
+                    comment: candidata.comment || '',
+                    amount: candidata.amount,
+                    scheduledDate: _fechaNuevaIso,
+                    createdAt: new Date().toISOString()
+                };
+                if (candidata.accountName) { _progFuturo.accountName = candidata.accountName; _progFuturo.fromAccountName = candidata.accountName; }
+                if (candidata.subtag) _progFuturo.subtag = candidata.subtag;
+                window.finanzasData.programados.push(_progFuturo);
+            }
+            guardarFinanzasData();
+            guardarDatos && guardarDatos();
+            cerrarModalEditarOp();
+            renderHistorialOperaciones();
+            renderEstadisticas();
+            typeof _mostrarToast === 'function' && _mostrarToast('schedule_send', '#94a3b8', 'Enviado a futuro como programado');
+            return;
+        }
         const _libreAntesEdit = window._huchasEstadoLibre ? window._huchasEstadoLibre([anterior.accountId, candidata.accountId]) : null;
         _aplicarDeltaEdicionOp(anterior, candidata);
         Object.keys(op).forEach(function (k) { if (!(k in candidata)) delete op[k]; });
