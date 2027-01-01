@@ -463,11 +463,11 @@ var _PASTILLAS_LABORAL = {
 };
 function _htmlIconoPastillaLaboral(key, mini) {
     var cfg = _PASTILLAS_LABORAL[key];
-    if (mini && (mini.iconoImagen || mini.imagen)) return '<img src="'+(mini.iconoImagen||mini.imagen)+'" style="width:36px;height:36px;object-fit:contain;display:block;">';
-    if (mini && mini.svgData && typeof _catIconHTML === 'function') return _catIconHTML({icon:mini.icono||mini.icon||cfg.icono,color:mini.color||cfg.color,iconColor:mini.iconColor||cfg.color,svgData:mini.svgData},30);
+    if (mini && (mini.iconoImagen || mini.imagen)) return '<img src="'+(mini.iconoImagen||mini.imagen)+'" style="width:28px;height:28px;object-fit:contain;display:block;">';
+    if (mini && mini.svgData && typeof _catIconHTML === 'function') return _catIconHTML({icon:mini.icono||mini.icon||cfg.icono,color:mini.color||cfg.color,iconColor:mini.iconColor||cfg.color,svgData:mini.svgData},24);
     var icono = (mini && (mini.icono||mini.icon)) || cfg.icono;
     var color = (mini && (mini.iconColor||mini.color)) || cfg.color;
-    return '<span class="material-symbols-rounded" style="color:'+color+';font-size:30px;font-variation-settings:\'FILL\' 1,\'wght\' 500,\'GRAD\' 0,\'opsz\' 24;">'+icono+'</span>';
+    return '<span class="material-symbols-rounded" style="color:'+color+';font-size:24px;font-variation-settings:\'FILL\' 1,\'wght\' 500,\'GRAD\' 0,\'opsz\' 24;">'+icono+'</span>';
 }
 function _renderPastillasLaboral() {
     var ext = (window._horarioLaboral && window._horarioLaboral._extra) || {};
