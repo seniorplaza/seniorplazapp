@@ -306,8 +306,9 @@
             (modo === 'todas' ? '<button type="button" data-cartera-asa="' + it.id + '" title="Arrastra para ordenar" aria-label="Arrastra para ordenar esta tarjeta" onpointerdown="iniciarReordenCartera(event,\'' + it.id + '\')" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;cursor:grab;touch-action:none;display:flex;padding:7px 3px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:18px;">drag_indicator</span></button>' : '') + logoBancoHTML(it) +
             '<div style="flex:1;"></div>' + marcaSVG(it) +
             (it.tipo === 'debito' ? '<span class="material-symbols-rounded" style="font-size:22px;color:rgba(255,255,255,0.8);flex-shrink:0;">contactless</span>' : '') +
-            (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '64px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
+            (frente ? '<div data-cartera-acciones="' + it.id + '" style="display:flex;align-items:center;gap:2px;overflow:hidden;max-width:' + (_accionesId === it.id ? '96px' : '0px') + ';opacity:' + (_accionesId === it.id ? '1' : '0') + ';transform:translateX(' + (_accionesId === it.id ? '0' : '12px') + ');transition:max-width .35s ease,opacity .3s ease,transform .35s ease;flex-shrink:0;">' +
             '<button onclick="abrirModalCartera(\'' + it.id + '\')" title="Editar" aria-label="Editar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">edit</span></button>' +
+            '<button onclick="archivarCartera(\'' + it.id + '\')" title="Archivar" aria-label="Archivar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">archive</span></button>' +
             '<button onclick="borrarCartera(\'' + it.id + '\')" title="Borrar" aria-label="Borrar" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.85);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:19px;">delete</span></button></div>' +
             '<button onclick="toggleAccionesCartera(\'' + it.id + '\',this)" title="' + (_accionesId === it.id ? 'Cerrar' : 'Más acciones') + '" aria-label="' + (_accionesId === it.id ? 'Cerrar acciones' : 'Mostrar acciones') + '" aria-expanded="' + (_accionesId === it.id ? 'true' : 'false') + '" style="background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.9);display:flex;padding:4px;flex-shrink:0;"><span class="material-symbols-rounded" style="font-size:21px;">' + (_accionesId === it.id ? 'close' : 'more_vert') + '</span></button>' : '') +
             '</div>' +
@@ -332,7 +333,7 @@
         if (!abrir) { listaEl.style.display = 'none'; return; }
         var archivadas = lista().filter(function (it) { return it && it.archivada; });
         listaEl.innerHTML = archivadas.length
-            ? archivadas.map(function (it) { return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:16px;padding:14px 16px;color:#cbd5e1;font-size:14px;font-weight:700;margin-bottom:10px;">' + esc(it.nombre || it.titulo || tipo(it).sub) + '</div>'; }).join('')
+            ? archivadas.map(function (it) { return '<div style="display:flex;align-items:center;gap:12px;background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:16px;padding:14px 16px;color:#cbd5e1;font-size:14px;font-weight:700;margin-bottom:10px;"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.nombre || it.titulo || tipo(it).sub) + '</span><button type="button" onclick="desarchivarCartera(\'' + it.id + '\')" style="flex-shrink:0;background:transparent;border:1px solid rgba(167,139,250,0.55);border-radius:999px;color:#c4b5fd;font-size:12px;font-weight:800;padding:7px 12px;cursor:pointer;">Desarchivar</button></div>'; }).join('')
             : '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:16px;padding:14px 16px;color:#94a3b8;font-size:14px;font-weight:700;">Sin tarjetas archivadas</div>';
         listaEl.style.display = 'block';
     };
@@ -368,9 +369,10 @@
             ? mascaraVertical()
             : modo === 'todas' ? 'none'
             : 'linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)';
-        var items = lista();
+        var todas = lista();
+        var items = todas.filter(function (it) { return it && !it.archivada; });
         var _badgeArch = document.getElementById('cartera-archivadas-badge');
-        if (_badgeArch) { var _nArch = items.filter(function (it) { return it && it.archivada; }).length; _badgeArch.textContent = _nArch; _badgeArch.style.display = _nArch ? '' : 'none'; }
+        if (_badgeArch) { var _nArch = todas.filter(function (it) { return it && it.archivada; }).length; _badgeArch.textContent = _nArch; _badgeArch.style.display = _nArch ? '' : 'none'; }
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
         if (!items.length) {
@@ -460,7 +462,7 @@
         _accionesId = abrir ? id : null;
         var caja = document.querySelector('[data-cartera-acciones="' + id + '"]');
         if (caja) {
-            caja.style.maxWidth = abrir ? '64px' : '0px';
+            caja.style.maxWidth = abrir ? '96px' : '0px';
             caja.style.opacity = abrir ? '1' : '0';
             caja.style.transform = abrir ? 'translateX(0)' : 'translateX(12px)';
         }
@@ -492,6 +494,22 @@
         window.agendaData.carteraOrdenEn = Date.now();
         _pos = Math.max(0, Math.min(_pos, window.agendaData.cartera.length - 1));
         _revelado = false; guardar(); window.renderCartera();
+    };
+
+    window.archivarCartera = function (id) {
+        var it = lista().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        it.archivada = true; it.updatedAt = Date.now();
+        _accionesId = null; _revelado = false;
+        guardar(); window.renderCartera();
+    };
+    window.desarchivarCartera = function (id) {
+        var it = lista().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        it.archivada = false; it.updatedAt = Date.now();
+        guardar(); window.renderCartera();
+        var listaEl = document.getElementById('cartera-archivadas-lista');
+        if (listaEl && listaEl.style.display !== 'none') { listaEl.style.display = 'none'; window.toggleArchivadasCartera(); }
     };
 
     window.pulsarFotoCartera = function (e, id) {
