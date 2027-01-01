@@ -323,6 +323,18 @@
             '<span class="material-symbols-rounded" style="font-size:16px;">' + (_revelado ? 'visibility_off' : 'visibility') + '</span>' + (_revelado ? 'Ocultar datos' : t.mostrar) + '</button>' : '') + '</div>' : '') +
             '</div>';
     }
+
+    window.toggleArchivadasCartera = function () {
+        var listaEl = document.getElementById('cartera-archivadas-lista');
+        if (!listaEl) return;
+        var abrir = listaEl.style.display === 'none' || !listaEl.style.display;
+        if (!abrir) { listaEl.style.display = 'none'; return; }
+        var archivadas = lista().filter(function (it) { return it && it.archivada; });
+        listaEl.innerHTML = archivadas.length
+            ? archivadas.map(function (it) { return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:16px;padding:14px 16px;color:#cbd5e1;font-size:14px;font-weight:700;margin-bottom:10px;">' + esc(it.nombre || it.titulo || tipo(it).sub) + '</div>'; }).join('')
+            : '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(167,139,250,0.3);border-radius:16px;padding:14px 16px;color:#94a3b8;font-size:14px;font-weight:700;">Sin tarjetas archivadas</div>';
+        listaEl.style.display = 'block';
+    };
     window.renderCartera = function () {
         if (!window._sesionConfirmada) return;
         var pila = document.getElementById('cartera-pila');
@@ -356,6 +368,8 @@
             : modo === 'todas' ? 'none'
             : 'linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)';
         var items = lista();
+        var _badgeArch = document.getElementById('cartera-archivadas-badge');
+        if (_badgeArch) { var _nArch = items.filter(function (it) { return it && it.archivada; }).length; _badgeArch.textContent = _nArch; _badgeArch.style.display = _nArch ? '' : 'none'; }
         items.forEach(detectarBanco);
         _pos = Math.max(0, Math.min(Math.max(0, items.length - 1), _pos));
         if (!items.length) {
