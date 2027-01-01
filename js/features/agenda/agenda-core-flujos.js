@@ -180,7 +180,7 @@ function _agendaFormatDuracionSegundos(totalSegundos) {
 // con fontSize forzando layout en pleno gesto), el trabajo por evento
 // de scroll se coalesce a un rAF, y las ruedas se reutilizan entre
 // aperturas del modal en vez de reconstruir 432 nodos cada vez.
-function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
+function _crearRuedasTimer(contenedor, segundosIniciales, onChange, opciones) {
     if (!contenedor) return null;
     if (contenedor._ruedasTimer) {
         contenedor._ruedasTimer._setOnChange(onChange);
@@ -196,6 +196,7 @@ function _crearRuedasTimer(contenedor, segundosIniciales, onChange) {
         { clave: 'm', max: 59, etiqueta: 'min' },
         { clave: 's', max: 59, etiqueta: 'seg' }
     ];
+    if (opciones && opciones.sinSegundos) columnas = columnas.slice(0, 2);
     var valores = { h: 0, m: 0, s: 0 };
     var pintados = { h: -1, m: -1, s: -1 };
     var ruedas = {};
@@ -1486,7 +1487,7 @@ function _renderHabitoCard(habito) {
     const pct = _calcPorcentajeHabito(habito);
     const frecLabel = _getFrecuenciaLabel(habito);
     const _habitoRecs = (habito.recordatorios && habito.recordatorios.length) ? habito.recordatorios : (habito.hora ? [habito.hora] : []);
-    const recsBadges = _habitoRecs.map(r => `<span style="display:inline-flex;align-items:center;gap:2px;color:white;font-size:10px;font-weight:700;background:#1e3a5f;border:1.5px solid rgba(96,165,250,0.4);border-radius:6px;padding:2px 6px;white-space:nowrap;flex-shrink:0;margin-right:4px;">${r}</span>`).join('');
+    const recsBadges = _habitoRecs.map(r => `<span style="display:inline-flex;align-items:center;gap:2px;color:white;font-size:10px;font-weight:700;background:#1e3a5f;border:1.5px solid rgba(96,165,250,0.4);border-radius:6px;padding:2px 6px;white-space:nowrap;flex-shrink:0;">${r}</span>`).join('');
     const catIcono = habito.categoria?.icono || 'repeat';
     const catColor = habito.categoria?.color || '#10b981';
     const _allCats = (window.finanzasData?.categorias || []);
@@ -1565,10 +1566,11 @@ function _renderHabitoCard(habito) {
             </div>
         </div>
         <div style="display:flex;justify-content:center;gap:22px;margin-bottom:10px;">${diasHTML}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;">
-            <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
                 <div style="display:flex;align-items:center;gap:3px;">
-                    <span class="material-symbols-rounded" style="color:#f59e0b;font-size:14px;">link</span>
+                    <span class="material-symbols-rounded" style="color:#f97316;font-size:14px;">local_fire_department</span>
                     <span style="color:#94a3b8;font-size:11px;font-weight:700;">${racha}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:3px;">
@@ -1576,8 +1578,7 @@ function _renderHabitoCard(habito) {
                     <span style="color:#94a3b8;font-size:11px;font-weight:700;">${pct}%</span>
                 </div>
             </div>
-            <div style="display:flex;align-items:center;gap:2px;">
-                ${recsBadges}<span style="flex-shrink:0;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);margin-right:4px;">${frecLabel}</span>
+            <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
                 <button onclick="abrirCalendarioHistorico('${habito.id}')" style="background:none;border:none;color:rgba(255,255,255,0.5);cursor:pointer;padding:3px;display:flex;align-items:center;" title="Histórico">
                     <span class="material-symbols-rounded" style="font-size:16px;">calendar_month</span>
                 </button>
@@ -1588,6 +1589,10 @@ function _renderHabitoCard(habito) {
                     <span class="material-symbols-rounded" style="font-size:16px;">more_vert</span>
                 </button>
             </div>
+          </div>
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px 4px;min-width:0;">
+                ${recsBadges}<span style="flex-shrink:0;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);">${frecLabel}</span>
+          </div>
         </div>
     </div>`;
 }
@@ -3793,7 +3798,7 @@ function _renderEstadisticasContenido(habito) {
         <!-- Racha -->
         <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:16px;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:16px;">
-                <span class="material-symbols-rounded" style="color:#f59e0b;font-size:16px;">link</span>
+                <span class="material-symbols-rounded" style="color:#f97316;font-size:16px;">local_fire_department</span>
                 <span style="color:#94a3b8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Racha</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -3892,7 +3897,7 @@ function _renderEstadisticasContenido(habito) {
     <!-- Racha -->
     <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:10px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-            <span class="material-symbols-rounded" style="color:#f59e0b;font-size:16px;">link</span>
+            <span class="material-symbols-rounded" style="color:#f97316;font-size:16px;">local_fire_department</span>
             <span style="color:#94a3b8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Racha</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -4200,29 +4205,7 @@ function abrirTimePickerRecordatorio() {
             <div style="text-align:center;margin-bottom:24px;">
                 <div id="tpDisplay" style="font-size:64px;font-weight:900;color:white;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums;"></div>
             </div>
-            <div style="display:flex;gap:0;justify-content:center;align-items:center;padding:0 20px;margin-bottom:24px;">
-                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;">
-                    <div style="color:#475569;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Hora</div>
-                    <button onclick="tpAjustar('h',1)" style="width:44px;height:44px;border-radius:12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                        <span class="material-symbols-rounded" style="font-size:22px;">expand_less</span>
-                    </button>
-                    <div id="tpHora" style="font-size:32px;font-weight:900;color:white;width:70px;text-align:center;padding:8px 0;font-variant-numeric:tabular-nums;"></div>
-                    <button onclick="tpAjustar('h',-1)" style="width:44px;height:44px;border-radius:12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                        <span class="material-symbols-rounded" style="font-size:22px;">expand_more</span>
-                    </button>
-                </div>
-                <div style="font-size:42px;font-weight:900;color:rgba(255,255,255,0.2);padding:24px 8px 0;line-height:1;align-self:center;">:</div>
-                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;">
-                    <div style="color:#475569;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Min</div>
-                    <button onclick="tpAjustar('m',1)" style="width:44px;height:44px;border-radius:12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                        <span class="material-symbols-rounded" style="font-size:22px;">expand_less</span>
-                    </button>
-                    <div id="tpMin" style="font-size:32px;font-weight:900;color:white;width:70px;text-align:center;padding:8px 0;font-variant-numeric:tabular-nums;"></div>
-                    <button onclick="tpAjustar('m',-1)" style="width:44px;height:44px;border-radius:12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#60a5fa;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                        <span class="material-symbols-rounded" style="font-size:22px;">expand_more</span>
-                    </button>
-                </div>
-            </div>
+            <div id="tpRuedas" style="padding:0 20px;margin-bottom:24px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px;margin-bottom:20px;">
                 <button onclick="tpSetHora('08:00')" style="display:flex;flex-direction:column;align-items:center;padding:8px 12px;border-radius:14px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);color:#94a3b8;cursor:pointer;gap:2px;">
                     <span style="font-size:11px;font-weight:800;color:#cbd5e1;">Mañana</span>
@@ -4252,16 +4235,23 @@ function abrirTimePickerRecordatorio() {
         el.addEventListener('click', e => { if (e.target === el) el.style.display = 'none'; });
     }
     if (!window._tpModo) window._tp = { h, m };
-    tpRefresh();
     document.getElementById('modalTimePicker').style.display = 'flex';
+    var _contRuedas = document.getElementById('tpRuedas');
+    if (_contRuedas && typeof _crearRuedasTimer === 'function') {
+        window._tpRuedas = _crearRuedasTimer(_contRuedas, window._tp.h * 3600 + window._tp.m * 60, function (seg) {
+            window._tp = { h: Math.floor(seg / 3600) % 24, m: Math.floor((seg % 3600) / 60) };
+            tpRefresh(true);
+        }, { sinSegundos: true });
+        window._tpRuedas.setSegundos(window._tp.h * 3600 + window._tp.m * 60, false);
+    }
+    tpRefresh(true);
 }
 
-function tpRefresh() {
+function tpRefresh(desdeRueda) {
     const { h, m } = window._tp;
     const hh = String(h).padStart(2, '0'), mm = String(m).padStart(2, '0');
-    document.getElementById('tpHora').textContent = hh;
-    document.getElementById('tpMin').textContent = mm;
     document.getElementById('tpDisplay').textContent = `${hh}:${mm}`;
+    if (!desdeRueda && window._tpRuedas) window._tpRuedas.setSegundos(h * 3600 + m * 60, true);
 }
 
 function tpAjustar(tipo, delta) {
@@ -4277,6 +4267,7 @@ function tpSetHora(val) {
 }
 
 function tpConfirmar() {
+    if (window._tpRuedas) { var _seg = window._tpRuedas.getSegundos(); window._tp = { h: Math.floor(_seg / 3600) % 24, m: Math.floor((_seg % 3600) / 60) }; }
     const hh = String(window._tp.h).padStart(2, '0');
     const mm = String(window._tp.m).padStart(2, '0');
     const hora = `${hh}:${mm}`;
