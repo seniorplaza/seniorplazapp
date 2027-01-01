@@ -252,38 +252,79 @@ function eliminarNotaLaboral() {
 }
 
 var _bocadilloTimer = null;
+var _bocadilloIgnorarClickHasta = 0;
 window.ocultarBocadillo = function() {
+    if (Date.now() < _bocadilloIgnorarClickHasta) return;
     var b = document.getElementById('bocadilloNotaLaboral');
-    if (!b || b.style.opacity === '0') return;
-    b.style.transition = 'opacity 0.2s ease, margin-top 0.2s ease';
+    if (!b || b.style.display === 'none' || b.style.opacity === '0') return;
+    if (_bocadilloTimer) clearTimeout(_bocadilloTimer);
+    b.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
     b.style.opacity = '0';
-    b.style.marginTop = '20px';
-    setTimeout(function() { b.style.display = 'none'; }, 200);
+    b.style.transform = 'translate(-50%, calc(-50% + 20px))';
+    setTimeout(function() {
+        b.style.display = 'none';
+        b.style.transform = 'translate(-50%, -50%)';
+    }, 200);
 };
 
-var _bStartX = 0, _bStartY = 0;
+var _bStartX = 0, _bStartY = 0, _bDx = 0, _bDy = 0;
 window.bocadilloTouchStart = function(e) {
-    if(e.touches) {
-        _bStartX = e.touches[0].clientX;
-        _bStartY = e.touches[0].clientY;
-    }
+    if (!e.touches || !e.touches[0]) return;
+    _bStartX = e.touches[0].clientX;
+    _bStartY = e.touches[0].clientY;
+    _bDx = 0; _bDy = 0;
+    var b = document.getElementById('bocadilloNotaLaboral');
+    if (b) b.style.transition = 'none';
+    if (_bocadilloTimer) clearTimeout(_bocadilloTimer);
 };
-window.bocadilloTouchMove = function(e) { /* Sin gesto de deslizar para cerrar */ };
+window.bocadilloTouchMove = function(e) {
+    if (!e.touches || !e.touches[0]) return;
+    _bDx = e.touches[0].clientX - _bStartX;
+    _bDy = e.touches[0].clientY - _bStartY;
+    if (Math.max(Math.abs(_bDx), Math.abs(_bDy)) < 8) return;
+    if (e.cancelable) e.preventDefault();
+    var b = document.getElementById('bocadilloNotaLaboral');
+    if (!b) return;
+    b.style.transform = 'translate(calc(-50% + ' + _bDx + 'px), calc(-50% + ' + _bDy + 'px))';
+    b.style.opacity = String(Math.max(0.25, 1 - Math.max(Math.abs(_bDx), Math.abs(_bDy)) / 220));
+};
+window.bocadilloTouchEnd = function() {
+    var b = document.getElementById('bocadilloNotaLaboral');
+    if (!b) return;
+    var distancia = Math.max(Math.abs(_bDx), Math.abs(_bDy));
+    if (distancia > 10) _bocadilloIgnorarClickHasta = Date.now() + 450;
+    b.style.transition = 'opacity 0.22s ease, transform 0.22s ease';
+    if (distancia >= 70) {
+        var salidaX = Math.abs(_bDx) >= Math.abs(_bDy) ? (_bDx < 0 ? -420 : 420) : _bDx;
+        var salidaY = Math.abs(_bDy) > Math.abs(_bDx) ? (_bDy < 0 ? -420 : 420) : _bDy;
+        b.style.transform = 'translate(calc(-50% + ' + salidaX + 'px), calc(-50% + ' + salidaY + 'px))';
+        b.style.opacity = '0';
+        setTimeout(function() {
+            b.style.display = 'none';
+            b.style.transform = 'translate(-50%, -50%)';
+        }, 220);
+    } else {
+        b.style.transform = 'translate(-50%, -50%)';
+        b.style.opacity = '1';
+        if (_bocadilloTimer) clearTimeout(_bocadilloTimer);
+        _bocadilloTimer = setTimeout(function() { window.ocultarBocadillo(); }, 3500);
+    }
+    _bDx = 0; _bDy = 0;
+};
 
 function mostrarBocadilloNota(dateKey, nota) {
     var b = document.getElementById('bocadilloNotaLaboral');
     var tb = document.getElementById('textoBocadilloLaboral');
     if (tb) tb.textContent = nota;
     if (b) {
+        _bocadilloIgnorarClickHasta = 0;
         b.style.display = 'block';
-        b.style.marginTop = '0px';
-        setTimeout(function(){
-            b.style.opacity = '1';
-        }, 10);
+        b.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        b.style.transform = 'translate(-50%, -50%)';
+        b.style.opacity = '0';
+        setTimeout(function(){ b.style.opacity = '1'; }, 10);
         if (_bocadilloTimer) clearTimeout(_bocadilloTimer);
-        _bocadilloTimer = setTimeout(function() {
-            window.ocultarBocadillo();
-        }, 3500);
+        _bocadilloTimer = setTimeout(function() { window.ocultarBocadillo(); }, 3500);
     }
 }
 

@@ -8332,11 +8332,11 @@
     </div>
 
     <!-- BOCADILLO NOTA LABORAL -->
-    <div id="bocadilloNotaLaboral" onclick="ocultarBocadillo()" ontouchstart="bocadilloTouchStart(event)" ontouchmove="bocadilloTouchMove(event)" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%, -50%);background:rgba(30,41,59,0.95);border:1px solid rgba(59,130,246,0.3);border-radius:20px;padding:20px 24px;z-index:10051;max-width:300px;width:80%;box-shadow:0 16px 48px rgba(0,0,0,0.7);text-align:center;backdrop-filter:blur(12px);cursor:pointer;transition:opacity 0.3s ease, margin-top 0.3s ease;">
+    <div id="bocadilloNotaLaboral" onclick="ocultarBocadillo()" ontouchstart="bocadilloTouchStart(event)" ontouchmove="bocadilloTouchMove(event)" ontouchend="bocadilloTouchEnd()" ontouchcancel="bocadilloTouchEnd()" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%, -50%);background:rgba(30,41,59,0.95);border:1px solid rgba(59,130,246,0.3);border-radius:20px;padding:20px 24px;z-index:10051;max-width:300px;width:80%;box-shadow:0 16px 48px rgba(0,0,0,0.7);text-align:center;backdrop-filter:blur(12px);cursor:pointer;touch-action:none;transition:opacity 0.3s ease, transform 0.3s ease;">
         <div style="color:#dbf4ff;font-size:15px;font-weight:600;line-height:1.5;white-space:pre-wrap;word-break:break-word;" id="textoBocadilloLaboral"></div>
     </div>
 
-    <script defer src="js/features/horario/horario-laboral.js?v=20270101-calendario-etiquetas-izquierda2"></script>
+    <script defer src="js/features/horario/horario-laboral.js?v=20270101-calendario-bocadillo-deslizar1"></script>
 
     <!-- MODAL SOCKETS TUYA -->
     <div id="modalSockets" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10060;align-items:center;justify-content:center;">
