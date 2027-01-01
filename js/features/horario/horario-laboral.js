@@ -441,6 +441,7 @@ function _renderCalendarioLaboral() {
         + '</div>'
     + '</div>';
 
+    var _diasMesEl = document.getElementById('calLaboralDiasMes'); if (_diasMesEl) _diasMesEl.textContent = diasMes;
     document.getElementById('calLaboralContenido').innerHTML = html;
 }
 

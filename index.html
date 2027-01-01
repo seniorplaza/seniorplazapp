@@ -8202,54 +8202,71 @@
                     </button>
                 </div>
             </div>
+            <div style="padding:16px 20px 0;flex:none;">
+                <div class="section-header-box" style="background:rgba(59,130,246,0.07);border:2px solid rgba(59,130,246,0.25);margin-bottom:0;">
+                    <div class="flex flex-row items-center gap-3">
+                        <div class="flex items-center justify-center shrink-0 rounded-xl" style="width:48px;height:48px;background:rgba(15,23,42,0.5);">
+                            <span class="material-symbols-rounded" style="font-size:24px;color:#60a5fa;">calendar_month</span>
+                        </div>
+                        <div class="flex flex-col justify-center shrink-0">
+                            <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Calendario</h2>
+                            <p class="text-xs sm:text-sm mt-1 whitespace-nowrap" style="color:#60a5fa;">Turnos y vacaciones</p>
+                        </div>
+                        <div class="flex-1"></div>
+                        <div class="total-box-animated" style="width:48px;height:48px;min-width:48px;aspect-ratio:1/1;box-sizing:border-box;padding:0;flex:0 0 48px;align-self:center;display:flex;align-items:center;justify-content:center;border:2px solid rgba(59,130,246,0.45);border-radius:14px;background:rgba(15,23,42,0.5);">
+                            <span id="calLaboralDiasMes" style="display:flex;align-items:center;justify-content:center;text-align:center;line-height:1;margin:0;color:#60a5fa;font-size:17px;font-weight:900;">31</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div id="calLaboralContenido" style="overflow-y:auto;overflow-x:hidden;padding:16px 20px 4px;flex:none;max-height:55vh;"></div>
             
-            <div style="padding:12px 20px 16px; display:flex; flex-direction:column; gap:6px; border-top:1px solid rgba(255,255,255,0.07); flex:none;">
+            <div style="padding:12px 20px 16px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; border-top:1px solid rgba(255,255,255,0.07); flex:none;">
                 
                 <!-- Vacaciones -->
-                <div style="background:rgba(234,179,8,0.06); border:1px solid rgba(234,179,8,0.2); border-radius:14px; padding:7px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="background:rgba(234,179,8,0.06); border:1px solid rgba(234,179,8,0.2); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:8px; min-width:0;">
                     <div style="color:#fde047;font-size:12px;font-weight:800;text-transform:uppercase;flex:1;letter-spacing:0.04em;">Vacaciones</div>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <input type="number" id="labVacaciones" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:56px;text-align:right;outline:none;padding:0;margin:0;">
+                        <input type="number" id="labVacaciones" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:42px;text-align:left;outline:none;padding:0;margin:0;">
                         <div id="lblVacaciones" style="font-size:11px;color:rgba(234,179,8,0.6);font-weight:700;text-transform:uppercase;">días</div>
                     </div>
-                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px;">
+                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px; align-self:flex-end; margin-top:-34px;">
                         <input type="number" id="labVacacionesAnio" placeholder="YYYY" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:#fde047;font-size:12px;font-weight:800;width:100%;outline:none;padding:0;text-align:center;">
                     </div>
                 </div>
 
                 <!-- Asuntos Propios -->
-                <div style="background:rgba(168,85,247,0.06); border:1px solid rgba(168,85,247,0.2); border-radius:14px; padding:7px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="background:rgba(168,85,247,0.06); border:1px solid rgba(168,85,247,0.2); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:8px; min-width:0;">
                     <div style="color:#d8b4fe;font-size:12px;font-weight:800;text-transform:uppercase;flex:1;letter-spacing:0.04em;">Propios</div>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <input type="number" id="labAsuntosPropios" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:56px;text-align:right;outline:none;padding:0;margin:0;">
+                        <input type="number" id="labAsuntosPropios" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:42px;text-align:left;outline:none;padding:0;margin:0;">
                         <div id="lblAsuntosPropios" style="font-size:11px;color:rgba(168,85,247,0.6);font-weight:700;text-transform:uppercase;">días</div>
                     </div>
-                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px;">
+                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px; align-self:flex-end; margin-top:-34px;">
                         <input type="number" id="labAsuntosPropiosAnio" placeholder="YYYY" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:#d8b4fe;font-size:12px;font-weight:800;width:100%;outline:none;padding:0;text-align:center;">
                     </div>
                 </div>
 
                 <!-- Convenio -->
-                <div style="background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.2); border-radius:14px; padding:7px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.2); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:8px; min-width:0;">
                     <div style="color:#93c5fd;font-size:12px;font-weight:800;text-transform:uppercase;flex:1;letter-spacing:0.04em;">Convenio</div>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <input type="number" id="labHorasConvenio" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:66px;text-align:right;outline:none;padding:0;margin:0;">
+                        <input type="number" id="labHorasConvenio" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:42px;text-align:left;outline:none;padding:0;margin:0;">
                         <div id="lblHorasConvenio" style="font-size:11px;color:rgba(59,130,246,0.6);font-weight:700;text-transform:uppercase;">hrs</div>
                     </div>
-                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px;">
+                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px; align-self:flex-end; margin-top:-34px;">
                         <input type="number" id="labHorasConvenioAnio" placeholder="YYYY" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:#93c5fd;font-size:12px;font-weight:800;width:100%;outline:none;padding:0;text-align:center;">
                     </div>
                 </div>
 
                 <!-- Otros -->
-                <div style="background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.2); border-radius:14px; padding:7px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.2); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:8px; min-width:0;">
                     <div style="color:#fca5a5;font-size:12px;font-weight:800;text-transform:uppercase;flex:1;letter-spacing:0.04em;">Otros</div>
                     <div style="display:flex; align-items:center; gap:4px;">
-                        <input type="number" id="labOtros" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:56px;text-align:right;outline:none;padding:0;margin:0;">
+                        <input type="number" id="labOtros" placeholder="0" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:white;font-size:20px;font-weight:900;width:42px;text-align:left;outline:none;padding:0;margin:0;">
                         <div id="lblOtros" style="font-size:11px;color:rgba(239,68,68,0.6);font-weight:700;text-transform:uppercase;">días</div>
                     </div>
-                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px;">
+                    <div style="background:rgba(0,0,0,0.3); border-radius:8px; padding:4px 0; width:60px; align-self:flex-end; margin-top:-34px;">
                         <input type="number" id="labOtrosAnio" placeholder="YYYY" oninput="_guardarHorarioLaboralExtra()" style="background:transparent;border:none;color:#fca5a5;font-size:12px;font-weight:800;width:100%;outline:none;padding:0;text-align:center;">
                     </div>
                 </div>
@@ -8332,7 +8349,7 @@
         <div style="color:#dbf4ff;font-size:15px;font-weight:600;line-height:1.5;white-space:pre-wrap;word-break:break-word;" id="textoBocadilloLaboral"></div>
     </div>
 
-    <script defer src="js/features/horario/horario-laboral.js?v=20270101-ejercicio-titulo1"></script>
+    <script defer src="js/features/horario/horario-laboral.js?v=20270101-calendario-encabezado1"></script>
 
     <!-- MODAL SOCKETS TUYA -->
     <div id="modalSockets" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10060;align-items:center;justify-content:center;">
