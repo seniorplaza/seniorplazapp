@@ -3292,10 +3292,14 @@ function _renderDiarioItem(item, tipo, viewDate, prioridad, totalItems, extraInf
     // recurrentes es la proxima ocurrencia (manana = azul, no rojo aunque
     // hoy ya haya pasado esa hora); rojo solo hoy ya pasada o vencida.
     const fechaChipStr = fechaChip ? _localDateStr(fechaChip) : targetDateStr;
-    const horasBadges = _recs.map(r => {
+    const _recsOrdenadas = tipo === 'habito' ? [..._recs].sort() : _recs;
+    const horasBadges = _recsOrdenadas.map((r, idxAlarma) => {
         const [hh, mm] = r.split(':').map(Number);
         let bg, border;
-        if (fechaChipStr > hoy) {
+        if (tipo === 'habito' && idxAlarma < _hechosDiario) {
+            // Diario: alarma ya completada hoy (1/3 -> primera verde).
+            bg = '#10b981'; border = 'rgba(255,255,255,0.4)';
+        } else if (fechaChipStr > hoy) {
             bg = '#1e3a5f'; border = 'rgba(96,165,250,0.4)';
         } else if (completado) {
             bg = 'rgba(100,116,139,0.3)'; border = 'rgba(100,116,139,0.4)';

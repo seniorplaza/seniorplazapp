@@ -462,16 +462,6 @@
                     </div>
                 </button>
                 <!-- Vivienda -->
-                <button class="welcome-nav-card" onclick="_welcomeGo('hipoteca', this)"
-                    style="border-color:rgba(234,179,8,0.2);--card-hover-bg:rgba(234,179,8,0.15);--card-hover-border:rgba(234,179,8,0.6);">
-                    <div class="wc-icon" style="background:rgba(234,179,8,0.15);"><span class="material-symbols-rounded"
-                            style="color:#eab308;font-size:22px;">real_estate_agent</span></div>
-                    <div class="wc-text">
-                        <div class="wc-section" style="color:#eab308;">Vivienda</div>
-                        <div class="wc-label">Hipoteca</div>
-                        <div class="wc-sub">Cuotas y amortización</div>
-                    </div>
-                </button>
                 <button class="welcome-nav-card" onclick="_welcomeGo('reformas', this)"
                     style="border-color:rgba(148,163,184,0.25);--card-hover-bg:rgba(148,163,184,0.15);--card-hover-border:rgba(148,163,184,0.6);">
                     <div class="wc-icon" style="background:rgba(148,163,184,0.15);"><span
@@ -5474,10 +5464,6 @@
 
     <!-- MENÚ VIVIENDA MÓVIL -->
     <div id="mobileViviendaMenu" class="central-menu-dropdown" style="display:none;">
-        <button onclick="showTab('hipoteca',null);cerrarMobileViviendaMenu()" class="central-menu-item">
-            <span class="material-symbols-rounded" style="font-size:24px;">real_estate_agent</span>
-            <span>Hipoteca</span>
-        </button>
         <button onclick="showTab('reformas',null);cerrarMobileViviendaMenu()" class="central-menu-item">
             <span class="material-symbols-rounded" style="font-size:24px;">home</span>
             <span>Vivienda</span>
@@ -7341,10 +7327,6 @@
     </div>
 
     <div id="viviendaDropdown">
-        <button class="vivienda-dropdown-item" onclick="showTab('hipoteca', this); cerrarViviendaDropdown()">
-            <span class="material-symbols-rounded">real_estate_agent</span>
-            <span>Hipoteca</span>
-        </button>
         <button class="vivienda-dropdown-item" onclick="showTab('reformas', this); cerrarViviendaDropdown()">
             <span class="material-symbols-rounded">chair</span>
             <span>Vivienda</span>
@@ -7681,7 +7663,7 @@
         </div>
     </div>
 
-    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20270101-ejercicio-titulo1"></script>
+    <script defer src="js/features/agenda/agenda-core-flujos.js?v=20270101-sin-hipoteca-diario1"></script>
     <script defer src="js/features/agenda/compra.js?v=20270101-ejercicio-titulo1"></script>
 
     <!-- MODAL ESTADÍSTICAS HÁBITO -->
