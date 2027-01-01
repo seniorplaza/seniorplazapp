@@ -11,6 +11,9 @@
 
     var DAYS_AHEAD = 30;
     var LS_KEY     = '_notifIds';
+    var LS_ACCIONES_PENDIENTES = '_notifAccionesPendientes';
+    var ACTION_TYPE_HABITO = 'habito-acciones';
+    var POSPONER_MS = 10 * 60 * 1000;
     var _iconBitmapCache = Object.create(null);
     // Contadores de diagnóstico (harness): builds del lote completo,
     // lotes enviados al plugin y envíos al contador nativo.
@@ -306,6 +309,8 @@
                         fotoBase64: fotoBase64,
                         horaOriginal: _padTime(hm.hour, hm.minute),
                         puntual: false,
+                        esHabito: esHabito,
+                        fecha: dateStr,
                         timestamp: dt.getTime()
                     });
                 });
@@ -504,7 +509,7 @@
             var recs = (item.recordatorios && item.recordatorios.length) ? item.recordatorios : (item.hora ? [item.hora] : []);
             if (!recs.length) return;
             var esHabito = !item.subtipo || item.subtipo === 'habito' || item.subtipo === 'sino' || item.subtipo === 'cantidad' || item.subtipo === 'lista';
-            recurrentes.push(item.id || '', item.subtipo || '', item.nombre || '',
+            recurrentes.push('habito-acciones-v1', item.id || '', item.subtipo || '', item.nombre || '',
                 _descripcionRecurrente(item, esHabito), item.hora || '',
                 recs.join(','), item.frecuencia || '',
                 (item.diasSemana || []).join(','), (item.diasMes || []).join(','),
@@ -534,6 +539,7 @@
 
     var _permisoOk = false;
     var _canalOk = false;
+    var _accionesOk = false;
     var _exactaComprobada = false;
 
     async function _prepararPlugin(ln) {
@@ -564,6 +570,22 @@
                     });
                 }
                 _canalOk = true;
+            } catch (e) {}
+        }
+        if (!_accionesOk) {
+            try {
+                if (ln.registerActionTypes) {
+                    await ln.registerActionTypes({
+                        types: [{
+                            id: ACTION_TYPE_HABITO,
+                            actions: [
+                                { id: 'logrado', title: 'Logrado' },
+                                { id: 'posponer', title: 'Posponer' }
+                            ]
+                        }]
+                    });
+                }
+                _accionesOk = true;
             } catch (e) {}
         }
         if (!_exactaComprobada) {
@@ -649,14 +671,21 @@
             // los ids que ya no están: si el lote falla, los avisos
             // anteriores siguen vivos en vez de quedarse a cero.
             var aProgramar = seleccionadas.map(function (n) {
-                return {
+                var notif = {
                     id: n.id,
                     title: n.titulo,
                     body: n.cuerpo,
                     channelId: n.channelId || 'agenda',
                     schedule: { at: new Date(n.timestamp), allowWhileIdle: true },
-                    extra: { tipo: n.tipo, itemId: n.itemId }
+                    extra: {
+                        tipo: n.tipo, itemId: n.itemId,
+                        esHabito: !!n.esHabito, fecha: n.fecha || '',
+                        horaOriginal: n.horaOriginal || '',
+                        titulo: n.titulo || '', cuerpo: n.cuerpo || ''
+                    }
                 };
+                if (n.esHabito) notif.actionTypeId = ACTION_TYPE_HABITO;
+                return notif;
             });
             _stats.lotes++;
             await ln.schedule({ notifications: aProgramar });
@@ -779,7 +808,116 @@
         }, 250);
     }
 
-    window._notifLogradoNativo = function (tipo, itemId) {
+    // Logrado de hábito: en veces/día suma UNA repetición (1/3 -> 2/3,
+    // nunca completa de golpe); en sí/no (y resto de subtipos de una
+    // sola vez) lo deja completado. Si ya está en el objetivo, nada.
+    function _aplicarLogradoHabito(item, fecha) {
+        if (!item) return false;
+        if (!item.registros) item.registros = [];
+        var goal = (item.frecuencia === 'veces_periodo' && item.vecesPeriodoPer === 'dia')
+            ? Math.max(1, Number(item.vecesPeriodo) || 1) : 1;
+        var hechos = item.registros.filter(function (r) {
+            return r.fecha === fecha && r.completado === true;
+        }).length;
+        if (hechos >= goal) return false;
+        if (goal > 1) {
+            item.registros.push({ fecha: fecha, completado: true });
+            return true;
+        }
+        var reg = item.registros.find(function (r) { return r.fecha === fecha; });
+        if (reg) { reg.completado = true; delete reg.explicit; }
+        else item.registros.push({ fecha: fecha, completado: true });
+        return true;
+    }
+
+    function _leerAccionesPendientes() {
+        try {
+            var raw = localStorage.getItem(LS_ACCIONES_PENDIENTES);
+            var lista = raw ? JSON.parse(raw) : [];
+            return Array.isArray(lista) ? lista : [];
+        } catch (e) { return []; }
+    }
+
+    function _guardarAccionesPendientes(lista) {
+        try {
+            if (lista && lista.length) localStorage.setItem(LS_ACCIONES_PENDIENTES, JSON.stringify(lista));
+            else localStorage.removeItem(LS_ACCIONES_PENDIENTES);
+        } catch (e) {}
+    }
+
+    function _encolarAccion(accion) {
+        var lista = _leerAccionesPendientes();
+        lista.push(accion);
+        _guardarAccionesPendientes(lista);
+    }
+
+    // Aplica los Logrado encolados cuando ya hay sesión y datos: la
+    // acción puede abrir la app desde cerrada, antes de que carguen.
+    function _aplicarAccionesEncoladas() {
+        if (!window._sesionConfirmada || !window.agendaData) return;
+        var lista = _leerAccionesPendientes();
+        if (!lista.length) return;
+        _guardarAccionesPendientes([]);
+        window._notifAplicarAccionesPendientes(lista);
+    }
+
+    // Posponer: repite SOLO este aviso a los 10 minutos, con las
+    // mismas acciones; no mueve la hora programada del hábito.
+    async function _posponerNotificacionHabito(extra) {
+        try {
+            var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+            if (!ln || !ln.schedule || !extra || !extra.itemId) return;
+            if (!(await _prepararPlugin(ln))) return;
+            var cuando = Date.now() + POSPONER_MS;
+            await ln.schedule({
+                notifications: [{
+                    id: _hashId('habito_pospuesto_' + extra.itemId + '_' + cuando),
+                    title: extra.titulo || 'Hábito',
+                    body: extra.cuerpo || extra.titulo || 'Hábito',
+                    channelId: 'agenda',
+                    schedule: { at: new Date(cuando), allowWhileIdle: true },
+                    actionTypeId: ACTION_TYPE_HABITO,
+                    extra: extra
+                }]
+            });
+        } catch (e) { console.warn('[NotifAgenda] posponer:', e); }
+    }
+
+    var _listenerAccionesOk = false;
+    function _registrarListenerAcciones() {
+        if (_listenerAccionesOk) return;
+        try {
+            var ln = Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+            if (!ln || !ln.addListener) return;
+            _listenerAccionesOk = true;
+            ln.addListener('localNotificationActionPerformed', function (evento) {
+                try {
+                    if (!evento || !evento.actionId || evento.actionId === 'tap') return;
+                    var notif = evento.notification || {};
+                    var extra = notif.extra || {};
+                    if (!extra.itemId) return;
+                    if (evento.actionId === 'posponer') {
+                        _posponerNotificacionHabito(extra);
+                        return;
+                    }
+                    if (evento.actionId !== 'logrado') return;
+                    var accion = {
+                        accion: 'logrado',
+                        tipo: extra.tipo || 'habito',
+                        itemId: extra.itemId,
+                        fecha: extra.fecha || _hoyStr()
+                    };
+                    if (window._sesionConfirmada && window.agendaData) {
+                        window._notifAplicarAccionesPendientes([accion]);
+                    } else {
+                        _encolarAccion(accion);
+                    }
+                } catch (e) { console.warn('[NotifAgenda] accion:', e); }
+            });
+        } catch (e) {}
+    }
+
+    window._notifLogradoNativo = function (tipo, itemId, fecha) {
         try {
             var data = window.agendaData;
             if (!data) return;
@@ -792,11 +930,16 @@
                 var arr  = esHabito ? (data.habitos || []) : (data.tareasRecurrentes || []);
                 var item = arr.find(function (x) { return x.id === itemId; });
                 if (item) {
-                    if (!item.registros) item.registros = [];
-                    var idx = item.registros.findIndex(function (r) { return r.fecha === hoy; });
-                    if (idx >= 0) item.registros[idx].completado = true;
-                    else item.registros.push({ fecha: hoy, completado: true });
-                    if (typeof guardarAgendaData === 'function') guardarAgendaData();
+                    var cambiado = esHabito
+                        ? _aplicarLogradoHabito(item, fecha || hoy)
+                        : (function () {
+                            if (!item.registros) item.registros = [];
+                            var idx = item.registros.findIndex(function (r) { return r.fecha === (fecha || hoy); });
+                            if (idx >= 0) item.registros[idx].completado = true;
+                            else item.registros.push({ fecha: fecha || hoy, completado: true });
+                            return true;
+                        })();
+                    if (cambiado && typeof guardarAgendaData === 'function') guardarAgendaData();
                 }
             }
             if (typeof _renderPreservandoDesc === 'function') _renderPreservandoDesc();
@@ -861,7 +1004,7 @@
                     var tipo = a.tipo || '';
                     var itemId = a.itemId || '';
                     if (!itemId) return;
-                    var hoy = _hoyStr();
+                    var hoy = a.fecha || _hoyStr();
                     if (tipo === 'tarea') {
                         var t = (data.tareas || []).find(function (x) { return x.id === itemId; });
                         if (t) { t.estado = 'completada'; t.completada = true; changed = true; }
@@ -870,11 +1013,15 @@
                         var arr2 = esHabito ? (data.habitos || []) : (data.tareasRecurrentes || []);
                         var it2 = arr2.find(function (x) { return x.id === itemId; });
                         if (it2) {
-                            if (!it2.registros) it2.registros = [];
-                            var idx2 = it2.registros.findIndex(function (r) { return r.fecha === hoy; });
-                            if (idx2 >= 0) it2.registros[idx2].completado = true;
-                            else it2.registros.push({ fecha: hoy, completado: true });
-                            changed = true;
+                            if (esHabito) {
+                                changed = _aplicarLogradoHabito(it2, hoy) || changed;
+                            } else {
+                                if (!it2.registros) it2.registros = [];
+                                var idx2 = it2.registros.findIndex(function (r) { return r.fecha === hoy; });
+                                if (idx2 >= 0) it2.registros[idx2].completado = true;
+                                else it2.registros.push({ fecha: hoy, completado: true });
+                                changed = true;
+                            }
                         }
                     }
                     return;
@@ -961,7 +1108,7 @@
         _guardarIds([]);
     };
     document.addEventListener('seniorplazapp:sesion-confirmada', function () {
-        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); });
+        if (window._sesionConfirmada) _pedirPermiso().then(function () { _esperarDataYProgramar(); _aplicarAccionesEncoladas(); });
     else window._cancelarNotificacionesSesion();
     });
     document.addEventListener('seniorplazapp:sesion-cerrada', function () {
@@ -984,6 +1131,7 @@
     };
 
     document.addEventListener('resume', function () {
+        _aplicarAccionesEncoladas();
         programarNotificacionesAgenda();
        
     });
@@ -994,6 +1142,7 @@
         if (appPlugin && appPlugin.addListener) {
             appPlugin.addListener('appStateChange', function (estado) {
                 if (estado && estado.isActive) {
+                    _aplicarAccionesEncoladas();
                     programarNotificacionesAgenda();
                    
                 }
@@ -1004,11 +1153,15 @@
     // Datos recibidos por sincronización (p. ej. recordatorio creado
     // en la web del PC): reprogramar con lo recién aplicado.
     document.addEventListener('seniorplazapp:datos-sync-aplicados', function () {
+        _aplicarAccionesEncoladas();
         programarNotificacionesAgenda();
        
     });
 
+    _registrarListenerAcciones();
+
     window._notifAgendaInternals = {
+        aplicarLogradoHabito: _aplicarLogradoHabito,
         firma: _firmaAvisos,
         build: _buildNotifsNative,
         seleccionar: _seleccionarNotifs,
