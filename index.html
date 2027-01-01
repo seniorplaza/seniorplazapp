@@ -8225,7 +8225,7 @@
                 <button type="button" onclick="abrirEditarPastillaLaboral('vac')" style="background:rgba(234,179,8,0.07);border:1px solid rgba(234,179,8,0.28);border-radius:18px;padding:12px 10px;display:flex;align-items:center;gap:8px;text-align:left;min-width:0;cursor:pointer;font-family:inherit;">
                     <span id="pastillaNum-vac" style="color:white;font-size:26px;font-weight:900;line-height:1;flex-shrink:0;">0</span>
                     <span style="flex:1;min-width:0;">
-                        <span style="display:block;color:#fde047;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;">Vacaciones</span>
+                        <span id="pastillaTitulo-vac" style="display:block;color:#fde047;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Vacaciones</span>
                         <span style="display:block;color:#94a3b8;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:3px;white-space:nowrap;"><span id="lblVacaciones">días</span> · <span id="pastillaAnio-vac">2027</span></span>
                     </span>
                     <span id="pastillaIcono-vac" style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;"><span class="material-symbols-rounded" style="color:#fde047;font-size:24px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;">beach_access</span></span>
@@ -8234,7 +8234,7 @@
                 <button type="button" onclick="abrirEditarPastillaLaboral('ap')" style="background:rgba(168,85,247,0.07);border:1px solid rgba(168,85,247,0.28);border-radius:18px;padding:12px 10px;display:flex;align-items:center;gap:8px;text-align:left;min-width:0;cursor:pointer;font-family:inherit;">
                     <span id="pastillaNum-ap" style="color:white;font-size:26px;font-weight:900;line-height:1;flex-shrink:0;">0</span>
                     <span style="flex:1;min-width:0;">
-                        <span style="display:block;color:#d8b4fe;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;">Propios</span>
+                        <span id="pastillaTitulo-ap" style="display:block;color:#d8b4fe;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Propios</span>
                         <span style="display:block;color:#94a3b8;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:3px;white-space:nowrap;"><span id="lblAsuntosPropios">días</span> · <span id="pastillaAnio-ap">2027</span></span>
                     </span>
                     <span id="pastillaIcono-ap" style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;"><span class="material-symbols-rounded" style="color:#d8b4fe;font-size:24px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;">person</span></span>
@@ -8243,8 +8243,8 @@
                 <button type="button" onclick="abrirEditarPastillaLaboral('hc')" style="background:rgba(59,130,246,0.07);border:1px solid rgba(59,130,246,0.28);border-radius:18px;padding:12px 10px;display:flex;align-items:center;gap:8px;text-align:left;min-width:0;cursor:pointer;font-family:inherit;">
                     <span id="pastillaNum-hc" style="color:white;font-size:26px;font-weight:900;line-height:1;flex-shrink:0;">0</span>
                     <span style="flex:1;min-width:0;">
-                        <span style="display:block;color:#93c5fd;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;">Convenio</span>
-                        <span style="display:block;color:#94a3b8;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:3px;white-space:nowrap;"><span id="lblHorasConvenio">hrs</span> · <span id="pastillaAnio-hc">2027</span></span>
+                        <span id="pastillaTitulo-hc" style="display:block;color:#93c5fd;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Convenio</span>
+                        <span style="display:block;color:#94a3b8;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:3px;white-space:nowrap;"><span id="lblHorasConvenio">horas</span> · <span id="pastillaAnio-hc">2027</span></span>
                     </span>
                     <span id="pastillaIcono-hc" style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;"><span class="material-symbols-rounded" style="color:#93c5fd;font-size:24px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;">handshake</span></span>
                     <input type="hidden" id="labHorasConvenio"><input type="hidden" id="labHorasConvenioAnio">
@@ -8252,7 +8252,7 @@
                 <button type="button" onclick="abrirEditarPastillaLaboral('ot')" style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.28);border-radius:18px;padding:12px 10px;display:flex;align-items:center;gap:8px;text-align:left;min-width:0;cursor:pointer;font-family:inherit;">
                     <span id="pastillaNum-ot" style="color:white;font-size:26px;font-weight:900;line-height:1;flex-shrink:0;">0</span>
                     <span style="flex:1;min-width:0;">
-                        <span style="display:block;color:#fca5a5;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;">Otros</span>
+                        <span id="pastillaTitulo-ot" style="display:block;color:#fca5a5;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Otros</span>
                         <span style="display:block;color:#94a3b8;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:3px;white-space:nowrap;"><span id="lblOtros">días</span> · <span id="pastillaAnio-ot">2027</span></span>
                     </span>
                     <span id="pastillaIcono-ot" style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;"><span class="material-symbols-rounded" style="color:#fca5a5;font-size:24px;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;">category</span></span>
@@ -8336,7 +8336,7 @@
         <div style="color:#dbf4ff;font-size:15px;font-weight:600;line-height:1.5;white-space:pre-wrap;word-break:break-word;" id="textoBocadilloLaboral"></div>
     </div>
 
-    <script defer src="js/features/horario/horario-laboral.js?v=20270101-calendario-pastillas-editar2"></script>
+    <script defer src="js/features/horario/horario-laboral.js?v=20270101-calendario-pastillas-nombre-unidad1"></script>
 
     <!-- MODAL SOCKETS TUYA -->
     <div id="modalSockets" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10060;align-items:center;justify-content:center;">
