@@ -274,14 +274,7 @@ window.bocadilloTouchStart = function(e) {
         _bStartY = e.touches[0].clientY;
     }
 };
-window.bocadilloTouchMove = function(e) {
-    if(!e.touches) return;
-    var dx = e.touches[0].clientX - _bStartX;
-    var dy = e.touches[0].clientY - _bStartY;
-    if (Math.abs(dx) > 30 || Math.abs(dy) > 30) {
-        window.ocultarBocadillo();
-    }
-};
+window.bocadilloTouchMove = function(e) { /* Sin gesto de deslizar para cerrar */ };
 
 function mostrarBocadilloNota(dateKey, nota) {
     var b = document.getElementById('bocadilloNotaLaboral');
