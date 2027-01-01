@@ -55,6 +55,7 @@ function abrirCalendarioLaboral() {
     window._calLaboral.mes = new Date().getMonth();
     window._calLaboral.turnoSeleccionado = null;
     _renderCalendarioLaboral();
+    _initDeslizarCalendarioLaboral();
     document.body.style.overflow = 'hidden';
     document.getElementById('modalCalendarioLaboral').style.display = 'flex';
     _poblarHorarioLaboralExtra();
@@ -100,6 +101,43 @@ function cerrarCalendarioLaboral() {
     document.getElementById('modalCalendarioLaboral').style.display = 'none';
     document.body.style.overflow = '';
     window._calLaboral.turnoSeleccionado = null;
+}
+
+var _calSwipeInit = false;
+function _initDeslizarCalendarioLaboral() {
+    if (_calSwipeInit) return;
+    var cont = document.getElementById('calLaboralContenido');
+    if (!cont) return;
+    _calSwipeInit = true;
+    var startX = 0, startY = 0, dx = 0, dy = 0, activo = false, ignorarClickHasta = 0;
+    cont.addEventListener('touchstart', function(e) {
+        if (!e.touches || e.touches.length !== 1) { activo = false; return; }
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+        dx = 0; dy = 0; activo = true;
+    }, { passive: true });
+    cont.addEventListener('touchmove', function(e) {
+        if (!activo || !e.touches || !e.touches[0]) return;
+        dx = e.touches[0].clientX - startX;
+        dy = e.touches[0].clientY - startY;
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            if (_labLongTimer) clearTimeout(_labLongTimer);
+            if (e.cancelable) e.preventDefault();
+        }
+    }, { passive: false });
+    function terminar() {
+        if (!activo) return;
+        activo = false;
+        if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            ignorarClickHasta = Date.now() + 450;
+            calLaboralNav(dx < 0 ? 1 : -1);
+        }
+        dx = 0; dy = 0;
+    }
+    cont.addEventListener('touchend', terminar, { passive: true });
+    cont.addEventListener('touchcancel', function() { activo = false; dx = 0; dy = 0; }, { passive: true });
+    cont.addEventListener('click', function(e) {
+        if (Date.now() < ignorarClickHasta) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
 }
 
 function calLaboralNav(dir) {
