@@ -434,7 +434,7 @@ function _renderCalendarioLaboral() {
             + nombresDias.map(function(d){ return '<div style="flex:1;text-align:center;color:#475569;font-size:11px;font-weight:700;">'+d+'</div>'; }).join('')
         + '</div>'
         + rowsHTML
-        + '<div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:nowrap;white-space:nowrap;">'
+        + '<div style="display:flex;gap:8px;justify-content:center;margin-top:18px;margin-bottom:4px;flex-wrap:nowrap;white-space:nowrap;">'
             + '<div style="display:flex;align-items:center;gap:3px;"><div style="width:10px;height:10px;flex-shrink:0;border-radius:50%;border:1.5px solid #10b981;background:rgba(16,185,129,0.15);"></div><span style="color:#64748b;font-size:10px;font-weight:600;">Mañana</span></div>'
             + '<div style="display:flex;align-items:center;gap:3px;"><div style="width:10px;height:10px;flex-shrink:0;border-radius:50%;border:1.5px solid #3b82f6;background:rgba(59,130,246,0.15);"></div><span style="color:#64748b;font-size:10px;font-weight:600;">Tarde</span></div>'
             + '<div style="display:flex;align-items:center;gap:3px;"><div style="width:10px;height:10px;flex-shrink:0;border-radius:50%;border:1.5px solid #eab308;background:rgba(234,179,8,0.15);"></div><span style="color:#64748b;font-size:10px;font-weight:600;">Vacaciones</span></div>'
