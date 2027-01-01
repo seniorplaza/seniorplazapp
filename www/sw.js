@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20270101-calendario-deslizar1';
+const VERSION = '20270101-habito-notif-acciones1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -85,7 +85,7 @@ const SHELL = [
     'js/core/cloudinary-lazy-loading.js?v=20261210-cache1',
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
-    'js/core/notifications-agenda.js?v=20261231-programados-7h1',
+    'js/core/notifications-agenda.js?v=20270101-habito-notif-acciones1',
     'js/core/supabase-sync.js?v=20261222-noop-apertura1',
     'js/features/horario/horario-laboral.js?v=20270101-calendario-deslizar1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
