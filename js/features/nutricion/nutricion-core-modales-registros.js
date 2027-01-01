@@ -550,39 +550,7 @@ function _nutriFmtPeso(value) {
     if (!Number.isFinite(num)) return '—';
     return num.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
-function _nutriSwipeStart(e) {
-    const inner = e.currentTarget;
-    const startY = e.touches ? e.touches[0].clientY : e.clientY;
-    const startX = e.touches ? e.touches[0].clientX : e.clientX;
-    let moved = false;
-    function onMove(ev) {
-        const y = ev.touches ? ev.touches[0].clientY : ev.clientY;
-        const x = ev.touches ? ev.touches[0].clientX : ev.clientX;
-        const dy = y - startY, dx = x - startX;
-        if (Math.abs(dy) > Math.abs(dx) && dy > 10) {
-            moved = true;
-            inner.style.transform = `translateY(${Math.max(0,dy)}px)`;
-            inner.style.opacity = Math.max(0.4, 1 - dy/300);
-        }
-    }
-    function onEnd(ev) {
-        const y = ev.changedTouches ? ev.changedTouches[0].clientY : ev.clientY;
-        const dy = y - startY;
-        inner.style.transform = '';
-        inner.style.opacity = '';
-        if (moved && dy > 80) {
-            cerrarModalComida(); cerrarModalPeso();
-        }
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onEnd);
-        document.removeEventListener('touchmove', onMove);
-        document.removeEventListener('touchend', onEnd);
-    }
-    document.addEventListener('mousemove', onMove, { passive: true });
-    document.addEventListener('mouseup', onEnd);
-    document.addEventListener('touchmove', onMove, { passive: true });
-    document.addEventListener('touchend', onEnd);
-}
+function _nutriSwipeStart(e) { /* Sin gesto de deslizar hacia abajo para cerrar */ }
 const modalPeso = document.getElementById('modalPeso');
 if (modalPeso) {
     modalPeso.addEventListener('click', function(e) { 
@@ -1075,17 +1043,7 @@ function _nutriEditDuplicar(){
 }
 function _nutriEditEliminar(){const id=_nutriEditId;_nutriEditCerrar();setTimeout(()=>_nutriEliminarComida(id),350);}
 
-let _neSwY=0,_neSwActive=false;
-function _nutriEditSwipeStart(e){
-    const panel=document.getElementById('modal-nutri-edit-panel');
-    if(panel.scrollTop>4)return;
-    _neSwY=e.touches?e.touches[0].clientY:e.clientY;_neSwActive=true;
-    const finish=(ev)=>{if(!_neSwActive)return;_neSwActive=false;panel.style.transition='';panel.style.transform='translateY(0)';
-        const dy=(ev.changedTouches?ev.changedTouches[0].clientY:ev.clientY)-_neSwY;
-        if(dy>80)_nutriEditCerrar();
-        document.removeEventListener('mouseup',finish);document.removeEventListener('touchend',finish);};
-    document.addEventListener('mouseup',finish,{once:true});document.addEventListener('touchend',finish,{once:true});
-}
+function _nutriEditSwipeStart(e){ /* Sin gesto de deslizar hacia abajo para cerrar */ }
 window._nutriFiltro    = window._nutriFiltro    || 'dia';
 window._nutriNavOffset = window._nutriNavOffset || 0;
 window._nutriNavDesde  = window._nutriNavDesde  || null;
@@ -2116,6 +2074,8 @@ function _nutriAbrirScanner() {
     window._nutriScannerFound = null;
     document.getElementById('nutri-scanner-result').style.display = 'none';
     document.getElementById('nutri-scanner-confirm-btn').style.display = 'none';
+    var _manual = document.getElementById('nutri-scanner-manual');
+    if (_manual) _manual.value = '';
     _nutriScannerSetStatus('Iniciando cámara...', '#94a3b8');
     modal.style.display = 'flex';
     function _startCamera() {
@@ -2233,7 +2193,7 @@ function _nutriScannerLoop() {
 async function _nutriBuscarPorBarcode(barcode) {
     _nutriScannerSetStatus('Buscando producto...', '#fbbf24');
     try {
-        const url = `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`;
+        const url = `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(barcode)}.json`;
         const res  = await fetch(url);
         const data = await res.json();
         if (data.status !== 1 || !data.product) {
@@ -2270,6 +2230,20 @@ async function _nutriBuscarPorBarcode(barcode) {
     } catch(e) {
         _nutriScannerSetStatus('Error de red, inténtalo de nuevo', '#ef4444');
     }
+}
+
+function _nutriBuscarCodigoManual() {
+    var input = document.getElementById('nutri-scanner-manual');
+    var codigo = input ? input.value.trim().replace(/[\s-]/g, '') : '';
+    if (codigo.length < 4) {
+        _nutriScannerSetStatus('Escribe el código completo', '#ef4444');
+        return;
+    }
+    cancelAnimationFrame(window._nutriScannerRAF);
+    window._nutriScannerFound = null;
+    document.getElementById('nutri-scanner-result').style.display = 'none';
+    document.getElementById('nutri-scanner-confirm-btn').style.display = 'none';
+    _nutriBuscarPorBarcode(codigo);
 }
 
 function _nutriScannerConfirmar() {

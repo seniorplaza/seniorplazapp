@@ -3368,75 +3368,7 @@
             document.body.style.overflow = '';
             _modalCard = null;
         }
-        (function() {
-            let startY = 0, startScrollTop = 0, dragging = false, currentY = 0;
-            const THRESHOLD = 120; // px hacia abajo para cerrar
-            function _touchInsideScrollable(target, panel) {
-                let el = target;
-                while (el && el !== panel) {
-                    const style = window.getComputedStyle(el);
-                    const overflowY = style.overflowY;
-                    const canScroll = overflowY === 'auto' || overflowY === 'scroll';
-                    if (canScroll && el.scrollHeight > el.clientHeight + 2) {
-                        if (el.scrollTop > 2) return true;
-                    }
-                    el = el.parentElement;
-                }
-                return false;
-            }
-
-            function onTouchStart(e) {
-                const panel = document.getElementById('modal-reforma-panel');
-                const overlay = document.getElementById('modal-reforma-overlay');
-                if (!panel || !overlay || !overlay.classList.contains('open')) return;
-                if (e.target && e.target.closest && e.target.closest('#modal-fotos-grid')) return;
-                if (!e.touches || !e.touches.length) return;
-                startY = e.touches[0].clientY;
-                startScrollTop = panel.scrollTop;
-                dragging = false;
-                currentY = 0;
-            }
-
-            function onTouchMove(e) {
-                const panel = document.getElementById('modal-reforma-panel');
-                const overlay = document.getElementById('modal-reforma-overlay');
-                if (!panel || !overlay || !overlay.classList.contains('open')) return;
-                if (e.target && e.target.closest && e.target.closest('#modal-fotos-grid')) return;
-                if (!e.touches || !e.touches.length) return;
-                const dy = e.touches[0].clientY - startY;
-                if (!dragging && (dy > 8) && startScrollTop <= 0) {
-                    if (_touchInsideScrollable(e.target, panel)) return;
-                    dragging = true;
-                }
-                if (!dragging) return;
-                currentY = Math.max(0, dy); // no dejar subir más de su posición original
-                panel.style.transition = 'none';
-                panel.style.transform = 'translateY(' + currentY + 'px)';
-                const ratio = Math.max(0, 1 - currentY / 350);
-                overlay.style.opacity = ratio;
-                e.preventDefault();
-            }
-
-            function onTouchEnd(e) {
-                const panel = document.getElementById('modal-reforma-panel');
-                const overlay = document.getElementById('modal-reforma-overlay');
-                if (!panel || !overlay || !dragging) return;
-                dragging = false;
-                const snapY = currentY;
-                currentY = 0;
-                overlay.style.opacity = ''; // siempre resetear opacity inline
-                if (snapY > THRESHOLD) {
-                    _cerrarModal();
-                } else {
-                    panel.style.transition = 'transform 0.3s cubic-bezier(.32,1,.48,1)';
-                    panel.style.transform = 'translateY(0)';
-                }
-            }
-
-            document.addEventListener('touchstart', onTouchStart, { passive: true });
-            document.addEventListener('touchmove', onTouchMove, { passive: false });
-            document.addEventListener('touchend', onTouchEnd, { passive: true });
-        })();
+        // Sin gesto de deslizar hacia abajo para cerrar: solo X o tocar fuera.
         document.addEventListener('DOMContentLoaded', function() {
             const overlay = document.getElementById('modal-reforma-overlay');
             if (overlay) {
@@ -11614,18 +11546,7 @@
                 setTimeout(function(){ overlay.remove(); }, 200);
             };
             overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay._closeVisor(); });
-            var touchStartY = 0;
-            var img = overlay.querySelector('img');
-            overlay.addEventListener('touchstart', function(e){ touchStartY = e.touches[0].clientY; }, { passive: true });
-            overlay.addEventListener('touchmove', function(e){
-                var dy = e.touches[0].clientY - touchStartY;
-                if (dy > 0) img.style.transform = 'translateY(' + dy + 'px) scale(' + Math.max(0.85, 1 - dy/600) + ')';
-            }, { passive: true });
-            overlay.addEventListener('touchend', function(e){
-                var dy = e.changedTouches[0].clientY - touchStartY;
-                if (dy > 80) { overlay._closeVisor(); }
-                else { img.style.transform = ''; }
-            });
+            // Sin gesto de deslizar hacia abajo para cerrar: solo X o tocar fuera.
             document.body.appendChild(overlay);
         }
         function _initAllGymCards() {
