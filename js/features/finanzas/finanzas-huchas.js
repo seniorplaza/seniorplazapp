@@ -657,7 +657,7 @@
                 '<div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                 esc(f.nombre) + '</div>' +
                 '<div style="font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;text-align:right;">' + fmt(f.importe) + '</div>' +
-                '<div style="font-size:12px;font-weight:700;color:#94a3b8;width:52px;flex-shrink:0;text-align:right;">' +
+                '<div style="font-size:12px;font-weight:700;color:#94a3b8;width:68px;flex-shrink:0;text-align:right;white-space:nowrap;">' +
                 redondear(f.porcentaje).toLocaleString('es-ES') + ' %</div></div>';
         });
         if (compacto && fuentes.length > 3) {
