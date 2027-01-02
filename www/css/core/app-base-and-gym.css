@@ -853,6 +853,17 @@
             user-select: none !important;
             -webkit-touch-callout: none !important;
         }
+        /* Nombre de cuenta/inversión como texto, no input: mismo hueco que
+           ocupaba el input (en móvil llevaba padding de 0.5rem). */
+        .cuenta-nombre-texto {
+            display: block;
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
+        }
+        @media (max-width: 768px) {
+            .cuenta-nombre-texto { padding: 0.5rem; }
+        }
         .card-input-group.hucha-cuenta-card {
             background: transparent;
             border-color: transparent;

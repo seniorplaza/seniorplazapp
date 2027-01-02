@@ -396,14 +396,36 @@
             if (cursorAtEnd) { const l = input.value.length; input.setSelectionRange(l, l); }
         }
 
+        // El nombre de cuenta/inversión es texto normal en la tarjeta, como
+        // el encabezado: si fuese un input, Android lo selecciona al
+        // mantener pulsado pese a user-select:none. Solo se edita en el
+        // submenú de la cifra.
+        function _nombreTarjetaCuenta(card) {
+            if (!card) return '';
+            var el = card.querySelector('.cuenta-nombre-texto');
+            if (el) return el.textContent.trim();
+            var inp = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            return inp ? inp.value.trim() : '';
+        }
+        function _ponerNombreTarjetaCuenta(card, nombre) {
+            if (!card) return null;
+            var el = card.querySelector('.cuenta-nombre-texto');
+            if (el) { el.textContent = nombre; return el; }
+            var inp = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            if (inp) inp.value = nombre;
+            return inp;
+        }
+        window._nombreTarjetaCuenta = _nombreTarjetaCuenta;
+        window._ponerNombreTarjetaCuenta = _ponerNombreTarjetaCuenta;
+
         function _abrirModalCantidad(input) {
             var prev = document.getElementById('_modalCantidadOverlay');
             if (prev) prev.remove();
 
             var card = input.closest('.card-input-group');
-            var labelEl = card ? card.querySelector('input[type="text"]:not(.cuenta-saldo-input):not(.ingreso-simple-neto):not(.gasto-cantidad):not(.ingreso-neto-mes)') : null;
-            var label = labelEl ? labelEl.value.trim() : '';
             var esBanco = !!(card && card.closest('#listaCuentas, #listaInversiones'));
+            var labelEl = (!esBanco && card) ? card.querySelector('input[type="text"]:not(.cuenta-saldo-input):not(.ingreso-simple-neto):not(.gasto-cantidad):not(.ingreso-neto-mes)') : null;
+            var label = esBanco ? _nombreTarjetaCuenta(card) : (labelEl ? labelEl.value.trim() : '');
             var valorActual = input.value || '0';
 
             var overlay = document.createElement('div');
@@ -475,12 +497,14 @@
             var _confirmarFn = function() {
                 var nuevoValor = modalInput.value;
                 var notaVal = (overlay.querySelector('#_modalCantidadNota')?.value || '').trim();
-                if (esBanco && modalNombre && labelEl) {
+                if (esBanco && modalNombre && card) {
                     var nuevoNombre = modalNombre.value.trim();
-                    if (nuevoNombre && nuevoNombre !== labelEl.value.trim()) {
-                        labelEl.value = nuevoNombre;
-                        labelEl.dispatchEvent(new Event('input', { bubbles: true }));
-                        labelEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (nuevoNombre && nuevoNombre !== _nombreTarjetaCuenta(card)) {
+                        var nombreEl = _ponerNombreTarjetaCuenta(card, nuevoNombre);
+                        if (nombreEl) {
+                            nombreEl.dispatchEvent(new Event('input', { bubbles: true }));
+                            nombreEl.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
                     }
                 }
                 var prevValor = parseMoneyInput(input.value) || 0;
@@ -492,8 +516,7 @@
                 if (Math.abs(diff) >= 0.005 && typeof window.finanzasData !== 'undefined' && Array.isArray(window.finanzasData.operaciones)) {
                     var cards = Array.from(document.querySelectorAll('#listaCuentas .card-input-group'));
                     var idx = cards.indexOf(card);
-                    var nombreEl2 = card ? card.querySelector('input[type="text"]:not(.cuenta-saldo-input):not(.ingreso-simple-neto):not(.gasto-cantidad):not(.ingreso-neto-mes)') : null;
-                    var nombre2 = nombreEl2 ? nombreEl2.value.trim() : (label || 'Cuenta');
+                    var nombre2 = _nombreTarjetaCuenta(card) || label || 'Cuenta';
                     window.finanzasData.operaciones.push({
                         id: 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                         type: 'ADJUST',
@@ -2652,13 +2675,14 @@
                             <span class="material-symbols-rounded text-white text-xs">edit</span>
                         </div>
                     </div>
-                    <input type="text" value="${label}" readonly tabindex="-1" oncontextmenu="return false" class="cuenta-nombre-input font-bold text-white text-sm transition-colors flex-1 bg-transparent min-w-0 truncate" style="pointer-events:none;caret-color:transparent;">
+                    <span class="cuenta-nombre-texto font-bold text-white text-sm transition-colors flex-1 bg-transparent min-w-0 truncate" oncontextmenu="return false"></span>
                     <div class="cuenta-saldo-box flex items-center bg-slate-800/50 rounded-lg px-2 flex-shrink-0">
                         <input type="text" inputmode="decimal" value="${valorNum ? fmt(valorNum) : '0,00'}" data-saldo-prev="${valorNum}" readonly tabindex="-1" oncontextmenu="return false" onclick="_abrirModalCantidad(this)" oninput="fmtMoneyInput(this);autoToggleCuenta(this);calculate()" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
                         <span class="${colorClass} font-bold ml-1 flex-shrink-0 text-sm">€</span>
                     </div>
                     <div class="btn-menu-card-wrapper flex-shrink-0"><button class="btn-menu-card" onclick="toggleCardMenu(this)"><span class="material-symbols-rounded">more_vert</span></button><div class="card-menu-dropdown"><button onclick="toggleCuentaCheck(this)"><span class="material-symbols-rounded cuenta-check-icon" data-checked="${checked ? 'true' : 'false'}" style="color:${checked ? '#10b981' : '#94a3b8'}">check_circle</span>${checked ? 'Desactivar' : 'Activar'}</button><button onclick="archivarCard(this)"><span class="material-symbols-rounded">archive</span>Archivar</button><button class="danger" onclick="eliminarCard(this, calculate)"><span class="material-symbols-rounded">delete</span>Eliminar</button></div></div>
                 </div>`;
+                div.querySelector('.cuenta-nombre-texto').textContent = label || '';
             } else {
             div.innerHTML = `
                 <div class="flex items-center gap-4 w-3/5">
@@ -5898,7 +5922,7 @@
                     </div>`;
                 const listaEl = inner.querySelector('#listaArchivadosModal');
                 archivados.forEach((card, i) => {
-                    const nombre = card.querySelector('input[type="text"]')?.value || `Tarjeta ${i+1}`;
+                    const nombre = _nombreTarjetaCuenta(card) || card.querySelector('input[type="text"]')?.value || `Tarjeta ${i+1}`;
                     let valorTexto = '';
                     const inputMonetario = card.querySelector('.ingreso-simple-neto, .gasto-cantidad, .ingreso-neto-mes, .cuenta-saldo-input, .money-input');
                     if (inputMonetario && inputMonetario.value) {
@@ -6094,7 +6118,7 @@
             cuentas: Array.from(document.querySelectorAll('#listaCuentas .card-input-group')).map(card => {
                 const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                 return {
-                    nombre: card.querySelector('input[type="text"]')?.value || '',
+                    nombre: _nombreTarjetaCuenta(card),
                     valor: parseMoneyInput(card.querySelector('.cuenta-saldo-input')?.value || '0'),
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'account_balance',
@@ -6107,7 +6131,7 @@
             inversiones: Array.from(document.querySelectorAll('#listaInversiones .card-input-group')).map(card => {
                 const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                 return {
-                    nombre: card.querySelector('input[type="text"]')?.value || '',
+                    nombre: _nombreTarjetaCuenta(card),
                     valor: parseMoneyInput(card.querySelector('.cuenta-saldo-input')?.value || '0'),
                     activo: isCardActive(card),
                     icono: iconElement?.textContent || 'show_chart',
@@ -6280,7 +6304,7 @@
                         const iconElement = card.querySelector('.icon-container .material-symbols-rounded');
                         return _addPos({
                             tipo: listaId === 'listaCuentas' ? 'cuenta' : 'inversion',
-                            nombre: card.querySelector('input[type="text"]')?.value || '',
+                            nombre: _nombreTarjetaCuenta(card),
                             valor: parseMoneyInput(card.querySelector('.cuenta-saldo-input, .money-input')?.value || '0'),
                             activo: isCardActive(card),
                             icono: iconElement?.textContent || 'account_balance',
