@@ -581,13 +581,16 @@
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
             });
-            // Apertura/cierre suaves: se anima la altura del detalle
-            // (con su margen superior; el aire inferior de 16px va
-            // dentro de la altura medida y no se anima aparte, o el
-            // contenido se comprimia durante el gesto). Los margenes
-            // viven en la clase CSS: al terminar se limpian los
-            // estilos en linea y el detalle recupera su aire 14/16
-            // en vez de quedarse pegado verticalmente.
+            // Apertura/cierre suaves: se animan juntos altura, margen
+            // superior Y aire inferior (16px), con la misma curva.
+            // Si el aire inferior no se anima, al cerrar la altura
+            // llega a 0 pero quedan 16px de padding vivos y al
+            // ocultar el detalle al final todo pega un golpe de
+            // 16px: sube suave, para y cierra de golpe. Animandolo
+            // a la vez, el total llega a cero sin escalon. Los
+            // margenes viven en la clase CSS: al terminar se limpian
+            // los estilos en linea y el detalle recupera su aire
+            // 14/16 en vez de quedarse pegado verticalmente.
             var animarDetalle = function (abrir) {
                 var reducir = window.matchMedia &&
                     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -606,38 +609,60 @@
                 }
                 var terminar = function () {
                     detalle._animacionChevron = null;
+                    // Al cerrar, ocultar ANTES de limpiar estilos: si
+                    // se limpian con el detalle visible, el aire
+                    // 14/16 de la clase reaparece un instante y se
+                    // ve el escalon final.
+                    if (!abrir) detalle.style.display = 'none';
                     detalle.classList.remove('hucha-cuenta-detalle-animando');
                     detalle.style.height = '';
                     detalle.style.marginTop = '';
                     detalle.style.paddingBottom = '';
                     detalle.style.opacity = '';
-                    if (!abrir) detalle.style.display = 'none';
                 };
+                // Estado actual congelado: si se toca el chevron a
+                // mitad de animacion, se parte de donde va, sin salto.
+                var visible = detalle.style.display !== 'none';
+                var cs = visible ? window.getComputedStyle(detalle) : null;
+                var hAct = cs ? parseFloat(cs.height) || 0 : 0;
+                var mAct = cs ? parseFloat(cs.marginTop) || 0 : 0;
+                var pAct = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
+                var oAct = cs ? parseFloat(cs.opacity) : 0;
                 if (abrir) {
                     detalle.style.display = '';
-                    detalle.style.height = '';
-                    detalle.style.marginTop = '';
-                    detalle.style.paddingBottom = '';
-                    detalle.style.opacity = '';
-                    var altoFinal = detalle.scrollHeight;
-                    detalle.style.height = '0px';
-                    detalle.style.marginTop = '0px';
-                    detalle.style.opacity = '0';
+                    var altoFinal = detalle._altoDetalle || 0;
+                    if (!visible || !altoFinal) {
+                        detalle.style.height = '';
+                        detalle.style.marginTop = '';
+                        detalle.style.paddingBottom = '';
+                        detalle.style.opacity = '';
+                        altoFinal = detalle.scrollHeight;
+                        detalle._altoDetalle = altoFinal;
+                        hAct = 0; mAct = 0; pAct = 0; oAct = 0;
+                    }
+                    detalle.style.height = hAct + 'px';
+                    detalle.style.marginTop = mAct + 'px';
+                    detalle.style.paddingBottom = pAct + 'px';
+                    detalle.style.opacity = String(oAct);
                     // Reflow: sin esto el navegador junta el estado
                     // inicial y el final y no hay transición.
                     void detalle.offsetHeight;
                     detalle.classList.add('hucha-cuenta-detalle-animando');
                     detalle.style.height = altoFinal + 'px';
                     detalle.style.marginTop = '14px';
+                    detalle.style.paddingBottom = '16px';
                     detalle.style.opacity = '1';
                 } else {
-                    var altoInicial = detalle.offsetHeight;
-                    detalle.style.height = altoInicial + 'px';
-                    detalle.style.opacity = '1';
+                    if (!detalle._altoDetalle) detalle._altoDetalle = detalle.scrollHeight;
+                    detalle.style.height = hAct + 'px';
+                    detalle.style.marginTop = mAct + 'px';
+                    detalle.style.paddingBottom = pAct + 'px';
+                    detalle.style.opacity = String(oAct);
                     void detalle.offsetHeight;
                     detalle.classList.add('hucha-cuenta-detalle-animando');
                     detalle.style.height = '0px';
                     detalle.style.marginTop = '0px';
+                    detalle.style.paddingBottom = '0px';
                     detalle.style.opacity = '0';
                 }
                 detalle._animacionChevron = setTimeout(terminar, 380);
