@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20270102-sync-disk-io1';
+const VERSION = '20270102-sync-disk-io-panel1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -51,7 +51,7 @@ const SHELL = [
     'js/core/app-main-interacciones.js?v=20270102-toast-arrastrar1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
     'js/features/finanzas/finanzas-cartera.js?v=20270102-cartera-foto-reemplazar1',
-    'js/features/finanzas/inversiones-tiempo-real.js?v=20270102-sync-disk-io1',
+    'js/features/finanzas/inversiones-tiempo-real.js?v=20270102-sync-disk-io-panel1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
     'js/features/agenda/compra.js?v=20270101-ejercicio-titulo1',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
@@ -60,7 +60,7 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20270102-sync-disk-io1',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20270102-sync-disk-io-panel1',
     'js/features/finanzas/finanzas-huchas.js?v=20270102-1m-30nov1',
     'css/core/modal-importes-inputs.css?v=20270101-ejercicio-titulo1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
@@ -86,7 +86,7 @@ const SHELL = [
     'js/core/alimentos-local.js?v=20261213-secciones',
     'js/features/nutricion/nutricion-filterbar-sync.js?v=20261210-cache1',
     'js/core/notifications-agenda.js?v=20270101-habito-notif-acciones1',
-    'js/core/supabase-sync.js?v=20270102-sync-disk-io1',
+    'js/core/supabase-sync.js?v=20270102-sync-disk-io-panel1',
     'js/features/horario/horario-laboral.js?v=20270101-calendario-deslizar1',
     'js/features/sockets/tuya-sockets.js?v=20261210-cache1',
     'js/core/scroll-seccion.js?v=20261213-scroll-seccion1',

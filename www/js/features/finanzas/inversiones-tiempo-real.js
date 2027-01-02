@@ -786,6 +786,11 @@
 
     // ---------- Cálculo de la vista ----------
     function vistaActual() {
+        // Panel general siempre en Total (sin tags): el rango es el
+        // del selector de periodo. Al quitar los tags quedó una
+        // referencia a `rango` sin definir y pintar() moría antes
+        // de dibujar el panel, aunque las mini gráficas sí salían.
+        var rango = estado.rango;
         var pos = posiciones();
         var conDatos = pos.filter(function (p) { return p.cantidad && estado.datos[p.isin]; });
         var constante = pos.filter(function (p) { return !(p.cantidad && estado.datos[p.isin]); })
@@ -967,7 +972,7 @@
     function pintar() {
         if (!window._sesionConfirmada) return;
         var el = panel();
-        if (!el) return;
+        if (!el) { iniciar(); return; }
         var v = vistaActual();
         var pos = v.pos;
         if (!pos.length) { el.style.display = 'none'; return; }
@@ -1210,13 +1215,18 @@
         svg.addEventListener('pointerup', salir);
     }
 
+    var panelIniciado = false;
     function iniciar() {
         var lista = document.getElementById('listaInversiones');
-        if (!lista || panel()) return;
-        var el = document.createElement('div');
-        el.id = 'panelInversionesTR';
-        el.style.marginBottom = '14px';
-        lista.parentNode.insertBefore(el, lista);
+        if (!lista) return;
+        if (!panel()) {
+            var el = document.createElement('div');
+            el.id = 'panelInversionesTR';
+            el.style.marginBottom = '14px';
+            lista.parentNode.insertBefore(el, lista);
+        }
+        if (panelIniciado) { aplicarValores(); pintar(); return; }
+        panelIniciado = true;
         // Caché inmediata para pintar sin esperar a la red.
         posiciones().forEach(function (p) {
             if (p.isin && !estado.datos[p.isin]) {
