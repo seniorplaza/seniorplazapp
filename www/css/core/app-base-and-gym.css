@@ -873,6 +873,15 @@
             overflow: visible;
             z-index: 0;
         }
+        /* Ancho completo siempre dentro de la lista: el drag fija un width
+           en línea y, si sobrevive al soltar, la tarjeta y su contorno se
+           estrechan. Solo en la lista, no en el clon fallback del drag. */
+        #listaCuentas .card-input-group.hucha-cuenta-card,
+        #listaInversiones .card-input-group.hucha-cuenta-card {
+            width: 100% !important;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
         .card-input-group.hucha-cuenta-card::before {
             content: '';
             position: absolute;
