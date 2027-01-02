@@ -471,12 +471,12 @@
             chevron.className = 'hucha-cuenta-chevron';
             chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
             chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-            chevron.style.cssText = 'position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:3;width:34px;height:18px;padding:0;border:1px solid ' +
-                (libreNegativo ? 'rgba(248,113,113,0.75)' : 'rgba(244,114,182,0.65)') +
-                ';border-radius:999px;background:rgba(15,23,42,0.96);color:' + (libreNegativo ? '#fca5a5' : '#f9a8d4') +
-                ';display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;';
-            chevron.innerHTML = '<span class="material-symbols-rounded" style="font-size:18px;line-height:1;">' +
-                (abierta ? 'keyboard_arrow_up' : 'keyboard_arrow_down') + '</span>';
+            chevron.style.cssText = 'position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
+            var colorContorno = libreNegativo ? '#7f3a46' : '#3b4a63';
+            chevron.innerHTML = '<svg width="60" height="16" viewBox="0 0 60 16" aria-hidden="true" focusable="false" style="display:block;overflow:visible;">' +
+                '<path d="M1 15.2 C7 15.2 9.5 14.6 11 10.8 C12.2 7.8 12.8 3.4 17.5 2.6 L42.5 2.6 C47.2 3.4 47.8 7.8 49 10.8 C50.5 14.6 53 15.2 59 15.2 L59 17 L1 17 Z" fill="#0b1322"/>' +
+                '<path d="M1 15.2 C7 15.2 9.5 14.6 11 10.8 C12.2 7.8 12.8 3.4 17.5 2.6 L42.5 2.6 C47.2 3.4 47.8 7.8 49 10.8 C50.5 14.6 53 15.2 59 15.2" fill="none" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+                '<path class="hucha-cuenta-triangulo" d="' + (abierta ? 'M24.5 13.8 L35.5 13.8 Q37 13.8 36.2 12.4 L31.2 8.2 Q30 7.2 28.8 8.2 L23.8 12.4 Q23 13.8 24.5 13.8 Z' : 'M24.5 8 L35.5 8 Q37 8 36.2 9.4 L31.2 13.6 Q30 14.6 28.8 13.6 L23.8 9.4 Q23 8 24.5 8 Z') + '" fill="' + colorContorno + '" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
             });
@@ -488,7 +488,8 @@
                 detalle.style.display = abierta ? '' : 'none';
                 chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
                 chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
-                chevron.firstChild.textContent = abierta ? 'keyboard_arrow_up' : 'keyboard_arrow_down';
+                var triangulo = chevron.querySelector('.hucha-cuenta-triangulo');
+                if (triangulo) triangulo.setAttribute('d', abierta ? 'M24.5 13.8 L35.5 13.8 Q37 13.8 36.2 12.4 L31.2 8.2 Q30 7.2 28.8 8.2 L23.8 12.4 Q23 13.8 24.5 13.8 Z' : 'M24.5 8 L35.5 8 Q37 8 36.2 9.4 L31.2 13.6 Q30 14.6 28.8 13.6 L23.8 9.4 Q23 8 24.5 8 Z');
             });
             div.appendChild(detalle);
             div.appendChild(chevron);
