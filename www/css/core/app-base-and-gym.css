@@ -299,7 +299,8 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            animation: text-shine 8s linear infinite;
+            /* Degradado pausado (reversible): animation: text-shine 8s linear infinite; */
+            animation: none;
         }
         .welcome-fecha {
             font-size: clamp(0.7rem, 2vw, 0.9rem);
@@ -440,7 +441,8 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            animation: text-shine 8s linear infinite;
+            /* Degradado pausado (reversible): animation: text-shine 8s linear infinite; */
+            animation: none;
         }
 
         @keyframes traspasoSwipe {
@@ -833,6 +835,64 @@
         
         .card-input-group:focus-within:not(.disabled) { 
             background: rgba(17, 24, 39, 0.3); 
+        }
+
+        /* Tarjeta con hucha: fondo y borde viven en ::before y se recortan
+           de verdad en la meseta del chevron (máscara que excluye esa zona),
+           sin parche de color plano sobre el degradado. El SVG del botón
+           solo dibuja el contorno de la meseta y el triángulo. */
+        .card-input-group.hucha-cuenta-card {
+            background: transparent;
+            border-color: transparent;
+            overflow: visible;
+            z-index: 0;
+        }
+        .card-input-group.hucha-cuenta-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            box-sizing: border-box;
+            border-radius: inherit;
+            background: linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%);
+            border: 2px solid rgb(30, 41, 59);
+            pointer-events: none;
+            -webkit-mask-image: linear-gradient(#000 0 0), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='16' viewBox='0 0 60 16'%3E%3Cpath d='M10 16 Q14.5 16 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 16 50 16 Z' fill='%23000'/%3E%3C/svg%3E");
+            -webkit-mask-size: 100% 100%, 60px 16px;
+            -webkit-mask-position: 0 0, 50% 100%;
+            -webkit-mask-repeat: no-repeat;
+            -webkit-mask-composite: xor;
+            mask-image: linear-gradient(#000 0 0), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='16' viewBox='0 0 60 16'%3E%3Cpath d='M10 16 Q14.5 16 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 16 50 16 Z' fill='%23000'/%3E%3C/svg%3E");
+            mask-size: 100% 100%, 60px 16px;
+            mask-position: 0 0, 50% 100%;
+            mask-repeat: no-repeat;
+            mask-composite: exclude;
+        }
+        .card-input-group.hucha-cuenta-card:focus-within:not(.disabled)::before {
+            background: rgba(17, 24, 39, 0.3);
+        }
+        .card-input-group.hucha-cuenta-card.disabled::before {
+            border-style: dashed;
+        }
+        .card-input-group.hucha-cuenta-card.sortable-ghost {
+            background: transparent !important;
+            box-shadow: none !important;
+        }
+        .card-input-group.hucha-cuenta-card.sortable-ghost::before {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.6);
+            box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.6);
+        }
+        .card-input-group.hucha-cuenta-card.sortable-drag,
+        .card-input-group.hucha-cuenta-card.sortable-fallback {
+            background: transparent !important;
+        }
+        .card-input-group.hucha-cuenta-card.sortable-drag::before,
+        .card-input-group.hucha-cuenta-card.sortable-fallback::before {
+            background: rgba(15, 23, 42, 0.98);
+        }
+        @media print {
+            .card-input-group.hucha-cuenta-card::before { display: none; }
         }
 
         /* Estilos para drag & drop */
@@ -4394,7 +4454,8 @@
                 rgba(16, 185, 129, 0.4) 50%,
                 transparent 100%
             );
-            animation: sweepBorder 5s ease-in-out infinite;
+            /* Degradado pausado (reversible): animation: sweepBorder 5s ease-in-out infinite; */
+            animation: none;
         }
         
         .total-box-animated > * {
@@ -4515,7 +4576,8 @@
                 rgba(16, 185, 129, 0.4) 50%,
                 transparent 100%
             );
-            animation: sweepBorder 5s ease-in-out infinite;
+            /* Degradado pausado (reversible): animation: sweepBorder 5s ease-in-out infinite; */
+            animation: none;
         }
         
         .total-box-animated-mobile > * {
