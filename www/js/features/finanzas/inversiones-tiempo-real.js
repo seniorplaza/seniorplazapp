@@ -107,7 +107,15 @@
             puntos = intra;
         } else {
             var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : Infinity;
-            var desde = dias === Infinity ? 0 : ahora - dias * 86400000;
+            // Calendario real: la ventana termina en el ultimo dato,
+            // no en hoy. En fin de semana/festivo, 1S son los 7 dias
+            // hasta el ultimo cierre (con sus dias cerrados en plano),
+            // no una ventana vacia que luego se estira a todo el ancho.
+            var finDatos = Math.max(
+                hist.length ? hist[hist.length - 1].t : 0,
+                intra.length ? intra[intra.length - 1].t : 0,
+                datos.fechaPrecio || 0);
+            var desde = dias === Infinity ? 0 : (finDatos || ahora) - dias * 86400000;
             puntos = hist.filter(function (p) { return p.t >= desde; });
             // Sustituye el cierre de hoy por el intradía de hoy si existe.
             if (intra.length) {
@@ -151,21 +159,67 @@
         return out;
     }
     // Serie para pintar, estilo Trade Republic: remuestreo por medias
-    // a unos 140 puntos (primer y ultimo exactos) para que la linea no
-    // salga con piquitos de cada tick ni apelotonada donde hay mas
-    // datos (en 1S el intradia de hoy tapaba los cierres diarios).
-    function serieGrafica(serie, max) {
+    // en cubos de TIEMPO del dominio (primer y ultimo exactos), no por
+    // numero de puntos. Por numero, el intradia de hoy (cientos de
+    // puntos) se comia los cierres diarios y los dias cerrados en
+    // plano desaparecian en una diagonal; por tiempo, cada tramo del
+    // calendario conserva su sitio y su forma.
+    function serieGrafica(serie, max, dominio) {
         max = max || 140;
         if (!serie || serie.length <= max) return serie || [];
         var out = [serie[0]];
-        for (var i = 1; i < max - 1; i++) {
-            var a = Math.floor(i * serie.length / max);
-            var b = Math.max(a + 1, Math.floor((i + 1) * serie.length / max));
-            var st = 0, sv = 0;
-            for (var k = a; k < b; k++) { st += serie[k].t; sv += serie[k].v; }
-            out.push({ t: st / (b - a), v: sv / (b - a) });
+        if (dominio && dominio.hasta > dominio.desde) {
+            var ancho = (dominio.hasta - dominio.desde) / (max - 1);
+            var cubos = {};
+            serie.forEach(function (p) {
+                var i = Math.floor((p.t - dominio.desde) / ancho);
+                i = Math.max(0, Math.min(max - 1, i));
+                if (!cubos[i]) cubos[i] = { st: 0, sv: 0, n: 0 };
+                cubos[i].st += p.t; cubos[i].sv += p.v; cubos[i].n++;
+            });
+            Object.keys(cubos).map(Number).sort(function (a, b) { return a - b; })
+                .forEach(function (i) {
+                    if (i === 0 || i === max - 1) return;
+                    out.push({ t: cubos[i].st / cubos[i].n, v: cubos[i].sv / cubos[i].n });
+                });
+        } else {
+            for (var i = 1; i < max - 1; i++) {
+                var a = Math.floor(i * serie.length / max);
+                var b = Math.max(a + 1, Math.floor((i + 1) * serie.length / max));
+                var st = 0, sv = 0;
+                for (var k = a; k < b; k++) { st += serie[k].t; sv += serie[k].v; }
+                out.push({ t: st / (b - a), v: sv / (b - a) });
+            }
         }
         out.push(serie[serie.length - 1]);
+        return out;
+    }
+    // Calendario real para pintar: el eje X es tiempo de verdad, asi
+    // que los dias sin mercado ocupan su sitio en plano, como en
+    // Trade Republic. Sin esto, unir el cierre del miercoles con el
+    // del lunes dibuja una diagonal como si hubiera variado en fin
+    // de semana. Se inserta un punto de aguante con el valor anterior
+    // hasta la apertura (07:00 Madrid) de la siguiente sesion; el
+    // movimiento aparece entonces dentro de esa sesion. Y si el
+    // primer dato cae despues del inicio del dominio, el tramo
+    // inicial va plano en ese primer valor.
+    function serieCalendario(serie, dominio, rango) {
+        if (!serie || !serie.length || !dominio || rango === 'dia') return serie || [];
+        var out = [];
+        if (serie[0].t > dominio.desde)
+            out.push({ t: dominio.desde, v: serie[0].v });
+        serie.forEach(function (p, i) {
+            if (i > 0 && p.t - serie[i - 1].t > 36 * 3600000) {
+                var apertura = inicioSesionDia(p.t);
+                var aguante = (apertura > serie[i - 1].t && apertura < p.t)
+                    ? apertura : p.t - 60000;
+                if (aguante > serie[i - 1].t)
+                    out.push({ t: aguante, v: serie[i - 1].v });
+            }
+            out.push(p);
+        });
+        if (out[out.length - 1].t < dominio.hasta)
+            out.push({ t: dominio.hasta, v: out[out.length - 1].v });
         return out;
     }
     // Camino suavizado (Catmull-Rom a Bezier) con controles recortados
@@ -343,14 +397,14 @@
         return comoUtc - Math.floor(t / 1000) * 1000;
     }
     function corregirHora(t) { return t - desplazamientoMadrid(t); }
-    // Dominio temporal del eje X: Dia = sesion completa 07:00-23:00
-    // Europe/Madrid de una vez (a las 08:14 los datos ocupan ~1/16 del
-    // ancho, como Trade Republic; el futuro queda vacio). Semana/mes =
-    // primer dato visible a ultimo dato visible: usar ahora-7/31 dias
-    // dejaba un hueco a la izquierda porque el primer cierre diario
-    // disponible cae despues de ese instante exacto (y no hay cierres
-    // en fin de semana). Ano conserva su ventana completa y Max va del
-    // primer al ultimo dato, como ya se veian bien.
+    // Dominio temporal del eje X, calendario real en todos los
+    // rangos: Dia = sesion completa 07:00-23:00 Europe/Madrid (la
+    // linea se queda donde paro el mercado y el futuro queda vacio).
+    // Semana/mes/ano = ventana completa de 7/31/366 dias terminada en
+    // el ultimo dato, no en hoy ni del primer al ultimo punto: asi
+    // los dias cerrados ocupan su sitio en plano, como en Trade
+    // Republic, en vez de borrarse y estirar el resto a todo el
+    // ancho. Max va del primer al ultimo dato.
     function inicioSesionDia(t) {
         var partes = {};
         new Intl.DateTimeFormat('en-GB', {
@@ -366,10 +420,11 @@
             if (ahora < ini) ini -= 86400000; // antes de las 07:00: sesion anterior
             return { desde: ini, hasta: ini + 16 * 3600000 };
         }
-        if ((rango === 'semana' || rango === 'mes') && serie && serie.length)
-            return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
-        if (rango === 'ano') return { desde: ahora - 366 * 86400000, hasta: ahora };
-        return { desde: serie[0].t, hasta: serie[serie.length - 1].t };
+        if (!serie || !serie.length) return { desde: ahora, hasta: ahora };
+        var fin = serie[serie.length - 1].t;
+        var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : 0;
+        if (dias) return { desde: fin - dias * 86400000, hasta: fin };
+        return { desde: serie[0].t, hasta: fin };
     }
     // Escala vertical simetrica centrada en la referencia (cierre
     // anterior en Dia, inicio del periodo en el resto): la referencia
@@ -532,7 +587,7 @@
     // ---------- Pintado ----------
     function svgGrafica(serie, sube, lineaCoste, dominio, baseRef, etiquetaRef, rango) {
         var movil = esMovil();
-        serie = serieGrafica(serie, movil ? 130 : 180);
+        serie = serieGrafica(serie, movil ? 130 : 180, dominio);
         var W = movil ? 360 : 640, H = movil ? 215 : 220, PX = 8, PT = movil ? 20 : 14, PB = 10;
         var vals = serie.map(function (p) { return p.v; });
         var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
@@ -543,14 +598,13 @@
             if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
             var mg = (max - min) * 0.1; max += mg; min -= mg;
         }
-        // 1D manda el reloj: eje completo 07:00-23:00 y la linea se
-        // queda donde paro el mercado (a las 14:00, sobre la mitad),
-        // con el resto del dia vacio como en Trade Republic. En el
-        // resto de rangos, huecos iguales entre puntos para repartirla
-        // por todo el ancho sin apelotonar el intradia de hoy.
-        var porReloj = rango === 'dia' && dominio;
+        // Calendario real en todos los rangos: cada punto va en su
+        // fecha/hora dentro del dominio. En 1D la linea se queda
+        // donde paro el mercado con el resto del dia vacio; en 1S
+        // los dias cerrados quedan en plano en su sitio, como en
+        // Trade Republic, sin repartir puntos por huecos iguales.
         var x = function (i) {
-            return PX + (W - PX * 2) * (porReloj
+            return PX + (W - PX * 2) * (dominio
                 ? fraccionEnDominio(serie[i].t, dominio)
                 : (serie.length === 1 ? 0.5 : i / (serie.length - 1)));
         };
@@ -608,19 +662,24 @@
             if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
             var mg = (max - min) * 0.08; max += mg; min -= mg;
         }
-        var durVela = velas.length > 1 ? Math.max(60000, velas[1].t - velas[0].t) : 900000;
-        // Semana/mes: una vela por sesion y huecos iguales entre sesiones.
-        // Asi la primera ocupa el borde izquierdo util y la ultima el
-        // derecho, sin aire artificial por noches/fines de semana.
-        var porHuecos = rango !== 'dia'; // 1D por reloj, como la linea
-        var paso = porHuecos || !dominio
-            ? (W - PX - PR) / Math.max(1, velas.length)
-            : (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde);
+        // Calendario real tambien en velas: cada vela va en su fecha
+        // dentro del dominio y los dias cerrados quedan como hueco
+        // sin vela, igual que el tramo plano de la linea. La duracion
+        // es la del intervalo del rango (no la distancia entre las
+        // dos primeras velas, que tras un festivo seria de dias).
+        var durVela = rango === 'dia' ? 900000
+            : rango === 'ano' ? 7 * 86400000
+            : rango === 'max' ? 30 * 86400000 : 86400000;
+        var paso = dominio
+            ? (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde)
+            : (W - PX - PR) / Math.max(1, velas.length);
         var ancho = Math.max(2, Math.min(26, paso * 0.62));
         var x = function (i) {
-            return porHuecos || !dominio
-                ? PX + paso * (i + 0.5)
-                : PX + (W - PX - PR) * fraccionEnDominio(velas[i].t + durVela / 2, dominio);
+            if (!dominio) return PX + paso * (i + 0.5);
+            // En 1D la vela nace al inicio de su cuarto de hora y se
+            // centra en el; en el resto, su fecha es la de la sesion.
+            var tCentro = rango === 'dia' ? velas[i].t + durVela / 2 : velas[i].t;
+            return PX + (W - PX - PR) * fraccionEnDominio(tCentro, dominio);
         };
         var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
         var rejilla = [0, 0.5, 1].map(function (f) {
@@ -704,8 +763,9 @@
         }).join('');
 
         if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango);
-        if (v.serie && v.serie.length) v.serieGrafica = serieGrafica(v.serie, movil ? 130 : 180);
         if (v.serie && v.serie.length) v.dominio = dominioRango(estado.rango, v.serie);
+        if (v.serie && v.serie.length) v.serieGrafica = serieGrafica(
+            serieCalendario(v.serie, v.dominio, estado.rango), movil ? 130 : 180, v.dominio);
         var cuerpo;
         if (v.sinDatos || !v.serie || v.serie.length < 2) {
             var faltaCantidad = pos.some(function (p) { return p.isin && !p.cantidad; });
@@ -858,25 +918,27 @@
             var frac = (clientX - rect.left) / rect.width;
             var n = esVelas ? v.velas.length : serieT.length;
             var i, x;
-            if (estado.rango === 'dia' && v.dominio) {
-                // 1D por reloj: el dedo marca una hora del eje
-                // 07:00-23:00 y se elige el punto/vela mas cercano,
-                // sin estirar los datos hasta el borde derecho.
+            if (v.dominio) {
+                // Calendario real: el dedo marca una fecha/hora del
+                // dominio y se elige el punto/vela mas cercano, en
+                // todos los rangos. En un tramo plano de dias cerrados
+                // el cursor se queda en el aguante de ese valor.
                 var anchoUtil = W - PX - PR;
                 var fracUtil = Math.max(0, Math.min(1, (frac * W - PX) / anchoUtil));
                 var tDedo = v.dominio.desde + fracUtil * (v.dominio.hasta - v.dominio.desde);
+                var tDe = function (k) {
+                    return esVelas
+                        ? v.velas[k].t + (estado.rango === 'dia' ? 450000 : 0)
+                        : serieT[k].t;
+                };
                 i = 0;
                 var mejor = Infinity;
                 for (var k = 0; k < n; k++) {
-                    var tk = esVelas ? v.velas[k].t + 450000 : serieT[k].t;
-                    var dif = Math.abs(tk - tDedo);
+                    var dif = Math.abs(tDe(k) - tDedo);
                     if (dif < mejor) { mejor = dif; i = k; }
                 }
-                x = PX + anchoUtil * fraccionEnDominio(
-                    esVelas ? v.velas[i].t + 450000 : serieT[i].t, v.dominio);
+                x = PX + anchoUtil * fraccionEnDominio(tDe(i), v.dominio);
             } else {
-                // Resto de rangos repartidos por huecos iguales: el
-                // dedo elige por posicion, no por reloj.
                 i = esVelas ? Math.floor(frac * n) : Math.round(frac * (n - 1));
                 i = Math.max(0, Math.min(n - 1, i));
                 x = esVelas
@@ -951,6 +1013,6 @@
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
         dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica,
         svgGrafica: svgGrafica, svgVelas: svgVelas, detalleTarjeta: detalleTarjeta,
-        serieGrafica: serieGrafica, caminoSuave: caminoSuave
+        serieGrafica: serieGrafica, serieCalendario: serieCalendario, caminoSuave: caminoSuave
     };
 })();
