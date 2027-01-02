@@ -538,10 +538,10 @@
             var pctLibre = Math.max(0, 100 - pctHuchas);
             var libreNegativo = info.libre < -0.005;
             var filas = ((info.detalle && info.detalle.huchas) || []).map(function (x) {
-                return '<div style="display:flex;align-items:center;gap:9px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:9px 11px;font-size:12px;">' +
+                return '<button type="button" class="hucha-cuenta-pastilla" data-hucha-id="' + esc(x.hucha.id) + '" aria-label="Abrir detalle de ' + esc(x.hucha.nombre) + '" style="display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:9px 11px;font-size:12px;font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;">' +
                     iconoHucha(x.hucha, 14, 26) +
                     '<span style="flex:1;min-width:0;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
-                    '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></div>';
+                    '<strong style="color:#f8fafc;white-space:nowrap;">' + fmt(x.importe) + '</strong></button>';
             }).join('');
             var claveAbierta = String(activo.tipo || '') + '|' + String(activo.nombre || '').toLowerCase();
             var abierta = !!huchasCuentaAbiertas[claveAbierta];
@@ -561,6 +561,18 @@
                 (detalleInversion
                     ? '<div style="' + (tieneHucha ? 'margin-top:16px;border-top:1px solid rgba(148,163,184,0.16);padding-top:14px;' : '') + '">' + detalleInversion + '</div>'
                     : '');
+            // La pastilla de cada hucha abre su detalle, sin
+            // arrastrar la tarjeta ni cerrar el desplegable.
+            Array.prototype.forEach.call(detalle.querySelectorAll('.hucha-cuenta-pastilla'), function (pastilla) {
+                ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
+                    pastilla.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
+                });
+                pastilla.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    abrirDetalleHucha(pastilla.getAttribute('data-hucha-id'));
+                });
+            });
             var chevron = document.createElement('button');
             chevron.type = 'button';
             chevron.className = 'hucha-cuenta-chevron';
