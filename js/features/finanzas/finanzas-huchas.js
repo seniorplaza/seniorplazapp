@@ -473,7 +473,15 @@
             }
             if (!activo) return;
             var info = libreDeActivo(activo, asignados);
-            if (info.apartado <= 0.005) return;
+            // Las tarjetas de inversión llevan el MISMO chevron de meseta
+            // que las de bancos: al abrirlo se ve su rentabilidad y la del
+            // periodo marcado. Si además tiene hucha, un solo chevron abre
+            // ambos detalles, sin dos mesetas peleándose.
+            var detalleInversion = tipoCard === 'inversion' &&
+                root._inversionesTR && typeof root._inversionesTR.detalleTarjeta === 'function'
+                ? root._inversionesTR.detalleTarjeta(activo.nombre) : '';
+            var tieneHucha = info.apartado > 0.005;
+            if (!tieneHucha && !detalleInversion) return;
             // La clase pasa el fondo a ::before enmascarado: la meseta se
             // recorta de verdad, sin parche oscuro sobre el degradado. El
             // contorno lo dibuja un único trazo SVG de toda la tarjeta.
@@ -529,7 +537,7 @@
             var pctHuchas = activo.valor > 0 ? Math.max(0, Math.min(100, info.apartado / activo.valor * 100)) : 100;
             var pctLibre = Math.max(0, 100 - pctHuchas);
             var libreNegativo = info.libre < -0.005;
-            var filas = (info.detalle.huchas || []).map(function (x) {
+            var filas = ((info.detalle && info.detalle.huchas) || []).map(function (x) {
                 return '<div style="display:flex;align-items:center;gap:9px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.65);border-radius:11px;padding:9px 11px;font-size:12px;">' +
                     iconoHucha(x.hucha, 14, 26) +
                     '<span style="flex:1;min-width:0;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(x.hucha.nombre) + '</span>' +
@@ -543,17 +551,25 @@
             var detalle = document.createElement('div');
             detalle.className = 'hucha-cuenta-detalle';
             detalle.style.cssText = 'margin-top:14px;padding-bottom:16px;' + (abierta ? '' : 'display:none;');
-            detalle.innerHTML =
+            detalle.innerHTML = (tieneHucha ?
                 '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
                 '<div style="background:rgba(236,72,153,0.11);border:1px solid rgba(244,114,182,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#f9a8d4;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
                 '<div style="background:' + (libreNegativo ? 'rgba(239,68,68,0.13)' : 'rgba(16,185,129,0.11)') + ';border:1px solid ' + (libreNegativo ? 'rgba(248,113,113,0.45)' : 'rgba(52,211,153,0.35)') + ';border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:' + (libreNegativo ? '#fca5a5' : '#6ee7b7') + ';">LIBRE</div><div style="font-size:15px;font-weight:900;color:' + (libreNegativo ? '#fecaca' : '#f8fafc') + ';margin-top:3px;white-space:nowrap;">' + fmt(info.libre) + '</div></div></div>' +
                 '<div style="height:8px;border-radius:999px;background:rgba(51,65,85,0.75);overflow:hidden;display:flex;margin-top:12px;"><div style="width:' + pctHuchas + '%;background:linear-gradient(90deg,#ec4899,#f472b6);"></div><div style="width:' + pctLibre + '%;background:' + (libreNegativo ? '#ef4444' : '#34d399') + ';"></div></div>' +
                 (filas ? '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' + filas + '</div>' : '') +
-                (libreNegativo ? '<div style="margin-top:12px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '');
+                (libreNegativo ? '<div style="margin-top:12px;color:#fecaca;font-size:12px;font-weight:800;line-height:1.45;">Estás tocando una hucha: te faltan ' + fmt(Math.abs(info.libre)) + ' de libre.</div>' : '') : '') +
+                (detalleInversion
+                    ? '<div style="' + (tieneHucha ? 'margin-top:16px;border-top:1px solid rgba(148,163,184,0.16);padding-top:14px;' : '') + '">' + detalleInversion + '</div>'
+                    : '');
             var chevron = document.createElement('button');
             chevron.type = 'button';
             chevron.className = 'hucha-cuenta-chevron';
-            chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
+            var etiquetaChevron = function (ab) {
+                if (tieneHucha && detalleInversion) return ab ? 'Ocultar detalle de la inversión' : 'Mostrar detalle de la inversión';
+                if (detalleInversion) return ab ? 'Ocultar rentabilidad de la inversión' : 'Mostrar rentabilidad de la inversión';
+                return ab ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta';
+            };
+            chevron.setAttribute('aria-label', etiquetaChevron(abierta));
             chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
             chevron.style.cssText = 'position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
             var colorContorno = 'rgb(30,41,59)';
@@ -572,7 +588,7 @@
                 huchasCuentaAbiertas[claveAbierta] = abierta;
                 detalle.style.display = abierta ? '' : 'none';
                 chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-                chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
+                chevron.setAttribute('aria-label', etiquetaChevron(abierta));
                 var triangulo = chevron.querySelector('.hucha-cuenta-triangulo');
                 if (triangulo) triangulo.setAttribute('d', abierta ? 'M24.5 15 L35.5 15 Q37 15 36.1 13.7 L31.1 10.3 Q30 9.4 28.9 10.3 L23.9 13.7 Q23 15 24.5 15 Z' : 'M24.5 8.9 L35.5 8.9 Q37 8.9 36.1 10.2 L31.1 14.1 Q30 15 28.9 14.1 L23.9 10.2 Q23 8.9 24.5 8.9 Z');
             });
@@ -2162,6 +2178,10 @@
     root._procesarAhorroProgramado = procesarAhorroProgramado;
     root._huchasEstadoLibre = estadoLibre;
     root._huchasAvisarLibre = avisarLibreNegativo;
+    root._huchasDecorarCuentas = function () {
+        var listaActivos = activos();
+        decorarCuentasHuchas(listaActivos, asignadoPorActivo(listaActivos));
+    };
 
     function iniciar() {
         datos();
