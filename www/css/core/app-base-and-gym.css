@@ -843,16 +843,15 @@
            sin parche de color plano sobre el degradado. El SVG del botón
            solo dibuja el contorno de la meseta y el triángulo. */
         /* Bancos/inversiones: la pulsación larga arrastra, no selecciona texto.
-           El nombre se sigue editando al tocarlo (al enfocarse sí selecciona). */
+           !important porque la regla global de input restaura user-select:text
+           también con !important y ganaba a esta. El nombre ya no se edita en
+           la tarjeta (readonly): se cambia en el submenú de la cifra. */
         #listaCuentas .card-input-group, #listaInversiones .card-input-group,
+        #listaCuentas .card-input-group *, #listaInversiones .card-input-group *,
         #listaCuentas .card-input-group input, #listaInversiones .card-input-group input {
-            -webkit-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-        }
-        #listaCuentas .cuenta-nombre-input:focus, #listaInversiones .cuenta-nombre-input:focus {
-            -webkit-user-select: text;
-            user-select: text;
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
         }
         .card-input-group.hucha-cuenta-card {
             background: transparent;
