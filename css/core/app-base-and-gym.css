@@ -961,6 +961,12 @@
         .hucha-cuenta-detalle {
             box-sizing: border-box;
             overflow: hidden;
+            /* Los margenes viven aqui, no en linea: al terminar la
+               animacion se limpian los estilos en linea y el detalle
+               vuelve solo a su aire de siempre (14/16), en vez de
+               quedarse pegado arriba y abajo. */
+            margin-top: 14px;
+            padding-bottom: 16px;
         }
         .hucha-cuenta-detalle.hucha-cuenta-detalle-animando {
             transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1),

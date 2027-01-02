@@ -550,7 +550,7 @@
             div.style.cssText = 'width:100%;box-sizing:border-box;';
             var detalle = document.createElement('div');
             detalle.className = 'hucha-cuenta-detalle';
-            detalle.style.cssText = 'margin-top:14px;padding-bottom:16px;' + (abierta ? '' : 'display:none;');
+            detalle.style.cssText = abierta ? '' : 'display:none;';
             detalle.innerHTML = (tieneHucha ?
                 '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
                 '<div style="background:rgba(236,72,153,0.11);border:1px solid rgba(244,114,182,0.35);border-radius:13px;padding:11px 12px;min-width:0;"><div style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:#f9a8d4;">HUCHAS</div><div style="font-size:15px;font-weight:900;color:#f8fafc;margin-top:3px;white-space:nowrap;">' + fmt(info.apartado) + '</div></div>' +
@@ -582,9 +582,12 @@
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
             });
             // Apertura/cierre suaves: se anima la altura del detalle
-            // (con su margen y su aire inferior) para que la tarjeta y
-            // las de abajo se desplacen sin salto. Al terminar se
-            // limpian los estilos en línea y queda como antes.
+            // (con su margen superior; el aire inferior de 16px va
+            // dentro de la altura medida y no se anima aparte, o el
+            // contenido se comprimia durante el gesto). Los margenes
+            // viven en la clase CSS: al terminar se limpian los
+            // estilos en linea y el detalle recupera su aire 14/16
+            // en vez de quedarse pegado verticalmente.
             var animarDetalle = function (abrir) {
                 var reducir = window.matchMedia &&
                     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -619,7 +622,6 @@
                     var altoFinal = detalle.scrollHeight;
                     detalle.style.height = '0px';
                     detalle.style.marginTop = '0px';
-                    detalle.style.paddingBottom = '0px';
                     detalle.style.opacity = '0';
                     // Reflow: sin esto el navegador junta el estado
                     // inicial y el final y no hay transición.
@@ -627,7 +629,6 @@
                     detalle.classList.add('hucha-cuenta-detalle-animando');
                     detalle.style.height = altoFinal + 'px';
                     detalle.style.marginTop = '14px';
-                    detalle.style.paddingBottom = '16px';
                     detalle.style.opacity = '1';
                 } else {
                     var altoInicial = detalle.offsetHeight;
@@ -637,7 +638,6 @@
                     detalle.classList.add('hucha-cuenta-detalle-animando');
                     detalle.style.height = '0px';
                     detalle.style.marginTop = '0px';
-                    detalle.style.paddingBottom = '0px';
                     detalle.style.opacity = '0';
                 }
                 detalle._animacionChevron = setTimeout(terminar, 380);
