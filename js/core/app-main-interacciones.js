@@ -7013,7 +7013,7 @@
                     if (_cardCuenta && Array.isArray(cuenta.historialSaldos)) _cardCuenta._historialSaldos = cuenta.historialSaldos;
                 });
                 datos.inversiones?.forEach(inv => {
-                    addRow('listaInversiones', inv.nombre, parseMoneyInput(String(inv.valor)), 'text-blue-400', 'show_chart', 
+                    addRow('listaInversiones', inv.nombre, parseMoneyInput(String(inv.valor)), 'text-emerald-400', 'show_chart', 
                            _parseActivoPersistido(inv.activo), inv.icono, inv.colorIcono, inv.imagen, 'reforma', inv.colorFondo || '', inv.bgOpacity ?? '');
                     const _cardInv = document.getElementById('listaInversiones')?.lastElementChild;
                     if (_cardInv && Array.isArray(inv.historialSaldos)) _cardInv._historialSaldos = inv.historialSaldos;
@@ -7313,7 +7313,7 @@
                                         lista.removeChild(cardNode);
                                     }
                                 } else if (item.tipo === 'inversion') {
-                                    addRow('listaInversiones', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-blue-400', item.icono || 'show_chart', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null, 'reforma', item.colorFondo || '', item.bgOpacity ?? '');
+                                    addRow('listaInversiones', item.nombre, parseMoneyInput(String(item.valor || 0)), 'text-emerald-400', item.icono || 'show_chart', _parseActivoPersistido(item.activo), item.icono, item.colorIcono, item.imagen || null, 'reforma', item.colorFondo || '', item.bgOpacity ?? '');
                                     const lista = document.getElementById('listaInversiones');
                                     if (lista && lista.lastElementChild) {
                                         cardNode = lista.lastElementChild;
