@@ -4657,7 +4657,10 @@
         const origenCuentaByName = !origen && _origenNombre ? { nombre: _origenNombre, thumb: _findThumbByName(_origenNombre) } : null;
         const catId = window._eopCatId || (window.finanzasData && window._eopId ? (window.finanzasData.operaciones.find(o=>o.id===window._eopId)||{}).categoryId : null);
         const _catRaw = catId && window.finanzasData ? window.finanzasData.categorias.find(c=>c.id===catId) : null;
-        const cat = _catRaw && _catRaw.type === window._eopTipo ? _catRaw : null;
+        // Mismo criterio que el selector: las categorías sin tipo EXPENSE/INCOME
+        // son neutras y valen para gasto e ingreso; exigir igualdad exacta aquí
+        // dejaba la pastilla en «Sin elegir» aunque el selector la marcaba puesta.
+        const cat = _catRaw && (!['EXPENSE','INCOME'].includes(_catRaw.type) || _catRaw.type === window._eopTipo) ? _catRaw : null;
         const isIncome = window._eopTipo === 'INCOME';
 
         const isAdjust = window._eopTipo === 'ADJUST';
