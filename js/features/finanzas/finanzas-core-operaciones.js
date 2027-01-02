@@ -1647,12 +1647,25 @@
                 padding:12px 20px;display:flex;align-items:center;gap:10px;
                 color:#f1f5f9;font-size:14px;font-weight:600;z-index:99999;
                 box-shadow:0 8px 30px rgba(0,0,0,0.4);white-space:nowrap;max-width:min(calc(100vw - 32px), 420px);
-                opacity:0;transition:opacity 0.25s ease;`;
+                opacity:0;transition:opacity 0.25s ease, transform 0.3s ease;touch-action:none;user-select:none;`;
             toast.innerHTML = `<span class="material-symbols-rounded" style="color:#10b981;font-size:20px;">check_circle</span>
                 Traspaso de <strong style="color:#10b981;margin:0 3px;">${fmtEuro(importe)}</strong> realizado correctamente`;
             document.body.appendChild(toast);
+            const temporizadorToast = setTimeout(() => cerrarToastTraspaso(0), 3200);
+            function cerrarToastTraspaso(dir) {
+                if (toast._closed) return; toast._closed = true;
+                clearTimeout(temporizadorToast);
+                toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                toast.style.opacity = '0';
+                toast.style.transform = dir !== 0
+                    ? `translateX(${-50 + dir * 100}%) translateY(0)`
+                    : 'translateX(-50%) translateY(60px)';
+                setTimeout(() => toast.remove(), 300);
+            }
+            if (typeof window._hacerToastArrastrable === 'function') {
+                window._hacerToastArrastrable(toast, cerrarToastTraspaso);
+            }
             requestAnimationFrame(() => { toast.style.opacity = '1'; });
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3200);
         }, 1600);
     }
     document.addEventListener('keydown', function(e) {
@@ -5752,7 +5765,7 @@
         const t = document.createElement('div');
         t.id = 'prog-toast-deshacer';
         const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
-        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
+        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(59,130,246,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;touch-action:none;user-select:none;`;
         const txt = document.createElement('span');
         txt.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;';
         txt.textContent = texto || (anteriores.length + ' programados actualizados');
@@ -5767,12 +5780,26 @@
             });
             guardarFinanzasData();
             if (typeof guardarDatos === 'function') guardarDatos();
-            t.remove();
+            cerrarToastProg(0, true);
             renderHistorialOperaciones();
         };
         t.appendChild(txt); t.appendChild(b);
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), 6000);
+        const temporizadorProg = setTimeout(() => cerrarToastProg(0), 6000);
+        function cerrarToastProg(dir, instantaneo) {
+            if (t._closed) return; t._closed = true;
+            clearTimeout(temporizadorProg);
+            if (instantaneo) { t.remove(); return; }
+            t.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            t.style.opacity = '0';
+            t.style.transform = dir !== 0
+                ? `translateX(${-50 + dir * 100}%) translateY(0)`
+                : 'translateX(-50%) translateY(60px)';
+            setTimeout(() => t.remove(), 300);
+        }
+        if (typeof window._hacerToastArrastrable === 'function') {
+            window._hacerToastArrastrable(t, cerrarToastProg);
+        }
     }
 
     function _progConfirmarRepararSeries() {
@@ -6081,7 +6108,7 @@
         const t = document.createElement('div');
         t.id = 'prog-toast-deshacer';
         const bottom = typeof window._toastBottomOffsetPx === 'function' ? window._toastBottomOffsetPx() : 28;
-        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(239,68,68,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;`;
+        t.style.cssText = `position:fixed;bottom:${bottom}px;left:50%;transform:translateX(-50%);z-index:100001;background:#0f172a;border:1px solid rgba(239,68,68,0.5);border-radius:14px;padding:10px 14px 10px 16px;display:flex;align-items:center;gap:16px;color:#f1f5f9;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.4);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;touch-action:none;user-select:none;`;
         const txt = document.createElement('span');
         txt.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;';
         txt.textContent = borrados.length + (borrados.length === 1 ? ' programado eliminado' : ' programados eliminados');
@@ -6096,12 +6123,26 @@
             });
             guardarFinanzasData();
             if (typeof guardarDatos === 'function') guardarDatos();
-            t.remove();
+            cerrarToastProg(0, true);
             renderHistorialOperaciones();
         };
         t.appendChild(txt); t.appendChild(b);
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), 6000);
+        const temporizadorProg = setTimeout(() => cerrarToastProg(0), 6000);
+        function cerrarToastProg(dir, instantaneo) {
+            if (t._closed) return; t._closed = true;
+            clearTimeout(temporizadorProg);
+            if (instantaneo) { t.remove(); return; }
+            t.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            t.style.opacity = '0';
+            t.style.transform = dir !== 0
+                ? `translateX(${-50 + dir * 100}%) translateY(0)`
+                : 'translateX(-50%) translateY(60px)';
+            setTimeout(() => t.remove(), 300);
+        }
+        if (typeof window._hacerToastArrastrable === 'function') {
+            window._hacerToastArrastrable(t, cerrarToastProg);
+        }
     }
 
     function eliminarProgramado() {

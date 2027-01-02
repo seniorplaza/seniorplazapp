@@ -2280,6 +2280,73 @@
         }
         window._toastBottomOffsetPx = _toastBottomOffsetPx;
 
+
+        // Gesto común de todos los toast de la app (David, 2027-01-02):
+        // siguen el dedo en horizontal (o hacia abajo), se descartan al
+        // pasar el umbral o con un impulso, y si no vuelven a su sitio.
+        // Un toque sin arrastre sigue llegando al botón Deshacer; un
+        // arrastre de verdad suprime el click que vendría al soltar.
+        function _hacerToastArrastrable(el, cerrar) {
+            if (!el || el._toastArrastrable || typeof cerrar !== 'function') return;
+            el._toastArrastrable = true;
+            el.style.touchAction = 'none';
+            el.style.userSelect = 'none';
+            el.style.webkitUserSelect = 'none';
+            el.style.webkitTapHighlightColor = 'transparent';
+            var pointerId = null, startX = 0, startY = 0, dx = 0, dy = 0;
+            var ultimoX = 0, ultimoT = 0, velocidadX = 0, suprimirClick = false;
+            function mover(e) {
+                if (pointerId === null || e.pointerId !== pointerId) return;
+                dx = e.clientX - startX;
+                dy = Math.max(0, e.clientY - startY);
+                var ahora = e.timeStamp != null ? e.timeStamp : Date.now();
+                if (ahora > ultimoT) velocidadX = (e.clientX - ultimoX) / (ahora - ultimoT);
+                ultimoX = e.clientX; ultimoT = ahora;
+                if (Math.abs(dx) > 3 || dy > 3) {
+                    e.preventDefault(); e.stopPropagation();
+                    el.style.transform = 'translateX(calc(-50% + ' + dx + 'px)) translateY(' + dy + 'px) rotate(' + (dx * 0.05) + 'deg)';
+                    el.style.opacity = String(Math.max(0, 1 - Math.max(Math.abs(dx), dy) / 240));
+                }
+            }
+            function soltar(e) {
+                if (pointerId === null || e.pointerId !== pointerId) return;
+                window.removeEventListener('pointermove', mover, true);
+                window.removeEventListener('pointerup', soltar, true);
+                window.removeEventListener('pointercancel', soltar, true);
+                pointerId = null;
+                var impulso = Math.abs(velocidadX) > 0.45 && Math.abs(dx) > 24;
+                if (Math.abs(dx) > 60 || dy > 50 || impulso) {
+                    suprimirClick = true;
+                    cerrar(dx === 0 ? 0 : (dx > 0 ? 1 : -1));
+                } else {
+                    if (Math.abs(dx) > 8 || dy > 8) suprimirClick = true;
+                    el.style.transition = 'opacity 0.3s ease, transform 0.3s cubic-bezier(0.34,1.56,0.64,1)';
+                    el.style.transform = 'translateX(-50%) translateY(0) rotate(0deg)';
+                    el.style.opacity = '1';
+                }
+                dx = 0; dy = 0; velocidadX = 0;
+            }
+            el.addEventListener('pointerdown', function(e) {
+                if (pointerId !== null || el._closed) return;
+                if (e.button !== undefined && e.button !== 0) return;
+                pointerId = e.pointerId;
+                startX = ultimoX = e.clientX; startY = e.clientY;
+                ultimoT = e.timeStamp != null ? e.timeStamp : Date.now();
+                dx = 0; dy = 0; velocidadX = 0;
+                el.style.transition = 'none';
+                window.addEventListener('pointermove', mover, true);
+                window.addEventListener('pointerup', soltar, true);
+                window.addEventListener('pointercancel', soltar, true);
+                e.stopPropagation();
+            }, true);
+            el.addEventListener('click', function(e) {
+                if (!suprimirClick) return;
+                suprimirClick = false;
+                e.preventDefault(); e.stopPropagation();
+            }, true);
+        }
+        window._hacerToastArrastrable = _hacerToastArrastrable;
+
         function _mostrarToast(icono, color, texto) {
             const t = document.createElement('div');
             t.className = 'app-toast';
@@ -2293,7 +2360,6 @@
             t.innerHTML = `<span class="material-symbols-rounded" style="color:${color};font-size:20px;">${icono}</span>${texto}`;
             document.body.appendChild(t);
 
-            let startX = 0, currentX = 0, isDragging = false;
             let autoHideTimeout = setTimeout(() => { _cerrar(); }, 3200);
 
             function _cerrar(swipeDir = 0) {
@@ -2309,35 +2375,7 @@
                 setTimeout(() => t.remove(), 300);
             }
 
-            t.addEventListener('touchstart', (e) => {
-                startX = e.touches[0].clientX;
-                isDragging = true;
-                t.style.transition = 'none';
-                e.stopPropagation();
-            }, { passive: false });
-
-            t.addEventListener('touchmove', (e) => {
-                if (!isDragging) return;
-                e.preventDefault();
-                e.stopPropagation();
-                currentX = e.touches[0].clientX - startX;
-                const rotation = currentX * 0.1;
-                t.style.transform = `translateX(calc(-50% + ${currentX}px)) translateY(0) rotate(${rotation}deg)`;
-                t.style.opacity = 1 - Math.abs(currentX) / 240;
-            }, { passive: false });
-
-            t.addEventListener('touchend', () => {
-                if (!isDragging) return;
-                isDragging = false;
-                if (Math.abs(currentX) > 60) {
-                    _cerrar(currentX > 0 ? 1 : -1);
-                } else {
-                    t.style.transition = 'all 0.3s cubic-bezier(0.34,1.56,0.64,1)';
-                    t.style.transform = 'translateX(-50%) translateY(0) rotate(0deg)';
-                    t.style.opacity = '1';
-                }
-                currentX = 0;
-            });
+            _hacerToastArrastrable(t, _cerrar);
 
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 t.style.opacity = '1';
@@ -11004,27 +11042,7 @@
                 onUndo();
             };
             
-            let startX = 0, currentX = 0, isDragging = false;
-            snack.addEventListener('touchstart', (e) => {
-                startX = e.touches[0].clientX; isDragging = true;
-                snack.style.transition = 'none'; e.stopPropagation();
-            }, { passive: false });
-            snack.addEventListener('touchmove', (e) => {
-                if (!isDragging) return; e.preventDefault(); e.stopPropagation();
-                currentX = e.touches[0].clientX - startX;
-                snack.style.transform = `translateX(calc(-50% + ${currentX}px)) translateY(0) rotate(${currentX*0.1}deg)`;
-                snack.style.opacity = 1 - Math.abs(currentX)/240;
-            }, { passive: false });
-            snack.addEventListener('touchend', () => {
-                if (!isDragging) return; isDragging = false;
-                if (Math.abs(currentX) > 60) _cerrarSnack(currentX > 0 ? 1 : -1);
-                else {
-                    snack.style.transition = 'all 0.3s cubic-bezier(0.34,1.56,0.64,1)';
-                    snack.style.transform = 'translateX(-50%) translateY(0) rotate(0deg)';
-                    snack.style.opacity = '1';
-                }
-                currentX = 0;
-            });
+            _hacerToastArrastrable(snack, _cerrarSnack);
             snack._timer = setTimeout(() => _cerrarSnack(), 5000);
             
             requestAnimationFrame(() => requestAnimationFrame(() => {
