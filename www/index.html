@@ -1016,13 +1016,13 @@
                     <!-- INVERSIONES -->
                     <div class="space-y-6 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
                         <div class="section-header-box"
-                            style="background:rgba(59,130,246,0.07);border:2px solid rgba(59,130,246,0.2);">
+                            style="background:rgba(16,185,129,0.07);border:2px solid rgba(16,185,129,0.2);">
                             <div class="flex flex-row items-center gap-3">
                                 <!-- Contenedor del icono cuadrado centrado verticalmente -->
-                                <div class="flex items-center justify-center shrink-0 cursor-pointer hover:bg-blue-500/10 rounded-xl transition-all"
+                                <div class="flex items-center justify-center shrink-0 cursor-pointer hover:bg-emerald-500/10 rounded-xl transition-all"
                                     style="width:48px;height:48px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);"
-                                    data-icon-selector data-icon-color="blue" title="Mantén pulsado para cambiar icono">
-                                    <span class="material-symbols-rounded text-blue-400"
+                                    data-icon-selector data-icon-color="emerald" title="Mantén pulsado para cambiar icono">
+                                    <span class="material-symbols-rounded text-emerald-400"
                                         style="font-size:24px;">donut_large</span>
                                 </div>
                                 <!-- Contenedor de título y subtítulo en columna -->
@@ -1032,51 +1032,42 @@
                                     </h2>
                                     <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Tu dinero invertido</p>
                                 </div>
-                            </div>
-                        </div>
-                        <!-- Botones: solo en desktop -->
-                        <div class="hidden sm:flex items-center justify-between gap-2 shrink-0 mt-2">
-                            <div class="flex items-center gap-2">
-                                <button onclick="abrirEstadisticasInversiones()"
+                            <!-- Botones: solo en desktop, en el encabezado -->
+                            <div class="hidden sm:flex items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirEstadisticasInversiones()" title="Estadísticas"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:36px;width:36px;" title="Estadísticas">
-                                    <span class="material-symbols-rounded" style="font-size:18px;">equalizer</span>
-                                </button>
-                                <button onclick="abrirArchivo('listaInversiones')"
+                                    style="height:36px;width:36px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;"><span class="material-symbols-rounded"
+                                        style="font-size:18px;">equalizer</span></button>
+                                <button onclick="abrirArchivo('listaInversiones')" title="Ver archivados"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:36px;width:36px;position:relative;" title="Ver archivados">
-                                    <span class="material-symbols-rounded" style="font-size:18px;">archive</span>
-                                    <span class="archive-badge" style="display:none;"></span>
-                                </button>
-                                <button
-                                    onclick="addRow('listaInversiones', 'Nueva Inversión', 0, 'text-blue-400', 'show_chart')"
+                                    style="height:36px;width:36px;position:relative;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;"><span class="material-symbols-rounded"
+                                        style="font-size:18px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="addRow('listaInversiones', 'Nueva Inversión', 0, 'text-blue-400', 'show_chart')"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:44px;padding:0 18px;">
-                                    <span class="text-[12px] font-bold uppercase tracking-wider">Añadir</span>
+                                    style="height:36px;padding:0 14px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
                                 </button>
                             </div>
-                        </div>
-                        <!-- Botones: solo en móvil, en el encabezado -->
-                        <div class="flex sm:hidden items-center justify-between gap-2 mt-2">
-                            <div class="flex items-center gap-2">
-                                <button onclick="abrirEstadisticasInversiones()"
+                            <!-- Botones: solo en móvil, en el encabezado -->
+                            <div class="flex sm:hidden items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirEstadisticasInversiones()" title="Estadísticas"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:34px;width:34px;" title="Estadísticas">
-                                    <span class="material-symbols-rounded" style="font-size:17px;">equalizer</span>
-                                </button>
-                                <button onclick="abrirArchivo('listaInversiones')"
+                                    style="height:34px;width:34px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;"><span class="material-symbols-rounded"
+                                        style="font-size:17px;">equalizer</span></button>
+                                <button onclick="abrirArchivo('listaInversiones')" title="Ver archivados"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:34px;width:34px;position:relative;" title="Ver archivados">
-                                    <span class="material-symbols-rounded" style="font-size:17px;">archive</span>
-                                    <span class="archive-badge" style="display:none;"></span>
-                                </button>
-                                <button
-                                    onclick="addRow('listaInversiones', 'Nueva Inversión', 0, 'text-blue-400', 'show_chart')"
+                                    style="height:34px;width:34px;position:relative;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;"><span class="material-symbols-rounded"
+                                        style="font-size:17px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="addRow('listaInversiones', 'Nueva Inversión', 0, 'text-blue-400', 'show_chart')"
                                     class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                    style="height:34px;width:34px;">
+                                    style="height:34px;width:34px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.55);color:#93c5fd;">
                                     <span class="material-symbols-rounded"
                                         style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
                                 </button>
+                            </div>
+
                             </div>
                         </div>
                         <div id="listaInversiones" class="space-y-3">
@@ -5361,12 +5352,12 @@
 
         <script defer src="js/core/cartera-fusion.js?v=20261218-cartera-fusion1"></script>
         <script defer src="js/core/snapshot-fusion.js?v=20261230-scroll-dia1"></script>
-        <script defer src="js/core/app-main-interacciones.js?v=20270102-inversiones-total-duplicado1"></script>
+        <script defer src="js/core/app-main-interacciones.js?v=20270102-inversiones-encabezado1"></script>
 
         <!-- ANIMACIÓN DE PARTÍCULAS EN EL FONDO -->
         <script defer src="js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1"></script>
         <script defer src="js/features/finanzas/finanzas-cartera.js?v=20270102-cartera-foto-reemplazar1"></script>
-        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20270102-inversiones-total-duplicado1"></script>
+        <script defer src="js/features/finanzas/inversiones-tiempo-real.js?v=20270102-inversiones-encabezado1"></script>
         <script defer src="js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2"></script>
         <script defer src="js/core/background-particles-canvas.js?v=20261211-degradado"></script>
 
