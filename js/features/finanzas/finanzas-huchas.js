@@ -439,12 +439,14 @@
             var viejo = card.querySelector('.hucha-cuenta-resumen');
             if (viejo) viejo.remove();
             card.style.overflow = '';
+            card.classList.remove('hucha-cuenta-card');
             var activo = listaActivos[indice];
             if (!activo) return;
             var info = libreDeActivo(activo, asignados);
             if (info.apartado <= 0.005) return;
-            // Sin recorte: el relleno de la meseta debe tapar el tramo recto
-            // del borde inferior para que el contorno forme la meseta.
+            // La clase pasa fondo/borde a ::before enmascarado: la meseta se
+            // recorta de verdad, sin parche oscuro sobre el degradado.
+            card.classList.add('hucha-cuenta-card');
             card.style.overflow = 'visible';
             var pctHuchas = activo.valor > 0 ? Math.max(0, Math.min(100, info.apartado / activo.valor * 100)) : 100;
             var pctLibre = Math.max(0, 100 - pctHuchas);
@@ -477,8 +479,9 @@
             chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
             chevron.style.cssText = 'position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
             var colorContorno = 'rgb(30,41,59)';
+            // Sin relleno: dentro de la meseta se ve el fondo de la página,
+            // porque la tarjeta está recortada ahí (ver .hucha-cuenta-card).
             chevron.innerHTML = '<svg width="60" height="16" viewBox="0 0 60 16" aria-hidden="true" focusable="false" style="display:block;overflow:visible;">' +
-                '<path d="M10 16 Q14.5 16 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 16 50 16 Z" fill="#0b1322"/>' +
                 '<path d="M0 15 L10 15 Q14.5 15 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 15 50 15 L60 15" fill="none" stroke="' + colorContorno + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
                 '<path class="hucha-cuenta-triangulo" d="' + (abierta ? 'M24.5 13.6 L35.5 13.6 Q37 13.6 36.1 12.3 L31.1 8.9 Q30 8 28.9 8.9 L23.9 12.3 Q23 13.6 24.5 13.6 Z' : 'M24.5 8.2 L35.5 8.2 Q37 8.2 36.1 9.5 L31.1 13.4 Q30 14.3 28.9 13.4 L23.9 9.5 Q23 8.2 24.5 8.2 Z') + '" fill="' + colorContorno + '" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
