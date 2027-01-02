@@ -403,6 +403,7 @@
             var card = input.closest('.card-input-group');
             var labelEl = card ? card.querySelector('input[type="text"]:not(.cuenta-saldo-input):not(.ingreso-simple-neto):not(.gasto-cantidad):not(.ingreso-neto-mes)') : null;
             var label = labelEl ? labelEl.value.trim() : '';
+            var esBanco = !!(card && card.closest('#listaCuentas, #listaInversiones'));
             var valorActual = input.value || '0';
 
             var overlay = document.createElement('div');
@@ -412,7 +413,9 @@
             overlay.innerHTML = `
                 <div id="_modalCantidadBox" style="background:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:24px;width:100%;max-width:360px;padding:28px 24px 24px;box-shadow:0 25px 60px rgba(0,0,0,0.7);animation:slideUp 0.2s ease-out;">
                     <div style="color:#94a3b8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px;">Editar importe</div>
-                    <div style="color:#f1f5f9;font-size:15px;font-weight:800;margin-bottom:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label || '—'}</div>
+                    ${esBanco
+                        ? '<input id="_modalCantidadNombre" type="text" placeholder="Nombre" style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#f1f5f9;font-size:15px;font-weight:800;font-family:Manrope,sans-serif;outline:none;margin-bottom:20px;">'
+                        : `<div style="color:#f1f5f9;font-size:15px;font-weight:800;margin-bottom:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label || '—'}</div>`}
                     <div style="background:#1e293b;border:1px solid rgba(59,130,246,0.25);border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:8px;margin-bottom:12px;position:relative;">
                         <input id="_modalCantidadInput" class="importe-grande" type="text" inputmode="decimal" value="${valorActual}"
                             style="flex:1;background:transparent;border:none;outline:none;color:#f1f5f9;font-size:28px !important;font-weight:900;font-family:Manrope,sans-serif;text-align:center;min-width:0;padding-right:28px;width:100%;box-sizing:border-box;"
@@ -432,6 +435,8 @@
             document.body.appendChild(overlay);
 
             var modalInput = overlay.querySelector('#_modalCantidadInput');
+            var modalNombre = overlay.querySelector('#_modalCantidadNombre');
+            if (modalNombre) modalNombre.value = label;
             requestAnimationFrame(() => { modalInput.focus(); modalInput.select(); });
             if (window.visualViewport) {
                 function _onVVResize() {
@@ -470,6 +475,14 @@
             var _confirmarFn = function() {
                 var nuevoValor = modalInput.value;
                 var notaVal = (overlay.querySelector('#_modalCantidadNota')?.value || '').trim();
+                if (esBanco && modalNombre && labelEl) {
+                    var nuevoNombre = modalNombre.value.trim();
+                    if (nuevoNombre && nuevoNombre !== labelEl.value.trim()) {
+                        labelEl.value = nuevoNombre;
+                        labelEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        labelEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
                 var prevValor = parseMoneyInput(input.value) || 0;
                 var nuevoNum = parseMoneyInput(nuevoValor) || 0;
                 input.value = nuevoValor;
@@ -496,6 +509,7 @@
                     input.dataset.saldoPrev = nuevoNum;
                     if (typeof actualizarEstadisticas === 'function') actualizarEstadisticas();
                 }
+                if (esBanco && typeof guardarDatos === 'function') guardarDatos();
                 _cerrar();
             };
 
@@ -2638,7 +2652,7 @@
                             <span class="material-symbols-rounded text-white text-xs">edit</span>
                         </div>
                     </div>
-                    <input type="text" value="${label}" class="font-bold text-white text-sm focus:text-emerald-400 transition-colors flex-1 bg-transparent min-w-0 truncate">
+                    <input type="text" value="${label}" class="cuenta-nombre-input font-bold text-white text-sm focus:text-emerald-400 transition-colors flex-1 bg-transparent min-w-0 truncate">
                     <div class="cuenta-saldo-box flex items-center bg-slate-800/50 rounded-lg px-2 flex-shrink-0">
                         <input type="text" inputmode="decimal" value="${valorNum ? fmt(valorNum) : '0,00'}" data-saldo-prev="${valorNum}" readonly onclick="_abrirModalCantidad(this)" oninput="fmtMoneyInput(this);autoToggleCuenta(this);calculate()" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
                         <span class="${colorClass} font-bold ml-1 flex-shrink-0 text-sm">€</span>
