@@ -485,6 +485,9 @@
             var NS = 'http://www.w3.org/2000/svg';
             var contorno = document.createElementNS(NS, 'svg');
             contorno.setAttribute('class', 'hucha-cuenta-contorno');
+            // Sin encaje centrado: el trazo debe llegar a los bordes de
+            // la tarjeta, igual de ancho que las demás.
+            contorno.setAttribute('preserveAspectRatio', 'none');
             contorno.setAttribute('aria-hidden', 'true');
             contorno.setAttribute('focusable', 'false');
             var trazo = document.createElementNS(NS, 'path');
