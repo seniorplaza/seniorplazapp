@@ -115,7 +115,12 @@
                 hist.length ? hist[hist.length - 1].t : 0,
                 intra.length ? intra[intra.length - 1].t : 0,
                 datos.fechaPrecio || 0);
-            var desde = dias === Infinity ? 0 : (finDatos || ahora) - dias * 86400000;
+            // 1M es un mes de calendario exacto desde el ultimo
+            // dato (30 dic -> 30 nov), no 31 dias fijos, que lo
+            // arrancaban el 29 nov.
+            var desde = dias === Infinity ? 0
+                : rango === 'mes' ? restarUnMes(finDatos || ahora)
+                : (finDatos || ahora) - dias * 86400000;
             // El cierre del primer dia de la ventana entra entero: con
             // fin el 30 dic a las 14:03, desde caia el 23 dic a las
             // 14:03 y el cierre del 23 (medianoche) quedaba fuera; la
@@ -526,6 +531,19 @@
             timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
         }).formatToParts(new Date(t)).forEach(function (x) { partes[x.type] = x.value; });
         return corregirHora(Date.UTC(+partes.year, +partes.month - 1, +partes.day, 7, 0));
+    }
+    // Un mes de calendario atras en fecha de Madrid, con el dia
+    // recortado al ultimo del mes destino (31 mar -> 28 feb).
+    function restarUnMes(t) {
+        var partes = {};
+        new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date(t)).forEach(function (x) { partes[x.type] = x.value; });
+        var y = +partes.year, m = +partes.month - 1, d = +partes.day;
+        m -= 1;
+        if (m < 0) { m = 11; y -= 1; }
+        var ultimoDia = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        return corregirHora(Date.UTC(y, m, Math.min(d, ultimoDia), 12, 0));
     }
     function dominioRango(rango, serie, ahora) {
         ahora = ahora || Date.now();
