@@ -919,12 +919,19 @@
         .card-input-group.hucha-cuenta-card:focus-within:not(.disabled)::before {
             background: rgba(17, 24, 39, 0.3);
         }
-        /* Un solo trazo para todo el contorno, meseta incluida. */
+        /* Un solo trazo para todo el contorno, meseta incluida.
+           El SVG debe ocupar la caja COMPLETA de la tarjeta (borde
+           incluido), no la interior al borde: su viewBox se dibuja con
+           offsetWidth/offsetHeight (caja completa) y, si el SVG solo
+           ocupa el interior, la proporción no coincide y el navegador
+           encaja el trazo centrado (preserveAspectRatio), insetándolo
+           por ambos lados aunque la tarjeta y el fondo estén a ancho
+           completo. Por eso se sale 2px (el borde) por cada lado. */
         .hucha-cuenta-contorno {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            inset: -2px;
+            width: calc(100% + 4px);
+            height: calc(100% + 4px);
             z-index: 2;
             pointer-events: none;
             overflow: visible;
