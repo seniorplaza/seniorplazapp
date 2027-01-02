@@ -898,7 +898,10 @@
         .card-input-group.hucha-cuenta-card::before {
             content: '';
             position: absolute;
-            inset: 0;
+            /* Caja completa (borde incluido), como el contorno: si el fondo
+               queda en la caja interior, su perímetro va 2px por dentro y
+               el trazo no parece ir por el borde del fondo. */
+            inset: -2px;
             z-index: -1;
             box-sizing: border-box;
             border-radius: inherit;
