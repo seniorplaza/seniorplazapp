@@ -838,10 +838,13 @@
             background: rgba(17, 24, 39, 0.3); 
         }
 
-        /* Tarjeta con hucha: fondo y borde viven en ::before y se recortan
-           de verdad en la meseta del chevron (máscara que excluye esa zona),
-           sin parche de color plano sobre el degradado. El SVG del botón
-           solo dibuja el contorno de la meseta y el triángulo. */
+        /* Tarjeta con hucha: el fondo vive en ::before y se recorta de
+           verdad en la meseta del chevron (máscara que excluye esa zona),
+           sin parche de color plano sobre el degradado. El contorno es UN
+           SOLO trazo SVG (.hucha-cuenta-contorno) que recorre toda la
+           tarjeta y forma la meseta al pasar por abajo; antes el borde de
+           ::before y el SVG del chevron se solapaban en los tramos rectos
+           y esa parte se veía más marcada. El botón solo lleva el triángulo. */
         /* Bancos/inversiones: la pulsación larga arrastra, no selecciona texto.
            !important porque la regla global de input restaura user-select:text
            también con !important y ganaba a esta. El nombre ya no se edita en
@@ -878,7 +881,7 @@
             box-sizing: border-box;
             border-radius: inherit;
             background: linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%);
-            border: 2px solid rgb(30, 41, 59);
+            border: 0;
             pointer-events: none;
             -webkit-mask-image: linear-gradient(#000 0 0), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='16' viewBox='0 0 60 16'%3E%3Cpath d='M10 16 Q14.5 16 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 16 50 16 Z' fill='%23000'/%3E%3C/svg%3E");
             -webkit-mask-size: 100% 100%, 60px 16px;
@@ -894,14 +897,28 @@
         .card-input-group.hucha-cuenta-card:focus-within:not(.disabled)::before {
             background: rgba(17, 24, 39, 0.3);
         }
-        .card-input-group.hucha-cuenta-card.disabled::before {
-            border-style: dashed;
+        /* Un solo trazo para todo el contorno, meseta incluida. */
+        .hucha-cuenta-contorno {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            overflow: visible;
         }
-        /* Drag: el contorno verde sigue la meseta del chevron (el ::before
-           enmascarado ya recorta esa zona) con el mismo grosor de 2px que
-           el contorno normal y el trazo del chevron. Sin sombra inset
-           rectangular, que atravesaba la meseta y engordaba el borde, y
-           sin borde rectangular de la tarjeta en chosen/drag/fallback. */
+        .hucha-cuenta-contorno-trazo {
+            fill: none;
+            stroke: rgb(30, 41, 59);
+            stroke-width: 2;
+            stroke-linejoin: round;
+        }
+        .card-input-group.hucha-cuenta-card.disabled .hucha-cuenta-contorno-trazo {
+            stroke-dasharray: 6 5;
+        }
+        /* Drag: el mismo trazo único pasa a verde y más gordo (3px),
+           meseta incluida, sin sombra inset rectangular ni borde
+           rectangular de la tarjeta en chosen/drag/fallback. */
         .card-input-group.hucha-cuenta-card.sortable-ghost,
         .card-input-group.hucha-cuenta-card.sortable-chosen,
         .card-input-group.hucha-cuenta-card.sortable-drag,
@@ -929,33 +946,26 @@
            3px uniformes en todo el contorno, meseta incluida. */
         .card-input-group.hucha-cuenta-card.sortable-ghost::before {
             background: rgba(16, 185, 129, 0.1);
-            border: 3px solid rgba(16, 185, 129, 0.6);
             box-shadow: none;
         }
         .card-input-group.hucha-cuenta-card.sortable-chosen::before,
         .card-input-group.hucha-cuenta-card.sortable-drag::before,
         .card-input-group.hucha-cuenta-card.sortable-fallback::before {
             background: rgba(15, 23, 42, 0.98);
-            border: 3px solid rgba(16, 185, 129, 0.85);
             box-shadow: none;
         }
-        .card-input-group.hucha-cuenta-card.sortable-ghost .hucha-cuenta-chevron,
-        .card-input-group.hucha-cuenta-card.sortable-chosen .hucha-cuenta-chevron,
-        .card-input-group.hucha-cuenta-card.sortable-drag .hucha-cuenta-chevron,
-        .card-input-group.hucha-cuenta-card.sortable-fallback .hucha-cuenta-chevron {
-            /* Sube medio px: con borde de 3px el centro del trazo inferior
-               queda a 1,5px del borde de la tarjeta, como el del SVG. */
-            bottom: 0.5px !important;
+        .card-input-group.hucha-cuenta-card.sortable-ghost .hucha-cuenta-contorno-trazo {
+            stroke: rgba(16, 185, 129, 0.6);
+            stroke-width: 3;
         }
-        .card-input-group.hucha-cuenta-card.sortable-ghost .hucha-cuenta-chevron svg path:first-child,
-        .card-input-group.hucha-cuenta-card.sortable-chosen .hucha-cuenta-chevron svg path:first-child,
-        .card-input-group.hucha-cuenta-card.sortable-drag .hucha-cuenta-chevron svg path:first-child,
-        .card-input-group.hucha-cuenta-card.sortable-fallback .hucha-cuenta-chevron svg path:first-child {
+        .card-input-group.hucha-cuenta-card.sortable-chosen .hucha-cuenta-contorno-trazo,
+        .card-input-group.hucha-cuenta-card.sortable-drag .hucha-cuenta-contorno-trazo,
+        .card-input-group.hucha-cuenta-card.sortable-fallback .hucha-cuenta-contorno-trazo {
             stroke: rgba(16, 185, 129, 0.85);
             stroke-width: 3;
         }
         @media print {
-            .card-input-group.hucha-cuenta-card::before { display: none; }
+            .card-input-group.hucha-cuenta-card::before, .hucha-cuenta-contorno { display: none; }
         }
 
         /* Estilos para drag & drop */
