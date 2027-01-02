@@ -36,6 +36,51 @@
         return Number(v || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     }
     function fmtSigno(v) { return (v > 0 ? '+' : '') + fmt(v); }
+    function fmtPct(v) {
+        return (v > 0 ? '+' : '') + Number(v || 0).toLocaleString('es-ES',
+            { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    }
+    function etiquetaPeriodo() {
+        var r = RANGOS.filter(function (x) { return x.id === estado.rango; })[0];
+        return 'Periodo ' + (r ? (esMovil() ? r.labelMovil : r.label) : '');
+    }
+    // Rentabilidad y periodo separados, porcentaje sin paréntesis en un
+    // tag debajo de cada cifra (render aprobado por David).
+    function bloqueVariacion(titulo, varc, derecha) {
+        var color = varc.sube ? '#34d399' : '#fb7185';
+        var fondo = varc.sube ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)';
+        var borde = varc.sube ? 'rgba(52,211,153,0.5)' : 'rgba(251,113,133,0.5)';
+        return '<div style="min-width:0;' + (derecha ? 'text-align:right;' : '') + '">' +
+            '<div style="color:#94a3b8;font-size:12.5px;font-weight:700;white-space:nowrap;">' + esc(titulo) + '</div>' +
+            '<div style="color:' + color + ';font-size:14px;font-weight:800;margin-top:4px;white-space:nowrap;">' + fmtSigno(varc.eur) + '</div>' +
+            '<span style="display:inline-block;margin-top:6px;border:1px solid ' + borde + ';background:' + fondo +
+            ';color:' + color + ';border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:800;white-space:nowrap;">' +
+            fmtPct(varc.pct) + '</span></div>';
+    }
+    function rejillaVariaciones(pl, varc) {
+        return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">' +
+            (pl ? bloqueVariacion('Rentabilidad', pl, false) : '<div></div>') +
+            bloqueVariacion(etiquetaPeriodo(), varc, true) + '</div>';
+    }
+    // Detalle para el chevron de meseta de la tarjeta de cada inversión
+    // (el mismo de las tarjetas de bancos): rentabilidad propia y la del
+    // periodo marcado en el panel principal.
+    function detalleTarjeta(nombre) {
+        var buscado = String(nombre || '').trim().toLowerCase();
+        var p = posiciones().filter(function (x) {
+            return String(x.nombre || '').trim().toLowerCase() === buscado;
+        })[0];
+        if (!p || !p.cantidad) return '';
+        var d = estado.datos[p.isin];
+        if (!d || !d.precioActual) return '';
+        var actual = d.precioActual * p.cantidad;
+        var serie = serieRango(d, estado.rango);
+        var base = estado.rango === 'dia' && d.prevClose
+            ? d.prevClose * p.cantidad
+            : (serie.length ? serie[0].v * p.cantidad : actual);
+        var pl = p.precioMedio ? variacion(actual, p.cantidad * p.precioMedio) : null;
+        return rejillaVariaciones(pl, variacion(actual, base));
+    }
     function parseNum(s) {
         if (typeof s === 'number') return s;
         s = String(s || '').trim().replace(/\s/g, '');
@@ -623,26 +668,16 @@
                     : 'Aún no hay datos de precio. Revisa el ISIN en el engranaje.') +
                 '</div>';
         } else {
-            var varc = v.variacion, color = varc.sube ? '#34d399' : '#fb7185';
-            var personal = '';
+            var varc = v.variacion;
+            var pl = null;
             if (v.coste > 0) {
                 var valorPersonal = v.p ? v.actual : v.valorConCoste;
-                var pl = variacion(valorPersonal, v.coste);
-                personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:' + (movil ? '13.5px' : '13px') + ';font-weight:700;margin-top:' + (movil ? 6 : 2) + 'px;line-height:1.45;">' +
-                    '<div>Rentabilidad</div>' +
-                    '<div style="white-space:nowrap;">' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
-                    pl.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div>';
+                pl = variacion(valorPersonal, v.coste);
             }
             cuerpo =
-                '<div class="invtr-cabecera-valor" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:' + (movil ? 12 : 10) + 'px;padding:' + (movil ? '10px 0 14px' : '4px 0 6px') + ';">' +
-                '<div style="min-width:0;">' +
+                '<div style="padding:' + (movil ? '10px 0 14px' : '4px 0 8px') + ';">' +
                 '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;line-height:1.05;color:#f8fafc;white-space:nowrap;">' + fmt(v.actual) + '</div>' +
-                personal + '</div>' +
-                '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:' + (movil ? 10 : 6) + 'px;">' +
-                '<div style="display:flex;gap:6px;">' + toggleModo + '</div>' +
-                '<div style="color:' + color + ';font-size:14px;font-weight:800;white-space:nowrap;">' + (varc.sube ? '↗ ' : '↘ ') +
-                fmtSigno(varc.eur) + ' (' + (varc.eur > 0 ? '+' : '') +
-                varc.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div></div></div>' +
+                '<div style="margin-top:' + (movil ? 14 : 10) + 'px;">' + rejillaVariaciones(pl, varc) + '</div></div>' +
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
                     ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)
@@ -671,17 +706,14 @@
             '<div style="background:linear-gradient(160deg,rgba(30,41,59,0.85),rgba(15,23,42,0.92));border:1px solid rgba(16,185,129,0.22);border-radius:18px;padding:' + padPanel + 'px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
             '<div style="color:#34d399;font-size:10.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;">Inversiones en directo</div>' +
-            '<button type="button" class="invtr-ajustes-btn" title="Cantidad y precio medio" aria-label="Configurar cantidad y precio medio" ' +
+            '<button type="button" class="invtr-ajustes-btn" title="Ajustes de inversiones" aria-label="Ajustes de inversiones" ' +
             'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
             '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
             '<div style="display:flex;gap:' + gapChips + 'px;overflow-x:auto;padding:' + (movil ? '16px 0 8px' : '10px 0 4px') + ';scrollbar-width:none;">' + chips + '</div>' +
-            (v.sinDatos || !v.serie || v.serie.length < 2
-                ? '<div style="display:flex;gap:' + gapChips + 'px;justify-content:flex-end;padding:' + (movil ? '8px 0 12px' : '2px 0 6px') + ';">' + toggleModo + '</div>'
-                : '') +
             cuerpo +
             '<div style="display:flex;gap:' + gapChips + 'px;margin-top:' + (movil ? 18 : 12) + 'px;">' + rangos + '</div>' +
             fuente +
-            (estado.ajustesAbiertos ? ajustesHTML(pos) : '') +
+            (estado.ajustesAbiertos ? ajustesHTML(pos, toggleModo) : '') +
             '</div>';
 
         el.querySelectorAll('[data-sel]').forEach(function (b) {
@@ -704,10 +736,20 @@
             b.addEventListener('click', function () { guardarAjuste(Number(b.dataset.idx)); });
         });
         enlazarTooltip(el, v);
+        // El periodo/rentabilidad de cada tarjeta sigue al panel: al
+        // cambiar rango o llegar precios nuevos se redecoran los chevron
+        // de meseta, salvo mientras se arrastra una tarjeta.
+        if (typeof window._huchasDecorarCuentas === 'function' &&
+            !document.querySelector('#listaInversiones .sortable-chosen, #listaInversiones .sortable-drag, #listaInversiones .sortable-ghost, #listaInversiones .sortable-fallback')) {
+            window._huchasDecorarCuentas();
+        }
     }
 
-    function ajustesHTML(pos) {
+    function ajustesHTML(pos, toggleModo) {
         return '<div style="margin-top:14px;border-top:1px solid rgba(148,163,184,0.16);padding-top:12px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">' +
+            '<div style="color:#e2e8f0;font-size:13.5px;font-weight:800;">Gráfico</div>' +
+            '<div style="display:flex;gap:6px;">' + toggleModo + '</div></div>' +
             '<div style="color:#94a3b8;font-size:12px;line-height:1.55;margin-bottom:10px;">Cantidad y precio medio se guardan solo en tu copia privada (Supabase), nunca en el código público. Puedes copiarlos de Trade Republic.</div>' +
             pos.map(function (p) {
                 var input = 'display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.7);color:#f1f5f9;font-size:14px;font-family:inherit;text-align:center;';
@@ -855,6 +897,6 @@
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
         dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, escalaSimetrica: escalaSimetrica,
-        svgGrafica: svgGrafica, svgVelas: svgVelas
+        svgGrafica: svgGrafica, svgVelas: svgVelas, detalleTarjeta: detalleTarjeta
     };
 })();
