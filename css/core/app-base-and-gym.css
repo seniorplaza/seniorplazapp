@@ -294,13 +294,14 @@
             line-height: 1;
             margin-bottom: 28px;
             text-align: center;
+            color: #ffffff;
+            /* Degradado del saludo pausado y oculto (reversible, código conservado):
             background: linear-gradient(90deg, #fff, #3b82f6, #1e40af, #60a5fa, #fff);
             background-size: 300% auto;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            /* Degradado pausado (reversible): animation: text-shine 8s linear infinite; */
-            animation: none;
+            animation: text-shine 8s linear infinite; */
         }
         .welcome-fecha {
             font-size: clamp(0.7rem, 2vw, 0.9rem);
