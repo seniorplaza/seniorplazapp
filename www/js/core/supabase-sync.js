@@ -7,7 +7,7 @@
         assetBucket: 'app-assets',
         assetPrefix: 'sbasset://',
         defaultEmail: '',
-        syncDelayMs: 250,
+        syncDelayMs: 2500,
         deviceKey: 'sp_sync_device_id_v1',
         emailKey: 'sp_sync_email_v1',
         metaKey: 'sp_sync_meta_v1',
@@ -1804,13 +1804,15 @@
     // formato por partes, el manifiesto (partes + recuento) extraido
     // con el operador JSON de PostgREST. En formato antiguo el
     // manifiesto viene null y NO se baja la copia completa por ello.
-    async function fetchRemoteMetaRow() {
+    async function fetchRemoteMetaRow(soloHash) {
         if (!activeUser) return null;
         const client = getSupabaseClient();
         const result = await llamadaConReintentosRed(function () {
             return client
                 .from(CONFIG.snapshotTable)
-                .select('snapshot_hash, updated_at, updated_by, manifiesto:snapshot->__sp_parts_v1')
+                .select(soloHash
+                    ? 'snapshot_hash, updated_at, updated_by'
+                    : 'snapshot_hash, updated_at, updated_by, manifiesto:snapshot->__sp_parts_v1')
                 .eq('user_id', activeUser.id)
                 .maybeSingle();
         }, 3, 15000);
@@ -3148,11 +3150,6 @@
             await cargarMetaPersistente();
             const metaPrevia = cargarHashesMeta();
 
-            // Metadatos remotos en paralelo con el trabajo local
-            // (hash, serializar, preparar partes): antes la lectura
-            // esperaba a todo eso y sumaba su latencia al final.
-            const promesaMetaRemota = fetchRemoteMetaRow();
-            promesaMetaRemota.catch(function () {});
             let localHash = await computeLocalSnapshotHash(localSnapshot);
             const isForce = reason === 'manual-push';
 
@@ -3169,6 +3166,10 @@
                 return;
             }
 
+            // Solo con cambio real se pregunta a la nube: el no-op
+            // de arriba ya no genera ninguna lectura de metadatos.
+            const promesaMetaRemota = fetchRemoteMetaRow();
+            promesaMetaRemota.catch(function () {});
             etapaSync = 'preparar la copia';
             let cloudSnapshot = await serializeSnapshotForCloud(localSnapshot, activeUser.id);
             let infoPartes = await prepararPartes(cloudSnapshot);
@@ -3601,7 +3602,7 @@
                 const nextReason = queuedReason || 'queued';
                 queuedSync = false;
                 queuedReason = '';
-                scheduleSync(nextReason, 250);
+                scheduleSync(nextReason, CONFIG.syncDelayMs);
             }
         }
     }
@@ -4382,13 +4383,15 @@
         window.addEventListener('pageshow', function () {
             if (activeUser && initialSyncDone) comprobarNube('pageshow-return');
         });
-        // Red de seguridad si realtime no entrega el cambio: lectura
-        // ligera de metadatos cada 5 s con la app visible.
+        // Red de seguridad si realtime no entrega el cambio: solo
+        // hash cada 60 s con la app visible (antes 5 s extrayendo el
+        // manifiesto del JSONB, que des-TOASTeaba el bloque grande y
+        // agotaba el Disk IO Budget de Supabase).
         setInterval(function () {
             if (!document.hidden && activeUser && initialSyncDone) {
                 comprobarNube('poll');
             }
-        }, 5000);
+        }, 60000);
     }
 
     async function comprobarNube(reason) {
@@ -4408,10 +4411,18 @@
         comprobandoDesde = Date.now();
         try {
             etapaSync = 'comprobar si hay cambios en la nube';
-            var metaRow = await fetchRemoteMetaRow();
+            var metaRow = await fetchRemoteMetaRow(true);
             if (metaRow && metaRow.snapshot_hash &&
                 metaRow.snapshot_hash !== lastSyncedHash &&
                 metaRow.updated_by !== getDeviceId()) {
+                // Hash cambiado: ahora sí se trae el manifiesto.
+                metaRow = await fetchRemoteMetaRow();
+                if (!metaRow || !metaRow.snapshot_hash ||
+                    metaRow.snapshot_hash === lastSyncedHash ||
+                    metaRow.updated_by === getDeviceId()) {
+                    etapaSync = '';
+                    return;
+                }
                 setSyncLight('remote');
                 etapaSync = 'recibir los cambios de otro dispositivo';
                 var row;
