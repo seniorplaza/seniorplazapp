@@ -581,12 +581,73 @@
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
             });
+            // Apertura/cierre suaves: se anima la altura del detalle
+            // (con su margen y su aire inferior) para que la tarjeta y
+            // las de abajo se desplacen sin salto. Al terminar se
+            // limpian los estilos en línea y queda como antes.
+            var animarDetalle = function (abrir) {
+                var reducir = window.matchMedia &&
+                    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (detalle._animacionChevron) {
+                    clearTimeout(detalle._animacionChevron);
+                    detalle._animacionChevron = null;
+                }
+                detalle.classList.remove('hucha-cuenta-detalle-animando');
+                if (reducir) {
+                    detalle.style.display = abrir ? '' : 'none';
+                    detalle.style.height = '';
+                    detalle.style.marginTop = '';
+                    detalle.style.paddingBottom = '';
+                    detalle.style.opacity = '';
+                    return;
+                }
+                var terminar = function () {
+                    detalle._animacionChevron = null;
+                    detalle.classList.remove('hucha-cuenta-detalle-animando');
+                    detalle.style.height = '';
+                    detalle.style.marginTop = '';
+                    detalle.style.paddingBottom = '';
+                    detalle.style.opacity = '';
+                    if (!abrir) detalle.style.display = 'none';
+                };
+                if (abrir) {
+                    detalle.style.display = '';
+                    detalle.style.height = '';
+                    detalle.style.marginTop = '';
+                    detalle.style.paddingBottom = '';
+                    detalle.style.opacity = '';
+                    var altoFinal = detalle.scrollHeight;
+                    detalle.style.height = '0px';
+                    detalle.style.marginTop = '0px';
+                    detalle.style.paddingBottom = '0px';
+                    detalle.style.opacity = '0';
+                    // Reflow: sin esto el navegador junta el estado
+                    // inicial y el final y no hay transición.
+                    void detalle.offsetHeight;
+                    detalle.classList.add('hucha-cuenta-detalle-animando');
+                    detalle.style.height = altoFinal + 'px';
+                    detalle.style.marginTop = '14px';
+                    detalle.style.paddingBottom = '16px';
+                    detalle.style.opacity = '1';
+                } else {
+                    var altoInicial = detalle.offsetHeight;
+                    detalle.style.height = altoInicial + 'px';
+                    detalle.style.opacity = '1';
+                    void detalle.offsetHeight;
+                    detalle.classList.add('hucha-cuenta-detalle-animando');
+                    detalle.style.height = '0px';
+                    detalle.style.marginTop = '0px';
+                    detalle.style.paddingBottom = '0px';
+                    detalle.style.opacity = '0';
+                }
+                detalle._animacionChevron = setTimeout(terminar, 380);
+            };
             chevron.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
                 abierta = !abierta;
                 huchasCuentaAbiertas[claveAbierta] = abierta;
-                detalle.style.display = abierta ? '' : 'none';
+                animarDetalle(abierta);
                 chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
                 chevron.setAttribute('aria-label', etiquetaChevron(abierta));
                 var triangulo = chevron.querySelector('.hucha-cuenta-triangulo');
