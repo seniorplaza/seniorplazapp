@@ -381,9 +381,7 @@
         var ref = baseRef
             ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(baseRef).toFixed(1) +
               '" y2="' + y(baseRef).toFixed(1) + '" stroke="rgba(148,163,184,0.55)"' +
-              ' stroke-width="1" stroke-dasharray="4 4"/>' +
-              '<text x="' + (W - PX) + '" y="' + Math.max(8, y(baseRef) - 3).toFixed(1) +
-              '" fill="#94a3b8" font-size="8" font-weight="700" text-anchor="end">cierre anterior</text>'
+              ' stroke-width="1" stroke-dasharray="4 4"/>'
             : '';
         return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;" role="img" aria-label="Gráfica del periodo">' +
             '<path d="' + area + '" fill="' + color + '" fill-opacity="0.16"/>' + ref +
