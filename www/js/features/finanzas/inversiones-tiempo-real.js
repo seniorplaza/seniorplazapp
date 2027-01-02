@@ -530,7 +530,7 @@
     }
 
     // ---------- Pintado ----------
-    function svgGrafica(serie, sube, lineaCoste, dominio, baseRef, etiquetaRef) {
+    function svgGrafica(serie, sube, lineaCoste, dominio, baseRef, etiquetaRef, rango) {
         var movil = esMovil();
         serie = serieGrafica(serie, movil ? 130 : 180);
         var W = movil ? 360 : 640, H = movil ? 215 : 220, PX = 8, PT = movil ? 20 : 14, PB = 10;
@@ -543,12 +543,16 @@
             if (max - min < Math.max(1, max * 0.001)) { max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5; }
             var mg = (max - min) * 0.1; max += mg; min -= mg;
         }
-        // Repartida por todo el ancho en todos los rangos, tambien 1D:
-        // huecos iguales entre puntos (tiempo de mercado), sin tramo
-        // plano largo ni apelotonamiento a la derecha como en Trade
-        // Republic. El dominio solo queda para las etiquetas de fecha.
+        // 1D manda el reloj: eje completo 07:00-23:00 y la linea se
+        // queda donde paro el mercado (a las 14:00, sobre la mitad),
+        // con el resto del dia vacio como en Trade Republic. En el
+        // resto de rangos, huecos iguales entre puntos para repartirla
+        // por todo el ancho sin apelotonar el intradia de hoy.
+        var porReloj = rango === 'dia' && dominio;
         var x = function (i) {
-            return PX + (W - PX * 2) * (serie.length === 1 ? 0.5 : i / (serie.length - 1));
+            return PX + (W - PX * 2) * (porReloj
+                ? fraccionEnDominio(serie[i].t, dominio)
+                : (serie.length === 1 ? 0.5 : i / (serie.length - 1)));
         };
         var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
         var color = sube ? '#10b981' : '#f43f5e';
@@ -608,7 +612,7 @@
         // Semana/mes: una vela por sesion y huecos iguales entre sesiones.
         // Asi la primera ocupa el borde izquierdo util y la ultima el
         // derecho, sin aire artificial por noches/fines de semana.
-        var porHuecos = true; // huecos iguales tambien en 1D, como la linea
+        var porHuecos = rango !== 'dia'; // 1D por reloj, como la linea
         var paso = porHuecos || !dominio
             ? (W - PX - PR) / Math.max(1, velas.length)
             : (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde);
@@ -725,12 +729,11 @@
                 '<div class="invtr-grafica" style="position:relative;">' +
                 (estado.modo === 'velas' && v.velas && v.velas.length
                     ? svgVelas(v.velas, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)
-                    : svgGrafica(v.serieGrafica || v.serie, varc.sube, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo')) +
+                    : svgGrafica(v.serieGrafica || v.serie, varc.sube, v.lineaCoste || 0, v.dominio, v.base, estado.rango === 'dia' ? 'cierre anterior' : 'inicio del periodo', estado.rango)) +
                 '<div class="invtr-tooltip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:rgba(2,6,23,0.92);border:1px solid rgba(148,163,184,0.3);border-radius:10px;padding:6px 10px;color:#f1f5f9;font-size:12.5px;font-weight:700;white-space:nowrap;transform:translate(-50%,-120%);"></div></div>' +
                 '<div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:' + (movil ? '12px' : '11px') + ';margin-top:' + (movil ? 8 : 0) + 'px;font-weight:600;">' +
                 (estado.rango === 'dia'
-                    ? '<span>' + fechaCorta(v.serie[0].t, 'dia') + '</span>' +
-                      '<span>' + fechaCorta(v.serie[v.serie.length - 1].t, 'dia') + '</span>'
+                    ? '<span>07:00</span><span>11:00</span><span>15:00</span><span>19:00</span><span>23:00</span>'
                     : '<span>' + fechaCorta(v.dominio ? v.dominio.desde : v.serie[0].t, estado.rango) + '</span>' +
                       '<span>' + fechaCorta(v.dominio ? v.dominio.hasta : v.serie[v.serie.length - 1].t, estado.rango) + '</span>') +
                 '</div>';
@@ -854,14 +857,33 @@
             var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
             var frac = (clientX - rect.left) / rect.width;
             var n = esVelas ? v.velas.length : serieT.length;
-            // Repartida por huecos iguales en todos los rangos (1D
-            // incluido): el dedo elige por posicion, no por reloj.
-            var i = esVelas ? Math.floor(frac * n) : Math.round(frac * (n - 1));
-            i = Math.max(0, Math.min(n - 1, i));
+            var i, x;
+            if (estado.rango === 'dia' && v.dominio) {
+                // 1D por reloj: el dedo marca una hora del eje
+                // 07:00-23:00 y se elige el punto/vela mas cercano,
+                // sin estirar los datos hasta el borde derecho.
+                var anchoUtil = W - PX - PR;
+                var fracUtil = Math.max(0, Math.min(1, (frac * W - PX) / anchoUtil));
+                var tDedo = v.dominio.desde + fracUtil * (v.dominio.hasta - v.dominio.desde);
+                i = 0;
+                var mejor = Infinity;
+                for (var k = 0; k < n; k++) {
+                    var tk = esVelas ? v.velas[k].t + 450000 : serieT[k].t;
+                    var dif = Math.abs(tk - tDedo);
+                    if (dif < mejor) { mejor = dif; i = k; }
+                }
+                x = PX + anchoUtil * fraccionEnDominio(
+                    esVelas ? v.velas[i].t + 450000 : serieT[i].t, v.dominio);
+            } else {
+                // Resto de rangos repartidos por huecos iguales: el
+                // dedo elige por posicion, no por reloj.
+                i = esVelas ? Math.floor(frac * n) : Math.round(frac * (n - 1));
+                i = Math.max(0, Math.min(n - 1, i));
+                x = esVelas
+                    ? PX + (W - PX - PR) * ((i + 0.5) / n)
+                    : PX + (W - PX * 2) * (n === 1 ? 0.5 : i / (n - 1));
+            }
             var p = esVelas ? { t: v.velas[i].t, v: v.velas[i].c } : serieT[i];
-            var x = esVelas
-                ? PX + (W - PX - PR) * ((i + 0.5) / n)
-                : PX + (W - PX * 2) * (n === 1 ? 0.5 : i / (n - 1));
             var y = PT + (H - PT - PB) * (1 - (p.v - min) / (max - min));
             cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.setAttribute('opacity', '0.6');
             punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('opacity', '1');
