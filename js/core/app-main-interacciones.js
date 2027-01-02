@@ -5776,35 +5776,6 @@
                     try { calculate(); } catch(e) {}
                     guardarDatos();
                 }));
-                const tarjetasOrden = () => Array.from(lista.children).filter(el => el.classList && el.classList.contains('card-input-group'));
-                const btnSubir = makeBtn('arrow_upward', 'Subir', false, () => moverTarjetaMenu(-1), true);
-                const btnBajar = makeBtn('arrow_downward', 'Bajar', false, () => moverTarjetaMenu(1), true);
-                function refrescarSubirBajar() {
-                    const tarjetas = tarjetasOrden();
-                    const indice = tarjetas.indexOf(card);
-                    [[btnSubir, indice <= 0], [btnBajar, indice < 0 || indice >= tarjetas.length - 1]].forEach(([boton, deshabilitado]) => {
-                        boton.disabled = deshabilitado;
-                        boton.style.opacity = deshabilitado ? '0.35' : '1';
-                        boton.style.cursor = deshabilitado ? 'default' : 'pointer';
-                        if (deshabilitado) { boton.style.background = 'transparent'; boton.style.color = '#94a3b8'; }
-                    });
-                }
-                function moverTarjetaMenu(direccion) {
-                    const tarjetas = tarjetasOrden();
-                    const indice = tarjetas.indexOf(card);
-                    const destino = tarjetas[indice + direccion];
-                    if (!destino) return;
-                    if (typeof _undoPushInmediato === 'function') _undoPushInmediato();
-                    if (direccion < 0) lista.insertBefore(card, destino);
-                    else lista.insertBefore(destino, card);
-                    try { calculate(); } catch(e) {}
-                    guardarDatos();
-                    refrescarSubirBajar();
-                    updatePosition();
-                }
-                floating.appendChild(btnSubir);
-                floating.appendChild(btnBajar);
-                refrescarSubirBajar();
             } else if (listaId === 'listaSimulaciones') {
                 const checkIcon = card.querySelector('.simulacion-check-icon');
                 const isChecked = checkIcon && checkIcon.dataset.checked === 'true';
