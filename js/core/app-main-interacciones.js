@@ -13377,7 +13377,25 @@
                                 elemento.querySelectorAll('.card-input-group').forEach(function(c) {
                                     c.style.width = '';
                                     c.style.height = '';
+                                    c.style.transform = '';
+                                    c.style.marginLeft = '';
+                                    c.style.marginRight = '';
+                                    c.style.maxWidth = '';
                                 });
+                                // Y otra vez tras la animación de Sortable,
+                                // por si deja transform en la tarjeta soltada:
+                                // debe quedar a ancho completo como las demás.
+                                setTimeout(function() {
+                                    elemento.querySelectorAll('.card-input-group').forEach(function(c) {
+                                        c.style.width = '';
+                                        c.style.height = '';
+                                        c.style.transform = '';
+                                        c.style.marginLeft = '';
+                                        c.style.marginRight = '';
+                                        c.style.maxWidth = '';
+                                    });
+                                    calculate();
+                                }, 220);
                             }
                             setTimeout(() => {
                                 document.body.classList.remove('drag-ending');

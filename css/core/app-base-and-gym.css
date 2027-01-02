@@ -873,14 +873,27 @@
             overflow: visible;
             z-index: 0;
         }
-        /* Ancho completo siempre dentro de la lista: el drag fija un width
-           en línea y, si sobrevive al soltar, la tarjeta y su contorno se
-           estrechan. Solo en la lista, no en el clon fallback del drag. */
+        /* Ancho completo siempre dentro de la lista, igual que las demás
+           tarjetas: el drag fija width/height (y puede dejar transform o
+           márgenes) en línea y, si sobreviven al soltar, la tarjeta y su
+           contorno se estrechan y quedan insetados por ambos lados.
+           Solo en la lista, no en el clon fallback del drag. */
         #listaCuentas .card-input-group.hucha-cuenta-card,
         #listaInversiones .card-input-group.hucha-cuenta-card {
             width: 100% !important;
-            max-width: 100%;
+            min-width: 100% !important;
+            max-width: 100% !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            align-self: stretch !important;
+            flex: 0 0 auto !important;
             box-sizing: border-box;
+        }
+        /* Sin transform residual una vez soltada (durante el drag manda
+           Sortable con sus clases sortable-*). */
+        #listaCuentas .card-input-group.hucha-cuenta-card:not(.sortable-ghost):not(.sortable-chosen):not(.sortable-drag):not(.sortable-fallback),
+        #listaInversiones .card-input-group.hucha-cuenta-card:not(.sortable-ghost):not(.sortable-chosen):not(.sortable-drag):not(.sortable-fallback) {
+            transform: none !important;
         }
         .card-input-group.hucha-cuenta-card::before {
             content: '';
