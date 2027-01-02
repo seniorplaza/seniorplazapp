@@ -2677,8 +2677,8 @@
                         </div>
                     </div>
                     <span class="cuenta-nombre-texto font-bold text-white text-sm transition-colors flex-1 bg-transparent min-w-0 truncate" oncontextmenu="return false"></span>
-                    <div class="cuenta-saldo-box flex items-center bg-slate-800/50 rounded-lg px-2 flex-shrink-0">
-                        <input type="text" inputmode="decimal" value="${valorNum ? fmt(valorNum) : '0,00'}" data-saldo-prev="${valorNum}" readonly tabindex="-1" oncontextmenu="return false" onclick="_abrirModalCantidad(this)" oninput="fmtMoneyInput(this);autoToggleCuenta(this);calculate()" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
+                    <div class="cuenta-saldo-box flex items-center bg-slate-800/50 rounded-lg px-2 flex-shrink-0" style="cursor:pointer;" oncontextmenu="return false" onpointerdown="this.dataset.down=Date.now()" onclick="if(Date.now()-(+this.dataset.down||0)<600)_abrirModalCantidad(this.querySelector('.cuenta-saldo-input'))">
+                        <input type="text" inputmode="decimal" value="${valorNum ? fmt(valorNum) : '0,00'}" data-saldo-prev="${valorNum}" readonly tabindex="-1" aria-hidden="true" oncontextmenu="return false" class="cuenta-saldo-input font-mono ${colorClass} font-bold text-center bg-transparent" style="cursor:pointer;caret-color:transparent;">
                         <span class="${colorClass} font-bold ml-1 flex-shrink-0 text-sm">€</span>
                     </div>
                     <div class="btn-menu-card-wrapper flex-shrink-0"><button class="btn-menu-card btn-menu-cuenta" onclick="toggleCardMenu(this)"><span class="material-symbols-rounded">more_vert</span></button><div class="card-menu-dropdown"><button onclick="toggleCuentaCheck(this)"><span class="material-symbols-rounded cuenta-check-icon" data-checked="${checked ? 'true' : 'false'}" style="color:${checked ? '#10b981' : '#94a3b8'}">check_circle</span>${checked ? 'Desactivar' : 'Activar'}</button><button onclick="archivarCard(this)"><span class="material-symbols-rounded">archive</span>Archivar</button><button class="danger" onclick="eliminarCard(this, calculate)"><span class="material-symbols-rounded">delete</span>Eliminar</button></div></div>
@@ -13339,13 +13339,26 @@
                                     fallback.style.height = realHeight + 'px';
                                     fallback.style.opacity = '1';
                                     fallback.style.visibility = 'visible';
-                                    fallback.style.background = 'rgba(15, 23, 42, 0.95)';
+                                    if (listaId === 'listaCuentas' || listaId === 'listaInversiones') {
+                                        // Clon visible desde el primer momento,
+                                        // con el mismo fondo oscuro y el
+                                        // contorno verde grueso (3px) de la
+                                        // tarjeta con chevron; sin escala,
+                                        // que engordaba el trazo a medias.
+                                        fallback.classList.add('cuenta-drag-clon');
+                                        fallback.style.background = 'linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%)';
+                                        fallback.style.border = evt.item.classList.contains('hucha-cuenta-card') ? '2px solid transparent' : '3px solid rgba(16, 185, 129, 0.85)';
+                                        fallback.style.borderRadius = '1.5rem';
+                                        fallback.style.transform = 'none';
+                                    } else {
+                                        fallback.style.background = 'rgba(15, 23, 42, 0.95)';
+                                        fallback.style.border = '2px solid rgba(99, 102, 241, 0.5)';
+                                        fallback.style.borderRadius = '12px';
+                                        fallback.style.transform = 'scale(1.05)';
+                                    }
                                     fallback.style.backdropFilter = 'blur(8px)';
                                     fallback.style.webkitBackdropFilter = 'blur(8px)';
-                                    fallback.style.border = '2px solid rgba(99, 102, 241, 0.5)';
-                                    fallback.style.borderRadius = '12px';
                                     fallback.style.boxShadow = '0 20px 60px rgba(0, 0, 0, 0.5)';
-                                    fallback.style.transform = 'scale(1.05)';
                                     fallback.style.transition = 'none';
                                     fallback.style.cursor = 'grabbing';
                                     fallback.style.zIndex = '100000';

@@ -919,8 +919,13 @@
             mask-repeat: no-repeat;
             mask-composite: exclude;
         }
+        /* Al pulsar el chevron la tarjeta entra en :focus-within y la
+           regla general le quitaba la capa degradada, viéndose el fondo
+           oscuro plano, distinto a las demás tarjetas. La del chevron
+           conserva el mismo degradado oscuro que las otras, también
+           con el detalle abierto. */
         .card-input-group.hucha-cuenta-card:focus-within:not(.disabled)::before {
-            background: rgba(17, 24, 39, 0.3);
+            background: linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%);
         }
         /* Un solo trazo para todo el contorno, meseta incluida.
            El SVG debe ocupar la caja COMPLETA de la tarjeta (borde
@@ -983,11 +988,13 @@
         .card-input-group.hucha-cuenta-card.sortable-chosen::before,
         .card-input-group.hucha-cuenta-card.sortable-drag::before,
         .card-input-group.hucha-cuenta-card.sortable-fallback::before {
-            background: rgba(15, 23, 42, 0.98);
+            /* Mismo fondo oscuro degradado que las demás tarjetas,
+               también arrastrando: nada de oscuro plano distinto. */
+            background: linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%);
             box-shadow: none;
         }
         .card-input-group.hucha-cuenta-card.sortable-ghost .hucha-cuenta-contorno-trazo {
-            stroke: rgba(16, 185, 129, 0.6);
+            stroke: rgba(16, 185, 129, 0.85);
             stroke-width: 3;
         }
         .card-input-group.hucha-cuenta-card.sortable-chosen .hucha-cuenta-contorno-trazo,
@@ -995,6 +1002,55 @@
         .card-input-group.hucha-cuenta-card.sortable-fallback .hucha-cuenta-contorno-trazo {
             stroke: rgba(16, 185, 129, 0.85);
             stroke-width: 3;
+        }
+        /* Drag en Cuentas/Inversiones: ninguna tarjeta desaparece.
+           Las reglas generales ocultan drag/fallback (opacity 0) y el
+           ghost quedaba como un hueco vacío en la lista. Aquí el hueco
+           (ghost) se ve atenuado con su contenido y la tarjeta que se
+           mueve (chosen/drag y el clon fallback en body) se ve entera.
+           Contorno verde grueso uniforme, 3px como el trazo de la
+           meseta del chevron, sin sombra que lo engorde a medias. */
+        #listaCuentas .card-input-group.sortable-ghost,
+        #listaInversiones .card-input-group.sortable-ghost {
+            opacity: 0.65 !important;
+            visibility: visible !important;
+        }
+        #listaCuentas .card-input-group.sortable-chosen,
+        #listaCuentas .card-input-group.sortable-drag,
+        #listaInversiones .card-input-group.sortable-chosen,
+        #listaInversiones .card-input-group.sortable-drag,
+        .card-input-group.cuenta-drag-clon.sortable-fallback {
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+        #listaCuentas .card-input-group.sortable-ghost *,
+        #listaCuentas .card-input-group.sortable-chosen *,
+        #listaCuentas .card-input-group.sortable-drag *,
+        #listaInversiones .card-input-group.sortable-ghost *,
+        #listaInversiones .card-input-group.sortable-chosen *,
+        #listaInversiones .card-input-group.sortable-drag *,
+        .card-input-group.cuenta-drag-clon.sortable-fallback * {
+            visibility: visible !important;
+        }
+        #listaCuentas .card-input-group:not(.hucha-cuenta-card).sortable-ghost,
+        #listaCuentas .card-input-group:not(.hucha-cuenta-card).sortable-chosen,
+        #listaCuentas .card-input-group:not(.hucha-cuenta-card).sortable-drag,
+        #listaInversiones .card-input-group:not(.hucha-cuenta-card).sortable-ghost,
+        #listaInversiones .card-input-group:not(.hucha-cuenta-card).sortable-chosen,
+        #listaInversiones .card-input-group:not(.hucha-cuenta-card).sortable-drag,
+        .card-input-group.cuenta-drag-clon:not(.hucha-cuenta-card).sortable-fallback {
+            border: 3px solid rgba(16, 185, 129, 0.85) !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        .card-input-group.cuenta-drag-clon.sortable-fallback {
+            border-radius: 1.5rem !important;
+            background: linear-gradient(135deg, rgba(15,23,42,0.6) 0%, rgba(30,41,59,0.4) 100%) !important;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5) !important;
+            cursor: grabbing !important;
+        }
+        .card-input-group.cuenta-drag-clon.hucha-cuenta-card.sortable-fallback {
+            background: transparent !important;
         }
         @media print {
             .card-input-group.hucha-cuenta-card::before, .hucha-cuenta-contorno { display: none; }
@@ -2846,6 +2902,14 @@
             justify-content: center;
         }
         .cuenta-saldo-input {
+            /* Solo se edita en el menú de la cifra: en la tarjeta no
+               recibe toques, así la pulsación larga no selecciona el
+               texto ni abre copiar/pegar ni el teclado. El toque lo
+               recoge la caja (.cuenta-saldo-box) y abre el menú. */
+            pointer-events: none !important;
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
             font-size: 0.875rem !important;
             text-align: right !important;
             field-sizing: content;
