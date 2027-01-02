@@ -79,7 +79,14 @@
             ? d.prevClose * p.cantidad
             : (serie.length ? serie[0].v * p.cantidad : actual);
         var pl = p.precioMedio ? variacion(actual, p.cantidad * p.precioMedio) : null;
-        return rejillaVariaciones(pl, variacion(actual, base));
+        var varc = variacion(actual, base);
+        var serieValor = serie.map(function (pt) {
+            return { t: pt.t, v: pt.v * p.cantidad };
+        });
+        return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:8px;align-items:center;">' +
+            (pl ? bloqueVariacion('Rentabilidad', pl, false) : '<div></div>') +
+            '<div style="min-width:0;">' + svgMiniGrafica(serieValor, varc.sube, base) + '</div>' +
+            bloqueVariacion(etiquetaPeriodo(), varc, true) + '</div>';
     }
     function parseNum(s) {
         if (typeof s === 'number') return s;
@@ -341,6 +348,49 @@
         }
         return d;
     }
+    // Mini grafica de la tarjeta de cada inversion: misma serie,
+    // mismo dominio y misma referencia que la grafica grande del
+    // periodo marcado (1D reloj 07:00-23:00 parando donde paro el
+    // mercado, 1S semana atras por sesiones, 1M mes natural exacto),
+    // con la linea discontinua de cierre anterior.
+    function svgMiniGrafica(serieValor, sube, baseRef) {
+        if (!serieValor || serieValor.length < 2) return '';
+        var dominio = dominioRango(estado.rango, serieValor);
+        var serie = serieGrafica(serieCalendario(serieValor, dominio, estado.rango), 80, dominio);
+        if (serie.length < 2) return '';
+        var W = 120, H = 72, PX = 3, PT = 12, PB = 4;
+        var vals = serie.map(function (pt) { return pt.v; });
+        var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+        if (baseRef) {
+            min = Math.min(min, baseRef); max = Math.max(max, baseRef);
+            var escM = escalaSimetrica(min, max, baseRef, 0);
+            min = escM.min; max = escM.max;
+        } else if (max - min < Math.max(1, max * 0.001)) {
+            max += max * 0.001 + 0.5; min -= max * 0.001 + 0.5;
+        }
+        var x = function (i) {
+            return PX + (W - PX * 2) * (serie[i].x != null ? serie[i].x
+                : fraccionEnDominio(serie[i].t, dominio));
+        };
+        var y = function (v) { return PT + (H - PT - PB) * (1 - (v - min) / (max - min)); };
+        var color = sube ? '#10b981' : '#f43f5e';
+        var ptsXY = serie.map(function (pt, i) { return [x(i), y(pt.v)]; });
+        var linea = caminoSuave(ptsXY);
+        var area = linea + ' L' + x(serie.length - 1).toFixed(1) + ',' + (H - PB) +
+            ' L' + x(0).toFixed(1) + ',' + (H - PB) + ' Z';
+        var ref = baseRef
+            ? '<line x1="' + PX + '" x2="' + (W - PX) + '" y1="' + y(baseRef).toFixed(1) +
+              '" y2="' + y(baseRef).toFixed(1) + '" stroke="rgba(148,163,184,0.55)"' +
+              ' stroke-width="1" stroke-dasharray="4 4"/>' +
+              '<text x="' + (W - PX) + '" y="' + Math.max(8, y(baseRef) - 3).toFixed(1) +
+              '" fill="#94a3b8" font-size="8" font-weight="700" text-anchor="end">cierre anterior</text>'
+            : '';
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;" role="img" aria-label="Gráfica del periodo">' +
+            '<path d="' + area + '" fill="' + color + '" fill-opacity="0.16"/>' + ref +
+            '<path d="' + linea + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+            '<circle cx="' + x(serie.length - 1).toFixed(1) + '" cy="' + y(serie[serie.length - 1].v).toFixed(1) +
+            '" r="2.6" fill="' + color + '" stroke="#0f172a" stroke-width="1.4"/></svg>';
+    }
     // Combina series de precios ponderadas por cantidad + constante manual.
     function combinar(lista, constante) {
         var tiempos = {};
@@ -424,7 +474,6 @@
     // ---------- Estado ----------
     var estado = {
         rango: 'dia',
-        seleccion: 'total',
         datos: {},        // isin -> {intraday, history, prevClose, precioActual, fechaPrecio}
         error: '',
         actualizado: 0,
@@ -738,35 +787,6 @@
     // ---------- Cálculo de la vista ----------
     function vistaActual() {
         var pos = posiciones();
-        var sel = estado.seleccion;
-        var rango = estado.rango;
-        if (sel !== 'total') {
-            var p = pos[Number(sel)];
-            if (!p) sel = 'total';
-            else {
-                var d = estado.datos[p.isin];
-                if (!d) return { pos: pos, p: p, sinDatos: true };
-                var factor = p.cantidad ? p.cantidad : 1;
-                var serieP = serieRango(d, rango).map(function (pt) {
-                    return { t: pt.t, v: pt.v * factor };
-                });
-                var serieCrudaP = serieRango(d, rango, null, 100000, true).map(function (pt) {
-                    return { t: pt.t, v: pt.v * factor };
-                });
-                var actual = p.cantidad ? d.precioActual * p.cantidad : d.precioActual;
-                var base = rango === 'dia' && d.prevClose
-                    ? (p.cantidad ? d.prevClose * p.cantidad : d.prevClose)
-                    : (serieP.length ? serieP[0].v : actual);
-                return {
-                    pos: pos, p: p, serie: serieP, serieCruda: serieCrudaP, actual: actual,
-                    variacion: variacion(actual, base), base: base,
-                    coste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
-                    precioActual: d.precioActual, fechaPrecio: d.fechaPrecio,
-                    lineaCoste: p.cantidad && p.precioMedio ? p.cantidad * p.precioMedio : 0,
-                    esPrecio: !p.cantidad
-                };
-            }
-        }
         var conDatos = pos.filter(function (p) { return p.cantidad && estado.datos[p.isin]; });
         var constante = pos.filter(function (p) { return !(p.cantidad && estado.datos[p.isin]); })
             .reduce(function (s, p) { return s + p.valorManual; }, 0);
@@ -957,17 +977,6 @@
         var gapChips = movil ? 8 : 6;
         var padChip = movil ? '8px 14px' : '6px 12px';
 
-        var chips = [{ id: 'total', nombre: 'Total' }].concat(pos.map(function (p) {
-            return { id: String(p.idx), nombre: p.nombre };
-        })).map(function (c) {
-            var activa = estado.seleccion === c.id;
-            return '<button type="button" data-sel="' + c.id + '" style="padding:' + padChip + ';border-radius:999px;border:1px solid ' +
-                (activa ? 'rgba(16,185,129,0.55)' : 'rgba(148,163,184,0.22)') + ';background:' +
-                (activa ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.45)') + ';color:' +
-                (activa ? '#34d399' : '#94a3b8') + ';font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">' +
-                esc(c.nombre) + '</button>';
-        }).join('');
-
         var toggleModo = ['linea', 'velas'].map(function (m) {
             var activa = estado.modo === m;
             return '<button type="button" data-modo="' + m + '" aria-pressed="' + activa + '" style="padding:' + padChip + ';border-radius:999px;border:1px solid ' +
@@ -1005,7 +1014,7 @@
                 pl = variacion(valorPersonal, v.coste);
             }
             cuerpo =
-                '<div style="padding:' + (movil ? '10px 0 14px' : '4px 0 8px') + ';">' +
+                '<div style="padding:' + (movil ? '14px 0 14px' : '10px 0 8px') + ';">' +
                 '<div style="font-family:Manrope,sans-serif;font-weight:800;font-size:30px;line-height:1.05;color:#f8fafc;white-space:nowrap;">' + fmt(v.actual) + '</div>' +
                 '<div style="margin-top:' + (movil ? 14 : 10) + 'px;">' + rejillaVariaciones(pl, varc) + '</div></div>' +
                 '<div class="invtr-grafica" style="position:relative;">' +
@@ -1037,16 +1046,12 @@
             '<button type="button" class="invtr-ajustes-btn" title="Ajustes de inversiones" aria-label="Ajustes de inversiones" ' +
             'style="background:none;border:none;cursor:pointer;color:' + (estado.ajustesAbiertos ? '#34d399' : '#64748b') + ';display:flex;padding:4px;">' +
             '<span class="material-symbols-rounded" style="font-size:22px;">tune</span></button></div>' +
-            '<div style="display:flex;gap:' + gapChips + 'px;overflow-x:auto;padding:' + (movil ? '16px 0 8px' : '10px 0 4px') + ';scrollbar-width:none;">' + chips + '</div>' +
             cuerpo +
             '<div style="display:flex;gap:' + gapChips + 'px;margin-top:' + (movil ? 18 : 12) + 'px;">' + rangos + '</div>' +
             fuente +
             (estado.ajustesAbiertos ? ajustesHTML(pos, toggleModo) : '') +
             '</div>';
 
-        el.querySelectorAll('[data-sel]').forEach(function (b) {
-            b.addEventListener('click', function () { estado.seleccion = b.dataset.sel; pintar(); });
-        });
         el.querySelectorAll('[data-modo]').forEach(function (b) {
             b.addEventListener('click', function () {
                 estado.modo = b.dataset.modo;
@@ -1107,7 +1112,6 @@
         cfg.precioMedio = isFinite(precioMedio) && precioMedio > 0 ? precioMedio : undefined;
         cfg.isin = isin || undefined;
         if (typeof guardarDatos === 'function') guardarDatos();
-        estado.seleccion = String(idx);
         actualizarPrecios().then(pintar);
         pintar();
     }
@@ -1246,7 +1250,7 @@
         detectarIsin: detectarIsin, parseNum: parseNum, actualizar: actualizarPrecios,
         velasDeSerie: velasDeSerie, fechaCorta: fechaCorta, corregirHora: corregirHora, normalizar: normalizar,
         dominioRango: dominioRango, fraccionEnDominio: fraccionEnDominio, tiempoEnFraccion: tiempoEnFraccion, escalaSimetrica: escalaSimetrica,
-        svgGrafica: svgGrafica, svgVelas: svgVelas, detalleTarjeta: detalleTarjeta,
+        svgGrafica: svgGrafica, svgVelas: svgVelas, svgMiniGrafica: svgMiniGrafica, detalleTarjeta: detalleTarjeta,
         serieGrafica: serieGrafica, serieCalendario: serieCalendario, caminoSuave: caminoSuave
     };
 })();
