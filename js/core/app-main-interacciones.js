@@ -13370,6 +13370,15 @@
                             evt.item.classList.remove('long-press-active', 'long-press-ready');
                             evt.item.style.width = '';
                             evt.item.style.height = '';
+                            // Ninguna tarjeta de la lista conserva el ancho en
+                            // línea del drag: al soltar vuelven al ancho
+                            // completo y el chevron se redecora en su cuenta.
+                            if (listaId === 'listaCuentas' || listaId === 'listaInversiones') {
+                                elemento.querySelectorAll('.card-input-group').forEach(function(c) {
+                                    c.style.width = '';
+                                    c.style.height = '';
+                                });
+                            }
                             setTimeout(() => {
                                 document.body.classList.remove('drag-ending');
                                 document.documentElement.classList.remove('drag-ending');

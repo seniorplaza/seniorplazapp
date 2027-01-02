@@ -435,6 +435,7 @@
     function decorarCuentasHuchas(listaActivos, asignados) {
         var cards = Array.prototype.slice.call(document.querySelectorAll('#listaCuentas .card-input-group'))
             .concat(Array.prototype.slice.call(document.querySelectorAll('#listaInversiones .card-input-group')));
+        var activosUsados = {};
         cards.forEach(function (card, indice) {
             var viejo = card.querySelector('.hucha-cuenta-resumen');
             if (viejo) viejo.remove();
@@ -442,8 +443,29 @@
             if (contornoViejo) contornoViejo.remove();
             if (card._huchaContornoObserver) { card._huchaContornoObserver.disconnect(); card._huchaContornoObserver = null; }
             card.style.overflow = '';
+            // El drag fija width/height en línea sobre la tarjeta; si quedan
+            // tras soltar, la tarjeta (y su contorno) se estrechan y ya no
+            // ocupan todo el ancho de la lista.
+            card.style.width = '';
+            card.style.height = '';
             card.classList.remove('hucha-cuenta-card');
-            var activo = listaActivos[indice];
+            // El chevron va con SU cuenta, no con la posición: tras un drag
+            // el orden del DOM y el de la lista pueden no coincidir en el
+            // momento de redecorar, y por índice el chevron saltaba a otra
+            // tarjeta. Se busca por nombre + tipo de la propia tarjeta.
+            var nombreEl = card.querySelector('.cuenta-nombre-texto');
+            var nombreCard = nombreEl ? String(nombreEl.textContent || '').trim().toLowerCase() : '';
+            var tipoCard = card.closest && card.closest('#listaInversiones') ? 'inversion' : 'cuenta';
+            var activo = null;
+            for (var k = 0; k < listaActivos.length; k++) {
+                var cand = listaActivos[k];
+                if (activosUsados[k]) continue;
+                if (String(cand.nombre || '').trim().toLowerCase() === nombreCard &&
+                    String(cand.tipo || 'cuenta') === tipoCard) { activo = cand; activosUsados[k] = true; break; }
+            }
+            if (!activo && listaActivos[indice] && !activosUsados[indice]) {
+                activo = listaActivos[indice]; activosUsados[indice] = true;
+            }
             if (!activo) return;
             var info = libreDeActivo(activo, asignados);
             if (info.apartado <= 0.005) return;
@@ -485,6 +507,9 @@
                     ' V' + (r + i) + ' Q' + i + ' ' + i + ' ' + (r + i) + ' ' + i + ' Z');
             };
             dibujarContorno();
+            // Redibujar al siguiente frame, ya con el ancho completo de la
+            // lista (tras limpiar el width en línea que dejó el drag).
+            if (window.requestAnimationFrame) requestAnimationFrame(dibujarContorno);
             if (window.ResizeObserver) {
                 card._huchaContornoObserver = new ResizeObserver(dibujarContorno);
                 card._huchaContornoObserver.observe(card);
