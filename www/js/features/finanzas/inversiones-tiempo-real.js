@@ -629,7 +629,7 @@
                 var valorPersonal = v.p ? v.actual : v.valorConCoste;
                 var pl = variacion(valorPersonal, v.coste);
                 personal = '<div style="color:' + (pl.sube ? '#34d399' : '#fb7185') + ';font-size:' + (movil ? '13.5px' : '13px') + ';font-weight:700;margin-top:' + (movil ? 6 : 2) + 'px;line-height:1.45;">' +
-                    'Tu rentabilidad: ' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
+                    'Rentabilidad: ' + fmtSigno(pl.eur) + ' (' + (pl.eur > 0 ? '+' : '') +
                     pl.pct.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)</div>';
             }
             cuerpo =
