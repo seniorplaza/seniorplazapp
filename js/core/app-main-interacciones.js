@@ -443,7 +443,7 @@
                         <input id="_modalCantidadInput" class="importe-grande" type="text" inputmode="decimal" value="${valorActual}"
                             style="flex:1;background:transparent;border:none;outline:none;color:#f1f5f9;font-size:28px !important;font-weight:900;font-family:Manrope,sans-serif;text-align:center;min-width:0;padding-right:28px;width:100%;box-sizing:border-box;"
                             oninput="fmtMoneyInput(this)">
-                        <span class="importe-grande-euro" style="color:#3b82f6;flex-shrink:0;position:absolute;right:16px;">€</span>
+                        <span class="importe-grande-euro" style="color:#ffffff;flex-shrink:0;position:absolute;right:16px;">€</span>
                     </div>
                     <input id="_modalCantidadNota" type="text" placeholder="Nota"
                         style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#94a3b8;font-size:13px;font-family:Manrope,sans-serif;outline:none;margin-bottom:20px;">
@@ -460,7 +460,7 @@
             var modalInput = overlay.querySelector('#_modalCantidadInput');
             var modalNombre = overlay.querySelector('#_modalCantidadNombre');
             if (modalNombre) modalNombre.value = label;
-            requestAnimationFrame(() => { modalInput.focus(); modalInput.select(); });
+            // Sin foco automático: el teclado solo aparece si David toca un campo.
             if (window.visualViewport) {
                 function _onVVResize() {
                     const vv = window.visualViewport;
