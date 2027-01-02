@@ -622,7 +622,7 @@
 
         const html = `
         <div class="space-y-4 bg-slate-900/50 p-8 rounded-3xl border-2 border-slate-800">
-            <div class="section-header-box" style="background:rgba(234,179,8,0.07);border:2px solid rgba(234,179,8,0.25);">
+            <div class="section-header-box" style="background:rgba(234,179,8,0.07);border:2px solid rgba(234,179,8,0.25);margin-bottom:2px;">
                 <div class="flex flex-row items-center gap-3">
                     <div id="vlHeaderIconContainer" class="flex items-center justify-center shrink-0 rounded-xl overflow-hidden" style="width:48px;height:48px;background:${vlHeaderMini ? 'transparent' : 'rgba(15,23,42,0.5)'};border:${vlHeaderMini ? 'none' : '1px solid rgba(255,255,255,0.08)'};cursor:pointer;" title="Mantén pulsado para cambiar imagen">
                         ${vlHeaderMini
@@ -636,19 +636,15 @@
                         <h2 class="text-xl sm:text-2xl font-black text-white whitespace-nowrap">Vida Laboral</h2>
                         <p class="text-xs sm:text-sm text-slate-500 mt-1">Tu Seguridad Social</p>
                     </div>
-                </div>
-            </div>
-
-            <!-- Botones badge + estadísticas -->
-            <div class="flex items-center gap-2">
-                <button class="btn-add rounded-xl flex items-center justify-center shrink-0" style="height:36px;width:36px;" title="Empresas en las que he estado" onclick="abrirEmpresasVidaLaboral()">
-                    <span class="material-symbols-rounded" style="font-size:18px;">badge</span>
-                </button>
-                <button class="btn-add rounded-xl flex items-center justify-center shrink-0" style="height:36px;width:36px;" title="Estadísticas de vida laboral" onclick="abrirEstadisticasVidaLaboral()">
-                    <span class="material-symbols-rounded" style="font-size:18px;">equalizer</span>
-                </button>
-                <div class="total-box-animated yellow-variant ml-auto" style="display:none;">
-                    <span class="text-lg font-mono font-bold shrink-0" style="color:#eab308;">1.041,34 €</span>
+                    <!-- Botones badge + estadísticas, en el encabezado -->
+                    <div class="flex items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                        <button class="btn-add rounded-xl flex items-center justify-center shrink-0" style="height:36px;width:36px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.55);color:#fde047;" title="Empresas en las que he estado" onclick="abrirEmpresasVidaLaboral()">
+                            <span class="material-symbols-rounded" style="font-size:18px;">badge</span>
+                        </button>
+                        <button class="btn-add rounded-xl flex items-center justify-center shrink-0" style="height:36px;width:36px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.55);color:#fde047;" title="Estadísticas de vida laboral" onclick="abrirEstadisticasVidaLaboral()">
+                            <span class="material-symbols-rounded" style="font-size:18px;">equalizer</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
