@@ -97,7 +97,7 @@
 
     // ---------- Series puras (probables en harness) ----------
     // puntos: [{t: ms, v: precio}]
-    function serieRango(datos, rango, ahora, maxPuntos) {
+    function serieRango(datos, rango, ahora, maxPuntos, paraVelas) {
         ahora = ahora || Date.now();
         var hist = (datos.history || []).slice();
         var intra = (datos.intraday || []).slice();
@@ -129,6 +129,17 @@
             if (dias !== Infinity && (!puntos.length || puntos[0].t > desdeDia)) {
                 var previos = hist.filter(function (p) { return p.t < desdeDia; });
                 if (previos.length) puntos = [previos[previos.length - 1]].concat(puntos);
+            }
+            // Para velas 1S/1M hace falta el cierre anterior a la
+            // ventana como apertura de la primera sesion: sin el, la
+            // primera vela de la semana atras (23 dic) era un tick
+            // plano y solo se veian las sesiones de la semana en
+            // curso. Solo entra en la serie de velas, no en la linea
+            // ni en la base del periodo.
+            if (paraVelas && (rango === 'semana' || rango === 'mes') && puntos.length) {
+                var anteriores = hist.filter(function (p) { return p.t < puntos[0].t; });
+                if (anteriores.length)
+                    puntos = [anteriores[anteriores.length - 1]].concat(puntos);
             }
             // Sustituye el cierre de hoy por el intradía de hoy si existe.
             if (intra.length) {
@@ -360,13 +371,35 @@
         }
         return d.getFullYear() * 100 + d.getMonth();
     }
-    function velasDeSerie(serie, rango) {
+    function velasDeSerie(serie, rango, dominio) {
         var velas = [], prev = null;
+        // En 1S/1M la vela es de sesion, no de fecha del punto: el
+        // cierre diario llega a medianoche (ya dia siguiente) y con
+        // la clave por fecha caia en la vela del dia siguiente,
+        // fusionando el cierre del 29 dic con el intradia del 30 y
+        // dejando la semana atras en dos bloques. Un punto antes de
+        // las 07:00 Madrid pertenece a la sesion anterior.
+        var sesionDe = function (t) {
+            var ini = inicioSesionDia(t);
+            return t < ini ? ini - 86400000 : ini;
+        };
+        var primeraSesion = dominio && dominio.mapaSesiones
+            ? inicioSesionDia(dominio.desde) : null;
         (serie || []).forEach(function (pt) {
-            var k = claveVela(pt.t, rango);
+            var esSesion = rango === 'semana' || rango === 'mes';
+            var sesion = esSesion ? sesionDe(pt.t) : null;
+            // El cierre anterior a la ventana solo da la apertura
+            // de la primera vela; no se pinta su propia vela fuera
+            // del dominio.
+            if (esSesion && primeraSesion != null && sesion < primeraSesion) {
+                prev = pt.v;
+                return;
+            }
+            var k = esSesion ? sesion : claveVela(pt.t, rango);
             var v = velas[velas.length - 1];
             if (!v || v.k !== k) {
-                v = { k: k, t: pt.t, o: prev != null && (rango === 'semana' || rango === 'mes') ? prev : pt.v,
+                v = { k: k, t: esSesion ? sesion : pt.t,
+                      o: prev != null && esSesion ? prev : pt.v,
                       h: pt.v, l: pt.v, c: pt.v, n: 0 };
                 if (v.o > v.h) v.h = v.o;
                 if (v.o < v.l) v.l = v.o;
@@ -699,7 +732,7 @@
                 var serieP = serieRango(d, rango).map(function (pt) {
                     return { t: pt.t, v: pt.v * factor };
                 });
-                var serieCrudaP = serieRango(d, rango, null, 100000).map(function (pt) {
+                var serieCrudaP = serieRango(d, rango, null, 100000, true).map(function (pt) {
                     return { t: pt.t, v: pt.v * factor };
                 });
                 var actual = p.cantidad ? d.precioActual * p.cantidad : d.precioActual;
@@ -725,7 +758,7 @@
         });
         var serie = combinar(lista, constante);
         var serieCruda = combinar(conDatos.map(function (p) {
-            return { cantidad: p.cantidad, puntos: serieRango(estado.datos[p.isin], rango, null, 100000) };
+            return { cantidad: p.cantidad, puntos: serieRango(estado.datos[p.isin], rango, null, 100000, true) };
         }), constante);
         var actualT = constante + conDatos.reduce(function (s, p) {
             return s + p.cantidad * estado.datos[p.isin].precioActual;
@@ -933,8 +966,8 @@
                 (activa ? '#34d399' : '#94a3b8') + ';font-size:' + (movil ? '13.5px' : '12.5px') + ';font-weight:800;cursor:pointer;font-family:inherit;">' + (movil ? r.labelMovil : r.label) + '</button>';
         }).join('');
 
-        if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango);
         if (v.serie && v.serie.length) v.dominio = dominioRango(estado.rango, v.serie);
+        if (v.serieCruda && v.serieCruda.length) v.velas = velasDeSerie(v.serieCruda, estado.rango, v.dominio);
         if (v.serie && v.serie.length) v.serieGrafica = serieGrafica(
             serieCalendario(v.serie, v.dominio, estado.rango), movil ? 130 : 180, v.dominio);
         var cuerpo;
