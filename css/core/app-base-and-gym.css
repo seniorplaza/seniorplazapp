@@ -914,6 +914,16 @@
             border: 2px solid transparent !important;
             box-shadow: none !important;
             outline: none !important;
+            visibility: visible !important;
+        }
+        /* La tarjeta no desaparece al pulsar ni al arrastrar: las reglas
+           generales ocultan drag/fallback (opacity 0) y atenúan chosen.
+           El ghost queda atenuado como hueco en la lista. */
+        .card-input-group.hucha-cuenta-card.sortable-chosen,
+        .card-input-group.hucha-cuenta-card.sortable-drag,
+        .card-input-group.hucha-cuenta-card.sortable-fallback {
+            opacity: 1 !important;
+            visibility: visible !important;
         }
         /* Trazo verde del drag más gordo que el contorno original (2px):
            3px uniformes en todo el contorno, meseta incluida. */
