@@ -898,10 +898,10 @@
         const cards = document.querySelectorAll('#listaInversiones .card-input-group');
         const datos = [];
         cards.forEach(card => {
-            const nombreInput = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            const nombreInput = card.querySelector('.cuenta-nombre-texto, input[type="text"]:not(.cuenta-saldo-input)');
             const valorInput = card.querySelector('.cuenta-saldo-input');
             if (nombreInput && valorInput) {
-                const nombre = nombreInput.value.trim() || 'Sin nombre';
+                const nombre = (window._nombreTarjetaCuenta ? window._nombreTarjetaCuenta(card) : nombreInput.value.trim()) || 'Sin nombre';
                 const valor = parseMoneyInput(valorInput.value) || 0;
                 if (valor > 0) datos.push({ nombre, valor });
             }
@@ -1020,10 +1020,10 @@
         const cards = document.querySelectorAll('#listaCuentas .card-input-group');
         const datos = [];
         cards.forEach(card => {
-            const nombreInput = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            const nombreInput = card.querySelector('.cuenta-nombre-texto, input[type="text"]:not(.cuenta-saldo-input)');
             const valorInput = card.querySelector('.cuenta-saldo-input');
             if (nombreInput && valorInput) {
-                const nombre = nombreInput.value.trim() || 'Sin nombre';
+                const nombre = (window._nombreTarjetaCuenta ? window._nombreTarjetaCuenta(card) : nombreInput.value.trim()) || 'Sin nombre';
                 const valor = parseMoneyInput(valorInput.value) || 0;
                 if (valor > 0) datos.push({ nombre, valor });
             }
@@ -1140,10 +1140,10 @@
         const cuentas = [];
         const cardsCuentas = document.querySelectorAll('#listaCuentas .card-input-group');
         cardsCuentas.forEach((card, idx) => {
-            const nombreInput = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            const nombreInput = card.querySelector('.cuenta-nombre-texto, input[type="text"]:not(.cuenta-saldo-input)');
             const valorInput = card.querySelector('.cuenta-saldo-input');
             if (nombreInput && valorInput) {
-                const nombre = nombreInput.value.trim() || 'Sin nombre';
+                const nombre = (window._nombreTarjetaCuenta ? window._nombreTarjetaCuenta(card) : nombreInput.value.trim()) || 'Sin nombre';
                 const valor = parseMoneyInput(valorInput.value) || 0;
                 const iconContainer = card.querySelector('.icon-container');
                 let thumb = null;
@@ -1175,10 +1175,10 @@
         });
         const cardsInversiones = document.querySelectorAll('#listaInversiones .card-input-group');
         cardsInversiones.forEach((card, idx) => {
-            const nombreInput = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
+            const nombreInput = card.querySelector('.cuenta-nombre-texto, input[type="text"]:not(.cuenta-saldo-input)');
             const valorInput = card.querySelector('.cuenta-saldo-input');
             if (nombreInput && valorInput) {
-                const nombre = nombreInput.value.trim() || 'Sin nombre';
+                const nombre = (window._nombreTarjetaCuenta ? window._nombreTarjetaCuenta(card) : nombreInput.value.trim()) || 'Sin nombre';
                 const valor = parseMoneyInput(valorInput.value) || 0;
                 const iconContainer = card.querySelector('.icon-container');
                 let thumb = null;

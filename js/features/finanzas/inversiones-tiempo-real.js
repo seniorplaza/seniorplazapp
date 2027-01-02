@@ -180,6 +180,8 @@
         return Array.from(document.querySelectorAll('#listaInversiones .card-input-group'));
     }
     function nombreCard(card) {
+        var el = card.querySelector('.cuenta-nombre-texto');
+        if (el) return el.textContent.trim();
         var inp = card.querySelector('input[type="text"]:not(.cuenta-saldo-input)');
         return inp ? inp.value.trim() : '';
     }
