@@ -438,16 +438,57 @@
         cards.forEach(function (card, indice) {
             var viejo = card.querySelector('.hucha-cuenta-resumen');
             if (viejo) viejo.remove();
+            var contornoViejo = card.querySelector('.hucha-cuenta-contorno');
+            if (contornoViejo) contornoViejo.remove();
+            if (card._huchaContornoObserver) { card._huchaContornoObserver.disconnect(); card._huchaContornoObserver = null; }
             card.style.overflow = '';
             card.classList.remove('hucha-cuenta-card');
             var activo = listaActivos[indice];
             if (!activo) return;
             var info = libreDeActivo(activo, asignados);
             if (info.apartado <= 0.005) return;
-            // La clase pasa fondo/borde a ::before enmascarado: la meseta se
-            // recorta de verdad, sin parche oscuro sobre el degradado.
+            // La clase pasa el fondo a ::before enmascarado: la meseta se
+            // recorta de verdad, sin parche oscuro sobre el degradado. El
+            // contorno lo dibuja un único trazo SVG de toda la tarjeta.
             card.classList.add('hucha-cuenta-card');
             card.style.overflow = 'visible';
+            // UN solo trazo: un único path recorre la tarjeta entera y al
+            // pasar por abajo forma la meseta del chevron. Nada de borde
+            // CSS + SVG del chevron solapados, que marcaban esa zona.
+            var NS = 'http://www.w3.org/2000/svg';
+            var contorno = document.createElementNS(NS, 'svg');
+            contorno.setAttribute('class', 'hucha-cuenta-contorno');
+            contorno.setAttribute('aria-hidden', 'true');
+            contorno.setAttribute('focusable', 'false');
+            var trazo = document.createElementNS(NS, 'path');
+            trazo.setAttribute('class', 'hucha-cuenta-contorno-trazo');
+            contorno.appendChild(trazo);
+            card.appendChild(contorno);
+            var dibujarContorno = function () {
+                var w = card.offsetWidth, h = card.offsetHeight;
+                if (!w || !h) return;
+                var i = 1, r = 23, cx = w / 2, b = h - i;
+                contorno.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+                trazo.setAttribute('d',
+                    'M' + (r + i) + ' ' + i +
+                    ' H' + (w - r - i) + ' Q' + (w - i) + ' ' + i + ' ' + (w - i) + ' ' + (r + i) +
+                    ' V' + (h - r - i) + ' Q' + (w - i) + ' ' + b + ' ' + (w - r - i) + ' ' + b +
+                    ' H' + (cx + 20) +
+                    ' Q' + (cx + 15.5) + ' ' + b + ' ' + (cx + 14.5) + ' ' + (b - 4.5) +
+                    ' L' + (cx + 13.2) + ' ' + (b - 8.5) +
+                    ' Q' + (cx + 12.2) + ' ' + (b - 12.2) + ' ' + (cx + 8.2) + ' ' + (b - 12.2) +
+                    ' H' + (cx - 8.2) +
+                    ' Q' + (cx - 12.2) + ' ' + (b - 12.2) + ' ' + (cx - 13.2) + ' ' + (b - 8.5) +
+                    ' L' + (cx - 14.5) + ' ' + (b - 4.5) +
+                    ' Q' + (cx - 15.5) + ' ' + b + ' ' + (cx - 20) + ' ' + b +
+                    ' H' + (r + i) + ' Q' + i + ' ' + b + ' ' + i + ' ' + (h - r - i) +
+                    ' V' + (r + i) + ' Q' + i + ' ' + i + ' ' + (r + i) + ' ' + i + ' Z');
+            };
+            dibujarContorno();
+            if (window.ResizeObserver) {
+                card._huchaContornoObserver = new ResizeObserver(dibujarContorno);
+                card._huchaContornoObserver.observe(card);
+            }
             var pctHuchas = activo.valor > 0 ? Math.max(0, Math.min(100, info.apartado / activo.valor * 100)) : 100;
             var pctLibre = Math.max(0, 100 - pctHuchas);
             var libreNegativo = info.libre < -0.005;
@@ -479,10 +520,10 @@
             chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
             chevron.style.cssText = 'position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
             var colorContorno = 'rgb(30,41,59)';
-            // Sin relleno: dentro de la meseta se ve el fondo de la página,
-            // porque la tarjeta está recortada ahí (ver .hucha-cuenta-card).
+            // Solo el triángulo: el contorno de la meseta ya lo forma el
+            // trazo único de la tarjeta, y dentro se ve el fondo de la
+            // página porque la tarjeta está recortada ahí.
             chevron.innerHTML = '<svg width="60" height="16" viewBox="0 0 60 16" aria-hidden="true" focusable="false" style="display:block;overflow:visible;">' +
-                '<path d="M-8 15 L10 15 Q14.5 15 15.5 10.5 L16.8 6.5 Q17.8 2.8 21.8 2.8 L38.2 2.8 Q42.2 2.8 43.2 6.5 L44.5 10.5 Q45.5 15 50 15 L68 15" fill="none" stroke="' + colorContorno + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
                 '<path class="hucha-cuenta-triangulo" d="' + (abierta ? 'M24.5 13.6 L35.5 13.6 Q37 13.6 36.1 12.3 L31.1 8.9 Q30 8 28.9 8.9 L23.9 12.3 Q23 13.6 24.5 13.6 Z' : 'M24.5 8.2 L35.5 8.2 Q37 8.2 36.1 9.5 L31.1 13.4 Q30 14.3 28.9 13.4 L23.9 9.5 Q23 8.2 24.5 8.2 Z') + '" fill="' + colorContorno + '" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
