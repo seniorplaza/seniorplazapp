@@ -958,7 +958,7 @@
                                     €</span>
                             </div>
                         </div>
-                        <!-- Botones: solo en móvil, debajo del subtítulo -->
+                        <!-- Botones: solo en móvil, en el encabezado -->
                         <div class="flex sm:hidden items-center justify-between gap-2 mt-2">
                             <div class="flex items-center gap-2">
                                 <button onclick="abrirEstadisticasCuentas()"
@@ -1060,7 +1060,7 @@
                                     €</span>
                             </div>
                         </div>
-                        <!-- Botones: solo en móvil, debajo del subtítulo -->
+                        <!-- Botones: solo en móvil, en el encabezado -->
                         <div class="flex sm:hidden items-center justify-between gap-2 mt-2">
                             <div class="flex items-center gap-2">
                                 <button onclick="abrirEstadisticasInversiones()"
@@ -1194,37 +1194,38 @@
                                     </h2>
                                     <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Nóminas e ingresos fijos</p>
                                 </div>
+                            <!-- Botones: solo en desktop -->
+                            <div class="hidden sm:flex items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirArchivo('listaIngresos')" title="Ver archivados"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:36px;width:36px;position:relative;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.55);color:#6ee7b7;"><span class="material-symbols-rounded"
+                                        style="font-size:18px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="mostrarModalTipoIngreso()"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:36px;padding:0 14px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.55);color:#6ee7b7;">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
+                                </button>
+                            </div>
+                            <!-- Botones: solo en móvil, en el encabezado -->
+                            <div class="flex sm:hidden items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirArchivo('listaIngresos')" title="Ver archivados"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:34px;width:34px;position:relative;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.55);color:#6ee7b7;"><span class="material-symbols-rounded"
+                                        style="font-size:17px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="mostrarModalTipoIngreso()"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:34px;width:34px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.55);color:#6ee7b7;">
+                                    <span class="material-symbols-rounded"
+                                        style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
+                                </button>
+                            </div>
+
                             </div>
                         </div>
-                        <!-- Botones: solo en desktop -->
-                        <div class="hidden sm:flex items-center gap-2 shrink-0 mt-2">
-                            <button onclick="abrirArchivo('listaIngresos')" title="Ver archivados"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:36px;width:36px;position:relative;"><span class="material-symbols-rounded"
-                                    style="font-size:18px;">archive</span><span class="archive-badge"
-                                    style="display:none;"></span></button>
-                            <button onclick="mostrarModalTipoIngreso()"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:36px;padding:0 14px;">
-                                <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
-                            </button>
-                        </div>
-                        <!-- Botones: solo en móvil, debajo del subtítulo -->
-                        <div class="flex sm:hidden items-center gap-2 mt-2">
-                            <button onclick="abrirArchivo('listaIngresos')" title="Ver archivados"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:34px;width:34px;position:relative;"><span class="material-symbols-rounded"
-                                    style="font-size:17px;">archive</span><span class="archive-badge"
-                                    style="display:none;"></span></button>
-                            <button onclick="mostrarModalTipoIngreso()"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:34px;width:34px;">
-                                <span class="material-symbols-rounded"
-                                    style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
-                            </button>
-                        </div>
 
-                        <div id="listaIngresos" class="space-y-3">
+                        <div id="listaIngresos" class="space-y-3" style="margin-top:12px;">
                             <!-- Dinámico -->
                         </div>
                         <div id="emptyIngresos" style="display:none;">
@@ -1304,37 +1305,38 @@
                                     </h2>
                                     <p class="text-xs sm:text-sm text-slate-500 mt-1 whitespace-nowrap">Gastos fijos y variables</p>
                                 </div>
+                            <!-- Botones: solo en desktop -->
+                            <div class="hidden sm:flex items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirArchivo('listaGastos')" title="Ver archivados"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:36px;width:36px;position:relative;background:rgba(244,63,94,0.12);border:1px solid rgba(244,114,182,0.55);color:#fda4af;"><span class="material-symbols-rounded"
+                                        style="font-size:18px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="abrirModalAddGasto()"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:36px;padding:0 14px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,114,182,0.55);color:#fda4af;">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
+                                </button>
+                            </div>
+                            <!-- Botones: solo en móvil, en el encabezado -->
+                            <div class="flex sm:hidden items-center gap-2 shrink-0" style="margin-left:auto;align-self:center;">
+                                <button onclick="abrirArchivo('listaGastos')" title="Ver archivados"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:34px;width:34px;position:relative;background:rgba(244,63,94,0.12);border:1px solid rgba(244,114,182,0.55);color:#fda4af;"><span class="material-symbols-rounded"
+                                        style="font-size:17px;">archive</span><span class="archive-badge"
+                                        style="display:none;"></span></button>
+                                <button onclick="abrirModalAddGasto()"
+                                    class="btn-add rounded-xl flex items-center justify-center shrink-0"
+                                    style="height:34px;width:34px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,114,182,0.55);color:#fda4af;">
+                                    <span class="material-symbols-rounded"
+                                        style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
+                                </button>
+                            </div>
+
                             </div>
                         </div>
-                        <!-- Botones: solo en desktop -->
-                        <div class="hidden sm:flex items-center gap-2 shrink-0 mt-2">
-                            <button onclick="abrirArchivo('listaGastos')" title="Ver archivados"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:36px;width:36px;position:relative;"><span class="material-symbols-rounded"
-                                    style="font-size:18px;">archive</span><span class="archive-badge"
-                                    style="display:none;"></span></button>
-                            <button onclick="abrirModalAddGasto()"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:36px;padding:0 14px;">
-                                <span class="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
-                            </button>
-                        </div>
-                        <!-- Botones: solo en móvil, debajo del subtítulo -->
-                        <div class="flex sm:hidden items-center gap-2 mt-2">
-                            <button onclick="abrirArchivo('listaGastos')" title="Ver archivados"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:34px;width:34px;position:relative;"><span class="material-symbols-rounded"
-                                    style="font-size:17px;">archive</span><span class="archive-badge"
-                                    style="display:none;"></span></button>
-                            <button onclick="abrirModalAddGasto()"
-                                class="btn-add rounded-xl flex items-center justify-center shrink-0"
-                                style="height:34px;width:34px;">
-                                <span class="material-symbols-rounded"
-                                    style="font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;">add</span>
-                            </button>
-                        </div>
 
-                        <div id="listaGastos" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div id="listaGastos" class="grid grid-cols-1 md:grid-cols-2 gap-3" style="margin-top:12px;">
                             <!-- Dinámico -->
                         </div>
                         <div id="emptyGastos" style="display:none;margin-top:-1px;">
@@ -1647,7 +1649,7 @@
                                 <span class="text-[10px] font-bold uppercase tracking-wider">Nueva Simulación</span>
                             </button>
                         </div>
-                        <!-- Botones: solo en móvil, debajo del subtítulo -->
+                        <!-- Botones: solo en móvil, en el encabezado -->
                         <div class="flex sm:hidden items-center gap-2 mt-2">
                             <button onclick="togglePanelDocsBancos()" title="Documentos del banco"
                                 class="rounded-xl flex items-center justify-center shrink-0"
@@ -5672,7 +5674,7 @@
 
     <link rel="stylesheet" href="css/features/finanzas/finanzas-categorias-operaciones.css?v=20270101-ejercicio-titulo1">
 
-    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20270102-operaciones-euro-categoria1"></script>
+    <script defer src="js/features/finanzas/finanzas-core-operaciones.js?v=20270102-ingresos-gastos-encabezado1"></script>
     <script defer src="js/features/finanzas/finanzas-huchas.js?v=20270102-1m-30nov1"></script>
 
     <!-- ══════════════════════════════════════════════════════
