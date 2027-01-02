@@ -445,9 +445,14 @@
             card.style.overflow = '';
             // El drag fija width/height en línea sobre la tarjeta; si quedan
             // tras soltar, la tarjeta (y su contorno) se estrechan y ya no
-            // ocupan todo el ancho de la lista.
+            // ocupan todo el ancho de la lista. Igual con transform y
+            // márgenes residuales, que la dejan insetada por ambos lados.
             card.style.width = '';
             card.style.height = '';
+            card.style.transform = '';
+            card.style.marginLeft = '';
+            card.style.marginRight = '';
+            card.style.maxWidth = '';
             card.classList.remove('hucha-cuenta-card');
             // El chevron va con SU cuenta, no con la posición: tras un drag
             // el orden del DOM y el de la lista pueden no coincidir en el
