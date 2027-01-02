@@ -12464,7 +12464,8 @@
                 }
             });
             document.getElementById('totalCuentas').innerText = fmt(totalCuentas) + ' €';
-            document.getElementById('totalInversiones').innerText = fmt(totalInversiones) + ' €';
+            const totalInversionesEl = document.getElementById('totalInversiones');
+            if (totalInversionesEl) totalInversionesEl.innerText = fmt(totalInversiones) + ' €';
             const totalCuentasMobile = document.getElementById('totalCuentasMobile');
             const totalInversionesMobile = document.getElementById('totalInversionesMobile');
             if (totalCuentasMobile) totalCuentasMobile.innerText = fmt(totalCuentas) + ' €';
