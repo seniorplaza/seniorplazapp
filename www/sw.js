@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20270102-toast-arrastrar1';
+const VERSION = '20270102-inversiones-max-sin-nota1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -51,7 +51,7 @@ const SHELL = [
     'js/core/app-main-interacciones.js?v=20270102-toast-arrastrar1',
     'js/features/otros/otros-contrasenas.js?v=20261218-privacidad-sesion1',
     'js/features/finanzas/finanzas-cartera.js?v=20270101-cartera-papelera1',
-    'js/features/finanzas/inversiones-tiempo-real.js?v=20270102-nombre-tarjeta-texto1',
+    'js/features/finanzas/inversiones-tiempo-real.js?v=20270102-inversiones-max-sin-nota1',
     'js/features/fitness/fitness-progreso-mapa-calor.js?v=20261217-cartera-reverso2',
     'js/features/agenda/compra.js?v=20270101-ejercicio-titulo1',
     'js/core/background-particles-canvas.js?v=20261211-degradado',
