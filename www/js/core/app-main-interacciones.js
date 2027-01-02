@@ -434,21 +434,22 @@
 
             overlay.innerHTML = `
                 <div id="_modalCantidadBox" style="background:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:24px;width:100%;max-width:360px;padding:28px 24px 24px;box-shadow:0 25px 60px rgba(0,0,0,0.7);animation:slideUp 0.2s ease-out;">
-                    <div style="color:#94a3b8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px;">Editar importe</div>
+                    <div style="color:#94a3b8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px;">${esBanco ? 'Entidad' : 'Editar importe'}</div>
                     ${esBanco
-                        ? '<input id="_modalCantidadNombre" type="text" placeholder="Nombre" style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#f1f5f9;font-size:15px;font-weight:800;font-family:Manrope,sans-serif;outline:none;margin-bottom:20px;">'
+                        ? '<input id="_modalCantidadNombre" type="text" placeholder="Entidad" style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#f1f5f9;font-size:15px;font-weight:800;font-family:Manrope,sans-serif;outline:none;margin-bottom:12px;">'
                         : `<div style="color:#f1f5f9;font-size:15px;font-weight:800;margin-bottom:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label || '—'}</div>`}
+                    ${esBanco ? '<div style="color:#94a3b8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px;">Importe</div>' : ''}
                     <div style="background:#1e293b;border:1px solid rgba(59,130,246,0.25);border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:8px;margin-bottom:12px;position:relative;">
                         <input id="_modalCantidadInput" class="importe-grande" type="text" inputmode="decimal" value="${valorActual}"
                             style="flex:1;background:transparent;border:none;outline:none;color:#f1f5f9;font-size:28px !important;font-weight:900;font-family:Manrope,sans-serif;text-align:center;min-width:0;padding-right:28px;width:100%;box-sizing:border-box;"
                             oninput="fmtMoneyInput(this)">
                         <span class="importe-grande-euro" style="color:#3b82f6;flex-shrink:0;position:absolute;right:16px;">€</span>
                     </div>
-                    <input id="_modalCantidadNota" type="text" placeholder="Nota (opcional)…"
+                    <input id="_modalCantidadNota" type="text" placeholder="Nota"
                         style="width:100%;box-sizing:border-box;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;color:#94a3b8;font-size:13px;font-family:Manrope,sans-serif;outline:none;margin-bottom:20px;">
                     <div style="display:flex;gap:10px;">
                         <button id="_modalCantidadCancelar" style="flex:1;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:#64748b;font-size:13px;font-weight:700;cursor:pointer;font-family:Manrope,sans-serif;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">Cancelar</button>
-                        <button id="_modalCantidadConfirmar" style="flex:2;height:48px;border-radius:14px;border:1px solid rgba(59,130,246,0.5);background:rgba(59,130,246,0.15);color:#93c5fd;font-size:13px;font-weight:800;cursor:pointer;font-family:Manrope,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;transition:background 0.15s,border-color 0.15s;" onmouseover="this.style.background='rgba(59,130,246,0.25)'" onmouseout="this.style.background='rgba(59,130,246,0.15)'">
+                        <button id="_modalCantidadConfirmar" style="flex:2;height:48px;border-radius:14px;border:1px solid ${esBanco ? 'rgba(52,211,153,0.5)' : 'rgba(59,130,246,0.5)'};background:${esBanco ? 'rgba(52,211,153,0.15)' : 'rgba(59,130,246,0.15)'};color:${esBanco ? '#6ee7b7' : '#93c5fd'};font-size:13px;font-weight:800;cursor:pointer;font-family:Manrope,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;transition:background 0.15s,border-color 0.15s;" onmouseover="this.style.background='${esBanco ? 'rgba(52,211,153,0.25)' : 'rgba(59,130,246,0.25)'}'" onmouseout="this.style.background='${esBanco ? 'rgba(52,211,153,0.15)' : 'rgba(59,130,246,0.15)'}'">
                             <span class="material-symbols-rounded" style="font-size:18px;">check_circle</span>Confirmar
                         </button>
                     </div>
