@@ -1824,13 +1824,27 @@
         var el = document.createElement('div');
         el.id = 'hucha-toast-deshacer';
         var fondoToast = (typeof window._toastBottomOffsetPx === 'function') ? window._toastBottomOffsetPx() : 28;
-        el.style.cssText = 'position:fixed;left:50%;bottom:' + fondoToast + 'px;transform:translateX(-50%);z-index:14000;background:#111c33;border:1.5px solid rgba(71,85,105,0.95);border-radius:14px;padding:11px 16px;display:flex;align-items:center;gap:16px;box-shadow:0 18px 45px rgba(0,0,0,0.5);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;';
+        el.style.cssText = 'position:fixed;left:50%;bottom:' + fondoToast + 'px;transform:translateX(-50%);z-index:14000;background:#111c33;border:1.5px solid rgba(71,85,105,0.95);border-radius:14px;padding:11px 16px;display:flex;align-items:center;gap:16px;box-shadow:0 18px 45px rgba(0,0,0,0.5);width:fit-content;max-width:calc(100vw - 32px);box-sizing:border-box;white-space:nowrap;touch-action:none;user-select:none;';
         el.innerHTML = '<span style="font-size:13px;font-weight:800;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">' + esc(texto) + '</span>' +
             '<button type="button" style="border:none;background:transparent;color:#f472b6;font-size:13px;font-weight:900;cursor:pointer;padding:4px;white-space:nowrap;flex:none;">Deshacer</button>';
         document.body.appendChild(el);
-        var temporizador = setTimeout(function () { el.remove(); }, 6000);
+        var temporizador = setTimeout(function () { cerrarToast(0); }, 6000);
+        function cerrarToast(dir, instantaneo) {
+            if (el._closed) return; el._closed = true;
+            clearTimeout(temporizador);
+            if (instantaneo) { el.remove(); return; }
+            el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            el.style.opacity = '0';
+            el.style.transform = dir !== 0
+                ? 'translateX(' + (-50 + dir * 100) + '%) translateY(0)'
+                : 'translateX(-50%) translateY(60px)';
+            setTimeout(function () { el.remove(); }, 300);
+        }
+        if (typeof window._hacerToastArrastrable === 'function') {
+            window._hacerToastArrastrable(el, cerrarToast);
+        }
         el.querySelector('button').addEventListener('click', function () {
-            clearTimeout(temporizador); el.remove(); accion();
+            cerrarToast(0, true); accion();
         });
     }
 
