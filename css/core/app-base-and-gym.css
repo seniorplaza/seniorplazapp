@@ -953,6 +953,27 @@
         .card-input-group.hucha-cuenta-card.disabled .hucha-cuenta-contorno-trazo {
             stroke-dasharray: 6 5;
         }
+        /* Desplegable del chevron suave: la tarjeta crece/decrece con
+           una transición de altura (y el contenido se desvanece), en
+           vez de aparecer de golpe empujando las tarjetas de abajo.
+           La clase animando solo vive durante el gesto; en reposo no
+           hay transición que interfiera con repintados ni con el drag. */
+        .hucha-cuenta-detalle {
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .hucha-cuenta-detalle.hucha-cuenta-detalle-animando {
+            transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                        margin-top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                        padding-bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 0.26s ease;
+            will-change: height, opacity;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .hucha-cuenta-detalle.hucha-cuenta-detalle-animando {
+                transition: none;
+            }
+        }
         /* Drag: el mismo trazo único pasa a verde y más gordo (3px),
            meseta incluida, sin sombra inset rectangular ni borde
            rectangular de la tarjeta en chosen/drag/fallback. */
