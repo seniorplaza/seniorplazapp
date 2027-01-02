@@ -497,12 +497,16 @@
             var dibujarContorno = function () {
                 var w = card.offsetWidth, h = card.offsetHeight;
                 if (!w || !h) return;
+                // Centro del borde de 2px: 1px del perímetro exterior.
+                // Radio de la línea central 23 = 24 (1.5rem de la tarjeta)
+                // menos 1, con arcos circulares como el border-radius de
+                // las demás tarjetas (las Q de antes redondeaban distinto).
                 var i = 1, r = 23, cx = w / 2, b = h - i;
                 contorno.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
                 trazo.setAttribute('d',
                     'M' + (r + i) + ' ' + i +
-                    ' H' + (w - r - i) + ' Q' + (w - i) + ' ' + i + ' ' + (w - i) + ' ' + (r + i) +
-                    ' V' + (h - r - i) + ' Q' + (w - i) + ' ' + b + ' ' + (w - r - i) + ' ' + b +
+                    ' H' + (w - r - i) + ' A' + r + ' ' + r + ' 0 0 1 ' + (w - i) + ' ' + (r + i) +
+                    ' V' + (h - r - i) + ' A' + r + ' ' + r + ' 0 0 1 ' + (w - r - i) + ' ' + b +
                     ' H' + (cx + 20) +
                     ' Q' + (cx + 15.5) + ' ' + b + ' ' + (cx + 14.5) + ' ' + (b - 4.5) +
                     ' L' + (cx + 13.2) + ' ' + (b - 8.5) +
@@ -511,8 +515,8 @@
                     ' Q' + (cx - 12.2) + ' ' + (b - 12.2) + ' ' + (cx - 13.2) + ' ' + (b - 8.5) +
                     ' L' + (cx - 14.5) + ' ' + (b - 4.5) +
                     ' Q' + (cx - 15.5) + ' ' + b + ' ' + (cx - 20) + ' ' + b +
-                    ' H' + (r + i) + ' Q' + i + ' ' + b + ' ' + i + ' ' + (h - r - i) +
-                    ' V' + (r + i) + ' Q' + i + ' ' + i + ' ' + (r + i) + ' ' + i + ' Z');
+                    ' H' + (r + i) + ' A' + r + ' ' + r + ' 0 0 1 ' + i + ' ' + (h - r - i) +
+                    ' V' + (r + i) + ' A' + r + ' ' + r + ' 0 0 1 ' + (r + i) + ' ' + i + ' Z');
             };
             dibujarContorno();
             // Redibujar al siguiente frame, ya con el ancho completo de la
@@ -551,13 +555,13 @@
             chevron.className = 'hucha-cuenta-chevron';
             chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
             chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-            chevron.style.cssText = 'position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
+            chevron.style.cssText = 'position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);z-index:3;width:60px;height:16px;padding:0;border:0;background:transparent;display:block;cursor:pointer;line-height:0;-webkit-tap-highlight-color:transparent;';
             var colorContorno = 'rgb(30,41,59)';
             // Solo el triángulo: el contorno de la meseta ya lo forma el
             // trazo único de la tarjeta, y dentro se ve el fondo de la
             // página porque la tarjeta está recortada ahí.
             chevron.innerHTML = '<svg width="60" height="16" viewBox="0 0 60 16" aria-hidden="true" focusable="false" style="display:block;overflow:visible;">' +
-                '<path class="hucha-cuenta-triangulo" d="' + (abierta ? 'M24.5 13.6 L35.5 13.6 Q37 13.6 36.1 12.3 L31.1 8.9 Q30 8 28.9 8.9 L23.9 12.3 Q23 13.6 24.5 13.6 Z' : 'M24.5 8.2 L35.5 8.2 Q37 8.2 36.1 9.5 L31.1 13.4 Q30 14.3 28.9 13.4 L23.9 9.5 Q23 8.2 24.5 8.2 Z') + '" fill="' + colorContorno + '" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+                '<path class="hucha-cuenta-triangulo" d="' + (abierta ? 'M24.5 15 L35.5 15 Q37 15 36.1 13.7 L31.1 10.3 Q30 9.4 28.9 10.3 L23.9 13.7 Q23 15 24.5 15 Z' : 'M24.5 8.9 L35.5 8.9 Q37 8.9 36.1 10.2 L31.1 14.1 Q30 15 28.9 14.1 L23.9 10.2 Q23 8.9 24.5 8.9 Z') + '" fill="' + colorContorno + '" stroke="' + colorContorno + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
             ['pointerdown', 'touchstart', 'mousedown'].forEach(function (tipoEvento) {
                 chevron.addEventListener(tipoEvento, function (e) { e.stopPropagation(); }, { passive: true });
             });
@@ -570,7 +574,7 @@
                 chevron.setAttribute('aria-expanded', abierta ? 'true' : 'false');
                 chevron.setAttribute('aria-label', abierta ? 'Ocultar huchas de la cuenta' : 'Mostrar huchas de la cuenta');
                 var triangulo = chevron.querySelector('.hucha-cuenta-triangulo');
-                if (triangulo) triangulo.setAttribute('d', abierta ? 'M24.5 13.6 L35.5 13.6 Q37 13.6 36.1 12.3 L31.1 8.9 Q30 8 28.9 8.9 L23.9 12.3 Q23 13.6 24.5 13.6 Z' : 'M24.5 8.2 L35.5 8.2 Q37 8.2 36.1 9.5 L31.1 13.4 Q30 14.3 28.9 13.4 L23.9 9.5 Q23 8.2 24.5 8.2 Z');
+                if (triangulo) triangulo.setAttribute('d', abierta ? 'M24.5 15 L35.5 15 Q37 15 36.1 13.7 L31.1 10.3 Q30 9.4 28.9 10.3 L23.9 13.7 Q23 15 24.5 15 Z' : 'M24.5 8.9 L35.5 8.9 Q37 8.9 36.1 10.2 L31.1 14.1 Q30 15 28.9 14.1 L23.9 10.2 Q23 8.9 24.5 8.9 Z');
             });
             div.appendChild(detalle);
             div.appendChild(chevron);
