@@ -2840,6 +2840,13 @@
             border-color: rgba(148, 163, 184, 0.4);
             color: #fff;
         }
+        /* Cuentas/Inversiones: tres puntitos sin contorno, fondo como la cifra */
+        .btn-menu-card.btn-menu-cuenta,
+        .btn-menu-card.btn-menu-cuenta:hover {
+            border: none;
+            background: rgba(30, 41, 59, 0.5);
+            color: #94a3b8;
+        }
         .btn-menu-card .material-symbols-rounded {
             font-size: 15px;
             line-height: 1;
