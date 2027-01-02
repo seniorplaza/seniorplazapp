@@ -1220,6 +1220,7 @@
         if (!panel()) {
             var el = document.createElement('div');
             el.id = 'panelInversionesTR';
+            el.style.marginTop = '18px';
             el.style.marginBottom = '14px';
             lista.parentNode.insertBefore(el, lista);
         }
