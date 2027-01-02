@@ -897,22 +897,38 @@
         .card-input-group.hucha-cuenta-card.disabled::before {
             border-style: dashed;
         }
-        .card-input-group.hucha-cuenta-card.sortable-ghost {
-            background: transparent !important;
-            box-shadow: none !important;
-        }
-        .card-input-group.hucha-cuenta-card.sortable-ghost::before {
-            background: rgba(16, 185, 129, 0.1);
-            border-color: rgba(16, 185, 129, 0.6);
-            box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.6);
-        }
+        /* Drag: el contorno verde sigue la meseta del chevron (el ::before
+           enmascarado ya recorta esa zona) con el mismo grosor de 2px que
+           el contorno normal y el trazo del chevron. Sin sombra inset
+           rectangular, que atravesaba la meseta y engordaba el borde, y
+           sin borde rectangular de la tarjeta en chosen/drag/fallback. */
+        .card-input-group.hucha-cuenta-card.sortable-ghost,
+        .card-input-group.hucha-cuenta-card.sortable-chosen,
         .card-input-group.hucha-cuenta-card.sortable-drag,
         .card-input-group.hucha-cuenta-card.sortable-fallback {
             background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+            outline: none !important;
         }
+        .card-input-group.hucha-cuenta-card.sortable-ghost::before {
+            background: rgba(16, 185, 129, 0.1);
+            border: 2px solid rgba(16, 185, 129, 0.6);
+            box-shadow: none;
+        }
+        .card-input-group.hucha-cuenta-card.sortable-chosen::before,
         .card-input-group.hucha-cuenta-card.sortable-drag::before,
         .card-input-group.hucha-cuenta-card.sortable-fallback::before {
             background: rgba(15, 23, 42, 0.98);
+            border: 2px solid rgba(16, 185, 129, 0.7);
+            box-shadow: none;
+        }
+        .card-input-group.hucha-cuenta-card.sortable-ghost .hucha-cuenta-chevron svg path:first-child,
+        .card-input-group.hucha-cuenta-card.sortable-chosen .hucha-cuenta-chevron svg path:first-child,
+        .card-input-group.hucha-cuenta-card.sortable-drag .hucha-cuenta-chevron svg path:first-child,
+        .card-input-group.hucha-cuenta-card.sortable-fallback .hucha-cuenta-chevron svg path:first-child {
+            stroke: rgba(16, 185, 129, 0.7);
+            stroke-width: 2;
         }
         @media print {
             .card-input-group.hucha-cuenta-card::before { display: none; }
