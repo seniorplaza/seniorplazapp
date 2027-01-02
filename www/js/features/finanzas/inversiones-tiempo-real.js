@@ -179,7 +179,49 @@
     // calendario conserva su sitio y su forma.
     function serieGrafica(serie, max, dominio) {
         max = max || 140;
-        if (!serie || serie.length <= max) return serie || [];
+        if (!serie || !serie.length) return serie || [];
+        // En 1S/1M el eje es por sesiones, no por reloj: remuestrear
+        // por cubos de calendario mezclaba el aguante plano de los
+        // dias cerrados con el cierre siguiente y salia una diagonal
+        // larga. Aqui se remuestrea por posicion en pantalla (x) y
+        // las esquinas estructurales (cierres y aguantes, en los
+        // bordes de sesion/hueco) se conservan exactas.
+        if (dominio && dominio.mapaSesiones) {
+            var totalSeg = dominio.mapaSesiones.total;
+            var pts = serie.map(function (pt) {
+                return { t: pt.t, v: pt.v,
+                    x: pt.x != null ? pt.x : fraccionEnDominio(pt.t, dominio) };
+            });
+            if (pts.length <= max) return pts;
+            var cubosX = {};
+            pts.forEach(function (pt, i) {
+                var b = Math.max(0, Math.min(max - 1, Math.floor(pt.x * max)));
+                if (!cubosX[b]) cubosX[b] = [];
+                cubosX[b].push({ pt: pt, i: i });
+            });
+            var outX = [];
+            Object.keys(cubosX).map(Number).sort(function (a, b) { return a - b; })
+                .forEach(function (b) {
+                    var grupo = cubosX[b];
+                    var esquinas = grupo.filter(function (g) {
+                        var borde = Math.abs(g.pt.x * totalSeg -
+                            Math.round(g.pt.x * totalSeg)) < 1e-6;
+                        return borde || g.i === 0 || g.i === pts.length - 1;
+                    });
+                    if (esquinas.length) {
+                        esquinas.forEach(function (g) { outX.push(g.pt); });
+                    } else {
+                        var sx = 0, sv = 0, st2 = 0;
+                        grupo.forEach(function (g) {
+                            sx += g.pt.x; sv += g.pt.v; st2 += g.pt.t;
+                        });
+                        outX.push({ t: st2 / grupo.length,
+                            v: sv / grupo.length, x: sx / grupo.length });
+                    }
+                });
+            return outX;
+        }
+        if (serie.length <= max) return serie;
         var out = [serie[0]];
         if (dominio && dominio.hasta > dominio.desde) {
             var ancho = (dominio.hasta - dominio.desde) / (max - 1);
@@ -218,8 +260,30 @@
     // inicial va plano en ese primer valor.
     function serieCalendario(serie, dominio, rango) {
         if (!serie || !serie.length || !dominio || rango === 'dia') return serie || [];
+        // 1S/1M por sesiones: el valor anterior se aguanta en plano
+        // hasta que abre la sesion siguiente (atravesando el hueco
+        // de dias cerrados) y el movimiento ocurre dentro de esa
+        // sesion, nunca en diagonal a traves del cierre. Cada punto
+        // lleva su x de pantalla para que el remuestreo y el pintado
+        // no lo recolocen por reloj.
+        if (dominio.mapaSesiones) {
+            var outS = [{ t: dominio.desde, v: serie[0].v, x: 0 }];
+            serie.forEach(function (pt, i) {
+                if (i > 0) {
+                    var ses = inicioSesionDia(pt.t);
+                    var sesPrev = inicioSesionDia(serie[i - 1].t);
+                    if (ses !== sesPrev) {
+                        outS.push({ t: ses, v: serie[i - 1].v,
+                            x: fraccionEnDominio(ses, dominio) });
+                    }
+                }
+                outS.push({ t: pt.t, v: pt.v,
+                    x: fraccionEnDominio(pt.t, dominio) });
+            });
+            return outS;
+        }
         var out = [];
-        if (serie[0].t > dominio.desde || dominio.mapaSemana)
+        if (serie[0].t > dominio.desde)
             out.push({ t: dominio.desde, v: serie[0].v });
         serie.forEach(function (p, i) {
             if (i > 0 && p.t - serie[i - 1].t > 36 * 3600000) {
@@ -246,10 +310,15 @@
             var p0 = pts[Math.max(0, i - 1)], p1 = pts[i],
                 p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
             var lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
-            var c1x = p1[0] + (p2[0] - p0[0]) / 6;
+            // Controles X recortados al tramo y en orden: sin esto,
+            // con puntos desiguales (aguante plano y luego intradia
+            // denso) el Bezier se salia del tramo y la linea iba
+            // hacia atras haciendo un gancho.
+            var c1x = Math.max(p1[0], Math.min(p2[0], p1[0] + (p2[0] - p0[0]) / 6));
             var c1y = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) / 6));
-            var c2x = p2[0] - (p3[0] - p1[0]) / 6;
+            var c2x = Math.max(p1[0], Math.min(p2[0], p2[0] - (p3[0] - p1[0]) / 6));
             var c2y = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) / 6));
+            if (c1x > c2x) { var mx = (c1x + c2x) / 2; c1x = mx; c2x = mx; }
             d += ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' +
                 c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' +
                 p2[0].toFixed(1) + ',' + p2[1].toFixed(1);
@@ -436,14 +505,15 @@
         if (!serie || !serie.length) return { desde: ahora, hasta: ahora };
         var fin = serie[serie.length - 1].t;
         var dias = rango === 'semana' ? 7 : rango === 'mes' ? 31 : rango === 'ano' ? 366 : 0;
-        if (rango === 'semana') {
-            // Eje por sesiones, como Trade Republic: cada sesion
-            // ocupa el mismo ancho y un hueco de dias cerrados
-            // (Navidad, fin de semana) se comprime a un solo tramo
-            // plano del ancho de una sesion. Con calendario puro,
-            // del 23 al 28 dic cerrado ocupaba el 70 % del ancho y
-            // la subida quedaba apelotonada a la derecha; en Trade
-            // Republic el plano es ~40 % y la subida el resto.
+        if (rango === 'semana' || rango === 'mes') {
+            // Eje por sesiones, como Trade Republic, en 1S y en 1M:
+            // cada sesion ocupa el mismo ancho y un hueco de dias
+            // cerrados (Navidad, fin de semana) se comprime a un
+            // solo tramo plano del ancho de una sesion. Con
+            // calendario puro, del 23 al 28 dic cerrado ocupaba el
+            // 70 % del ancho y la subida quedaba apelotonada a la
+            // derecha; en Trade Republic el plano es ~40 % y la
+            // subida el resto. En 1M pasaba igual cada fin de semana.
             var sesiones = [];
             serie.forEach(function (pt) {
                 var ini = inicioSesionDia(pt.t);
@@ -470,7 +540,7 @@
                 x += 1;
             });
             return { desde: sesiones[0], hasta: fin,
-                mapaSemana: { segmentos: segmentos, total: x } };
+                mapaSesiones: { segmentos: segmentos, total: x } };
         }
         if (dias) return { desde: fin - dias * 86400000, hasta: fin };
         return { desde: serie[0].t, hasta: fin };
@@ -487,8 +557,8 @@
         return { min: base - dev, max: base + dev };
     }
     function fraccionEnDominio(t, dominio) {
-        if (dominio && dominio.mapaSemana) {
-            var mapa = dominio.mapaSemana;
+        if (dominio && dominio.mapaSesiones) {
+            var mapa = dominio.mapaSesiones;
             // Cierre diario: llega a medianoche de su fecha y vale
             // como final de esa sesion, no como su principio.
             var ini = inicioSesionDia(t);
@@ -513,8 +583,8 @@
     }
     // Inversa para el cursor: fraccion del ancho -> fecha/hora.
     function tiempoEnFraccion(frac, dominio) {
-        if (dominio && dominio.mapaSemana) {
-            var mapa = dominio.mapaSemana, x = frac * mapa.total;
+        if (dominio && dominio.mapaSesiones) {
+            var mapa = dominio.mapaSesiones, x = frac * mapa.total;
             for (var i = 0; i < mapa.segmentos.length; i++) {
                 var seg = mapa.segmentos[i];
                 if (x <= seg.x1 || i === mapa.segmentos.length - 1) {
@@ -525,6 +595,18 @@
             }
         }
         return dominio.desde + frac * (dominio.hasta - dominio.desde);
+    }
+    // Centro en pantalla de la sesion de un cierre diario, para
+    // centrar su vela en su tramo (el cierre llega a medianoche y
+    // sin esto la vela caia en el borde derecho de la sesion).
+    function fraccionCentroSesion(t, dominio) {
+        if (!dominio || !dominio.mapaSesiones) return fraccionEnDominio(t, dominio);
+        var mapa = dominio.mapaSesiones, ini = inicioSesionDia(t);
+        for (var i = 0; i < mapa.segmentos.length; i++) {
+            var seg = mapa.segmentos[i];
+            if (seg.sesion === ini) return (seg.x0 + seg.x1) / 2 / mapa.total;
+        }
+        return fraccionEnDominio(t, dominio);
     }
     function normalizar(j) {
         function serie(s) {
@@ -689,7 +771,7 @@
         // los dias cerrados quedan en plano en su sitio, como en
         // Trade Republic, sin repartir puntos por huecos iguales.
         var x = function (i) {
-            return PX + (W - PX * 2) * (dominio
+            return PX + (W - PX * 2) * (serie[i].x != null ? serie[i].x : dominio
                 ? fraccionEnDominio(serie[i].t, dominio)
                 : (serie.length === 1 ? 0.5 : i / (serie.length - 1)));
         };
@@ -755,8 +837,8 @@
         var durVela = rango === 'dia' ? 900000
             : rango === 'ano' ? 7 * 86400000
             : rango === 'max' ? 30 * 86400000 : 86400000;
-        var paso = dominio && dominio.mapaSemana
-            ? (W - PX - PR) / dominio.mapaSemana.total
+        var paso = dominio && dominio.mapaSesiones
+            ? (W - PX - PR) / dominio.mapaSesiones.total
             : dominio
             ? (W - PX - PR) * durVela / Math.max(1, dominio.hasta - dominio.desde)
             : (W - PX - PR) / Math.max(1, velas.length);
@@ -765,6 +847,8 @@
             if (!dominio) return PX + paso * (i + 0.5);
             // En 1D la vela nace al inicio de su cuarto de hora y se
             // centra en el; en el resto, su fecha es la de la sesion.
+            if (dominio.mapaSesiones)
+                return PX + (W - PX - PR) * fraccionCentroSesion(velas[i].t, dominio);
             var tCentro = rango === 'dia' ? velas[i].t + durVela / 2 : velas[i].t;
             return PX + (W - PX - PR) * fraccionEnDominio(tCentro, dominio);
         };
@@ -1024,12 +1108,19 @@
                     // En 1S se compara en el eje de sesiones: un
                     // cierre diario a medianoche esta lejos en reloj
                     // del dedo aunque en pantalla este justo ahi.
-                    var dif = v.dominio.mapaSemana
-                        ? Math.abs(fraccionEnDominio(tDe(k), v.dominio) - fracUtil)
+                    var dif = v.dominio.mapaSesiones
+                        ? Math.abs((esVelas
+                            ? fraccionCentroSesion(tDe(k), v.dominio)
+                            : (serieT[k].x != null ? serieT[k].x
+                                : fraccionEnDominio(tDe(k), v.dominio))) - fracUtil)
                         : Math.abs(tDe(k) - tDedo);
                     if (dif < mejor) { mejor = dif; i = k; }
                 }
-                x = PX + anchoUtil * fraccionEnDominio(tDe(i), v.dominio);
+                x = PX + anchoUtil * (v.dominio.mapaSesiones
+                    ? (esVelas ? fraccionCentroSesion(tDe(i), v.dominio)
+                        : (serieT[i].x != null ? serieT[i].x
+                            : fraccionEnDominio(tDe(i), v.dominio)))
+                    : fraccionEnDominio(tDe(i), v.dominio));
             } else {
                 i = esVelas ? Math.floor(frac * n) : Math.round(frac * (n - 1));
                 i = Math.max(0, Math.min(n - 1, i));
