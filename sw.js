@@ -15,7 +15,7 @@
 // MANTENIMIENTO al publicar: si cambia un JS/CSS, subir su ?v= en
 // index.html Y en la lista SHELL de abajo (o subir VERSION, que limpia
 // la caché entera). La lista sale de los src/href de index.html.
-const VERSION = '20270102-operaciones-euro-categoria1';
+const VERSION = '20270102-ingresos-gastos-encabezado1';
 const CACHE_SHELL = 'seniorplaz-shell-' + VERSION;
 const CACHE_IMG = 'seniorplaz-img-v1';
 const CLOUDINARY_ORIGIN = 'https://res.cloudinary.com';
@@ -60,7 +60,7 @@ const SHELL = [
     'js/core/kira-hub.js?v=20261211-kirarig',
     'js/core/bloqueo-pin.js?v=20261218-privacidad-sesion1',
     'css/features/finanzas/finanzas-categorias-operaciones.css?v=20261210-cache1',
-    'js/features/finanzas/finanzas-core-operaciones.js?v=20270102-operaciones-euro-categoria1',
+    'js/features/finanzas/finanzas-core-operaciones.js?v=20270102-ingresos-gastos-encabezado1',
     'js/features/finanzas/finanzas-huchas.js?v=20270102-1m-30nov1',
     'css/core/modal-importes-inputs.css?v=20270101-ejercicio-titulo1',
     'js/core/operaciones-intervalo-inicializador.js?v=20261210-cache1',
